@@ -331,6 +331,8 @@ public class InitActivity extends Activity {
 
 			extractNetworkCertificate();
 
+			applyBundledOverlay();
+
 			storeStatus(status);
 
 			Log.d("InitActivity", "Stop unpack");
@@ -391,6 +393,44 @@ public class InitActivity extends Activity {
 	}
 
 	// Extract certificate file from apk raw resource
+	/**
+	 * Copies files bundled in the APK under assets/overlay/ (e.g. updated
+	 * translations) over the downloaded gamedata. Runs on every start, so the
+	 * overlay survives gamedata re-downloads.
+	 */
+	private void applyBundledOverlay() {
+		if (!new File(dataDir, "data").exists()) {
+			return;
+		}
+		try {
+			copyAssetTree("overlay", dataDir);
+		} catch (Exception e) {
+			Log.e("InitActivity", "Failed to apply bundled overlay", e);
+		}
+	}
+
+	private void copyAssetTree(String assetPath, File target) throws IOException {
+		String[] children = getAssets().list(assetPath);
+		if (children == null || children.length == 0) {
+			// A file (or an empty directory, which assets cannot contain).
+			File parent = target.getParentFile();
+			if (parent != null && !parent.exists()) {
+				parent.mkdirs();
+			}
+			try (InputStream in = getAssets().open(assetPath);
+				 OutputStream out = new FileOutputStream(target)) {
+				IOUtils.copyStream(in, out);
+			}
+			return;
+		}
+		if (!target.exists()) {
+			target.mkdirs();
+		}
+		for (String child : children) {
+			copyAssetTree(assetPath + "/" + child, new File(target, child));
+		}
+	}
+
 	private void extractNetworkCertificate() {
 		// TODO update mechanism for this file
 		File certDir = new File(dataDir, "certificates");
