@@ -15,6 +15,9 @@
 
 #include "video.hpp"
 
+#include <algorithm>
+#include <cmath>
+
 #include "draw_manager.hpp"
 #include "font/text.hpp"
 #include "log.hpp"
@@ -256,10 +259,35 @@ bool update_framebuffer()
 		changed = true;
 	}
 
+	// Logical (draw) size of the game canvas for the chosen scale.
+	point target_lsize{osize.x / scale, osize.y / scale};
+#ifdef __ANDROID__
+	if (prefs::get().auto_pixel_scale()) {
+		// Phone screens are rarely tall enough for an integer scale of 2,
+		// which leaves the interface tiny. Use a fractional scale instead,
+		// so that the canvas is exactly as large as the minimum supported
+		// layout (1280x720), and render at the next integer pixel scale
+		// so that text and images stay sharp when scaled down.
+		const double f = std::min(
+			static_cast<double>(osize.x) / pref_constants::min_window_width,
+			static_cast<double>(osize.y) / pref_constants::min_window_height);
+		if (f > 1.0) {
+			target_lsize = {
+				static_cast<int>(std::lround(osize.x / f)),
+				static_cast<int>(std::lround(osize.y / f))};
+			const int ps = std::clamp(static_cast<int>(std::ceil(f - 0.01)), 1, pref_constants::max_pixel_scale);
+			if (pixel_scale_ != ps) {
+				pixel_scale_ = ps;
+				changed = true;
+			}
+		}
+	}
+#endif
+
 	// Update logical size if it doesn't match the current resolution and scale.
 	point lsize(window->get_logical_size());
 	point wsize(window->get_size());
-	if (lsize.x != osize.x / scale || lsize.y != osize.y / scale) {
+	if (lsize.x != target_lsize.x || lsize.y != target_lsize.y) {
 		if (!prefs::get().auto_pixel_scale() && scale < prefs::get().pixel_scale()) {
 			LOG_DP << "reducing pixel scale from desired "
 				<< prefs::get().pixel_scale() << " to maximum allowable "
@@ -270,7 +298,7 @@ bool update_framebuffer()
 		LOG_DP << "  old lsize: " << lsize;
 		LOG_DP << "  old wsize: " << wsize;
 		LOG_DP << "  old osize: " << osize;
-		window->set_logical_size(osize.x / scale, osize.y / scale);
+		window->set_logical_size(target_lsize.x, target_lsize.y);
 		lsize = window->get_logical_size();
 		wsize = window->get_size();
 		osize = window->get_output_size();
@@ -453,8 +481,20 @@ point draw_offset()
 	// so we just have to base our calculation on the known behaviour.
 	point osize = output_size();
 	point dsize = draw_size();
+#ifdef __ANDROID__
+	// Letterboxed (possibly fractional) scaling, see sdl::window::set_logical_size().
+	if (dsize.x <= 0 || dsize.y <= 0) {
+		return {0, 0};
+	}
+	const double s = std::min(
+		static_cast<double>(osize.x) / dsize.x, static_cast<double>(osize.y) / dsize.y);
+	return {
+		static_cast<int>(std::lround((osize.x - dsize.x * s) / 2.0)),
+		static_cast<int>(std::lround((osize.y - dsize.y * s) / 2.0))};
+#else
 	point scale = osize / dsize;
 	return (osize - (scale * dsize)) / 2;
+#endif
 }
 
 rect output_area()
@@ -467,9 +507,24 @@ rect to_output(const rect& r)
 	// Multiply r by integer scale, adding draw_offset to the position.
 	point dsize = current_render_target_.draw_size();
 	point osize = current_render_target_.get_raw_size();
+#ifdef __ANDROID__
+	// The scale may be fractional on Android, see update_framebuffer().
+	if (dsize.x <= 0 || dsize.y <= 0) {
+		return r;
+	}
+	const double sx = static_cast<double>(osize.x) / dsize.x;
+	const double sy = static_cast<double>(osize.y) / dsize.y;
+	const point off = draw_offset();
+	return {
+		static_cast<int>(std::lround(r.x * sx)) + off.x,
+		static_cast<int>(std::lround(r.y * sy)) + off.y,
+		static_cast<int>(std::lround(r.w * sx)),
+		static_cast<int>(std::lround(r.h * sy))};
+#else
 	point pos = (r.origin() * (osize / dsize)) + draw_offset();
 	point size = r.size() * (osize / dsize);
 	return {pos, size};
+#endif
 }
 
 rect input_area()

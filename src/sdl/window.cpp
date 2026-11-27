@@ -231,7 +231,12 @@ void window::set_logical_size(int w, int h)
 	// Non-integer scales are not currently supported.
 	// This option makes things neater when window size is not a perfect
 	// multiple of logical size, which can happen when manually resizing.
+#ifdef __ANDROID__
+	// Android uses fractional UI scaling (see video::update_framebuffer()).
+	SDL_SetRenderLogicalPresentation(r, w, h, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+#else
 	SDL_SetRenderLogicalPresentation(r, w, h, SDL_LOGICAL_PRESENTATION_INTEGER_SCALE);
+#endif
 }
 
 void window::set_logical_size(const point& p)
