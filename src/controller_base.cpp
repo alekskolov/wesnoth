@@ -31,6 +31,9 @@
 #include "sdl/input.hpp" // get_mouse_state
 #include "video.hpp"
 
+#include <algorithm>
+#include <cmath>
+
 static lg::log_domain log_display("display");
 #define ERR_DP LOG_STREAM(err, log_display)
 
@@ -48,6 +51,11 @@ controller_base::controller_base()
 	, scroll_carry_y_(0.0)
 	, key_release_listener_(*this)
 	, long_touch_timer_(0)
+	, pinch_active_(false)
+	, pinch_start_dist_(0.0)
+	, pinch_start_zoom_(0)
+	, pinch_last_mid_x_(0.0)
+	, pinch_last_mid_y_(0.0)
 {
 }
 
@@ -87,6 +95,90 @@ void controller_base::long_touch_callback(int x, int y)
 	}
 
 	long_touch_timer_ = 0;
+}
+
+namespace
+{
+/**
+ * Fetches the positions (in game canvas pixels) of the first two fingers
+ * currently touching @p touch. Returns false if fewer than two fingers are down.
+ */
+bool get_two_fingers(SDL_TouchID touch, double& ax, double& ay, double& bx, double& by)
+{
+	int count = 0;
+	SDL_Finger** fingers = SDL_GetTouchFingers(touch, &count);
+	if(!fingers) {
+		return false;
+	}
+
+	bool ok = false;
+	if(count >= 2 && fingers[0] && fingers[1]) {
+		// SDL_Finger coordinates are normalized to the window (0..1).
+		const point canvas = video::game_canvas_size();
+		ax = fingers[0]->x * canvas.x;
+		ay = fingers[0]->y * canvas.y;
+		bx = fingers[1]->x * canvas.x;
+		by = fingers[1]->y * canvas.y;
+		ok = true;
+	}
+
+	SDL_free(fingers);
+	return ok;
+}
+} // namespace
+
+void controller_base::handle_pinch(SDL_TouchID touch)
+{
+	double ax, ay, bx, by;
+	if(!get_two_fingers(touch, ax, ay, bx, by)) {
+		pinch_active_ = false;
+		return;
+	}
+
+	const double dist = std::hypot(bx - ax, by - ay);
+	const double mid_x = (ax + bx) / 2.0;
+	const double mid_y = (ay + by) / 2.0;
+	display& disp = get_display();
+
+	if(!pinch_active_) {
+		// Second finger just landed: start the gesture.
+		if(long_touch_timer_ != 0) {
+			gui2::remove_timer(long_touch_timer_);
+			long_touch_timer_ = 0;
+		}
+		get_mouse_handler_base().begin_touch_gesture();
+
+		pinch_active_ = true;
+		pinch_start_dist_ = std::max(dist, 1.0);
+		pinch_start_zoom_ = display::hex_size();
+		pinch_last_mid_x_ = mid_x;
+		pinch_last_mid_y_ = mid_y;
+		return;
+	}
+
+	// 1. Zoom around the midpoint between the fingers.
+	const unsigned int old_zoom = display::hex_size();
+	const double target = pinch_start_zoom_ * (dist / pinch_start_dist_);
+	if(target > 0.0 && !disp.view_locked() && disp.set_zoom(static_cast<unsigned int>(std::lround(target)))) {
+		const unsigned int new_zoom = display::hex_size();
+		const double factor = static_cast<double>(new_zoom) / static_cast<double>(old_zoom);
+		// set_zoom() keeps the centre of the map area fixed; shift the view so that
+		// the point under the fingers stays under the fingers.
+		const rect area = disp.map_area();
+		const double off_x = mid_x - (area.x + area.w / 2.0);
+		const double off_y = mid_y - (area.y + area.h / 2.0);
+		disp.scroll(point(static_cast<int>(std::lround(off_x * (factor - 1.0))),
+			static_cast<int>(std::lround(off_y * (factor - 1.0)))));
+	}
+
+	// 2. Pan together with the fingers.
+	const int pan_x = static_cast<int>(std::lround(pinch_last_mid_x_ - mid_x));
+	const int pan_y = static_cast<int>(std::lround(pinch_last_mid_y_ - mid_y));
+	if(pan_x != 0 || pan_y != 0) {
+		disp.scroll(point(pan_x, pan_y));
+	}
+	pinch_last_mid_x_ = mid_x;
+	pinch_last_mid_y_ = mid_y;
 }
 
 void controller_base::handle_event(const SDL_Event& event)
@@ -170,9 +262,15 @@ void controller_base::handle_event(const SDL_Event& event)
 		if(SDL_PeepEvents(&new_event, 1, SDL_GETEVENT, SDL_EVENT_FINGER_MOTION, SDL_EVENT_FINGER_MOTION) > 0) {
 			while(SDL_PeepEvents(&new_event, 1, SDL_GETEVENT, SDL_EVENT_FINGER_MOTION, SDL_EVENT_FINGER_MOTION) > 0) {
 			};
-			mh_base.touch_motion_event(new_event.tfinger, is_browsing());
 		} else {
-			mh_base.touch_motion_event(event.tfinger, is_browsing());
+			new_event = event;
+		}
+
+		if(pinch_active_) {
+			// Finger positions are re-read from SDL, so coalesced events lose nothing.
+			handle_pinch(new_event.tfinger.touchID);
+		} else {
+			mh_base.touch_motion_event(new_event.tfinger, is_browsing());
 		}
 		break;
 
@@ -192,7 +290,10 @@ void controller_base::handle_event(const SDL_Event& event)
 		break;
 
 	case SDL_EVENT_FINGER_DOWN:
-		// handled by mouse case
+		// Single taps are handled by the mouse case; a second finger starts a pinch.
+		if(!pinch_active_) {
+			handle_pinch(event.tfinger.touchID);
+		}
 		break;
 
 	case SDL_EVENT_MOUSE_BUTTON_UP:
@@ -208,7 +309,8 @@ void controller_base::handle_event(const SDL_Event& event)
 		break;
 
 	case SDL_EVENT_FINGER_UP:
-		// handled by mouse case
+		// Taps are handled by the mouse case; lifting a finger ends a pinch.
+		pinch_active_ = false;
 		break;
 
 	case SDL_EVENT_MOUSE_WHEEL:

@@ -175,6 +175,9 @@ protected:
 
 	void long_touch_callback(int x, int y);
 
+	/** Pinch-zoom: re-reads the fingers currently on @p touch and zooms/pans the map. */
+	void handle_pinch(SDL_TouchID touch);
+
 	const game_config_view& game_config_;
 
 	bool scrolling_;
@@ -213,4 +216,11 @@ private:
 
 	/** Context menu timer */
 	std::size_t long_touch_timer_;
+
+	/** Pinch-zoom state */
+	bool pinch_active_;
+	double pinch_start_dist_;
+	unsigned int pinch_start_zoom_;
+	double pinch_last_mid_x_;
+	double pinch_last_mid_y_;
 };

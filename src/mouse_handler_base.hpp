@@ -53,6 +53,16 @@ public:
 	bool dragging_started() const;
 
 	/**
+	 * Called when a multi-finger touch gesture (e.g. pinch-zoom) begins.
+	 * Cancels any drag in progress and makes the release of the first finger
+	 * neither a click, a drag-and-drop nor a long-touch context menu.
+	 */
+	void begin_touch_gesture();
+
+	/** True while a multi-finger touch gesture is being handled. */
+	bool touch_gesture_active() const { return touch_gesture_; }
+
+	/**
 	 * @return true when the class in the "dragging" state.
 	 */
 	bool is_dragging() const;
@@ -235,6 +245,9 @@ protected:
 
 	/** Actual drag flag */
 	bool dragging_started_{false};
+
+	/** Multi-finger touch gesture (pinch-zoom) in progress */
+	bool touch_gesture_{false};
 
 	/** RMB drag init flag */
 	bool dragging_right_{false};

@@ -9,6 +9,8 @@ android {
 
     defaultConfig {
         applicationId "org.wesnoth.Wesnoth"
+        // Unofficial pinch-zoom build: installs next to the official app.
+        applicationIdSuffix ".pinch"
         minSdk 23
         targetSdk 35
         versionCode 1192900 // version 1.xx.yy, patch zz

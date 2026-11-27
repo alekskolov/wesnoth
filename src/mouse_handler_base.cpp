@@ -66,8 +66,20 @@ void mouse_handler_base::mouse_motion_event(const SDL_MouseMotionEvent& event, c
 	mouse_motion(event.x, event.y, browse);
 }
 
+void mouse_handler_base::begin_touch_gesture()
+{
+	cancel_dragging();
+	minimap_scrolling_ = false;
+	touch_gesture_ = true;
+}
+
 void mouse_handler_base::touch_motion_event(const SDL_TouchFingerEvent& event, const bool browse)
 {
+	if(touch_gesture_) {
+		// The remaining finger of a pinch must not pan, drag units or draw routes.
+		return;
+	}
+
 	// This is wrong (needs to be scaled from -1..1 to screen size), but it's discarded in touch_motion anyway.
 	// Let's not waste CPU cycles.
 	touch_motion(event.x, event.y, browse);
@@ -166,12 +178,20 @@ void mouse_handler_base::mouse_press(const SDL_MouseButtonEvent& event, const bo
 		const auto now = std::chrono::steady_clock::now();
 
 		if(event.down == true) {
+			touch_gesture_ = false;
 			cancel_dragging();
 			touch_timestamp = now;
 			init_dragging(dragging_touch_);
 			if (!mouse_button_event(event, SDL_BUTTON_LEFT, loc, true)) {
 				left_click(event.x, event.y, browse);
 			}
+		} else if(event.down == false && touch_gesture_) {
+			// End of a pinch-zoom: no click, no move, no context menu.
+			touch_gesture_ = false;
+			minimap_scrolling_ = false;
+			touch_timestamp = {};
+			cancel_dragging();
+			clear_drag_from_hex();
 		} else if(event.down == false) {
 			minimap_scrolling_ = false;
 
