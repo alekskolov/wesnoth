@@ -822,7 +822,10 @@ std::vector<point> get_available_resolutions(const bool include_current)
 	std::vector<point> result;
 
 #ifdef __ANDROID__
-	result.push_back(prefs::get().resolution());
+	// Android is always fullscreen: the only valid resolution is the current
+	// window size. (The stored preference may differ from it, e.g. with UI
+	// scaling, which made the preferences dialog assert on an unknown entry.)
+	result.push_back(current_resolution());
 	return result;
 #endif
 
