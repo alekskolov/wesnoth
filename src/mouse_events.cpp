@@ -152,7 +152,15 @@ void mouse_handler::touch_motion(int x, int y, const bool browse, bool update, m
 	// Not-so-smooth panning
 	const auto found_unit = find_unit(selected_hex_);
 	bool selected_hex_has_my_unit = found_unit.valid() && found_unit.get_shared_ptr()->side() == side_num_;
-	if((browse || !found_unit.valid()) && is_dragging() && dragging_started_) {
+	// Only a drag that starts on the selected own unit moves it; any other drag scrolls the map.
+	const bool drag_moves_unit = !browse && selected_hex_has_my_unit && drag_from_hex_ == selected_hex_;
+	if(is_dragging() && dragging_started_ && (touch_panned_ || !drag_moves_unit)) {
+		if(!touch_panned_) {
+			touch_panned_ = true;
+			current_route_.steps.clear();
+			gui().set_route(nullptr);
+			pc_.get_whiteboard()->erase_temp_move();
+		}
 
 		if(gui().map_area().contains(x, y)) {
 			point pos = sdl::get_mouse_location();
@@ -1136,14 +1144,25 @@ void mouse_handler::touch_action(const map_location touched_hex, bool browse)
 {
 	unit_map::iterator unit = find_unit(touched_hex);
 #ifdef __ANDROID__
+	pending_touch_deselect_ = 0;
 	if(touched_hex.valid() && unit.valid() && !unit->get_hidden()) {
 		if(touched_hex == selected_hex_) {
-			deselect_hex();
-			gui().unhighlight_reach();
-			disable_units_highlight();
+			// Deselect only if this turns out to be a tap: a drag that starts
+			// on the selected unit moves it instead.
+			pending_touch_deselect_ = 1;
 		} else {
 			enable_units_highlight();
 			select_or_action(browse);
+		}
+	} else if(touched_hex.valid() && pc_.get_map().on_board(touched_hex)) {
+		// Tap on an empty hex: clear leftover reach shading (e.g. after an undo) and,
+		// if the tap is outside the selected unit's reach, drop the selection.
+		// A tap on a reachable hex keeps the selection so that a double tap still moves there.
+		const bool reachable = selected_hex_.valid()
+			&& current_paths_.destinations.find(touched_hex) != current_paths_.destinations.end();
+		if(!reachable) {
+			// done on release, so that panning the map keeps the selection
+			pending_touch_deselect_ = 2;
 		}
 	}
 #else
@@ -1151,6 +1170,22 @@ void mouse_handler::touch_action(const map_location touched_hex, bool browse)
 		select_or_action(browse);
 	}
 #endif
+}
+
+void mouse_handler::touch_release(bool tap, bool /*browse*/)
+{
+	const int pending = pending_touch_deselect_;
+	pending_touch_deselect_ = 0;
+	if(!tap || pending == 0) {
+		return;
+	}
+	deselect_hex();
+	current_route_.steps.clear();
+	gui().set_route(nullptr);
+	gui().unhighlight_reach();
+	if(pending == 1) {
+		disable_units_highlight();
+	}
 }
 
 void mouse_handler::select_hex(const map_location& hex, const bool browse, const bool highlight, const bool fire_event, const bool force_unhighlight)

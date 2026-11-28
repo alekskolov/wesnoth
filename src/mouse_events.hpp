@@ -84,6 +84,7 @@ public:
 	void teleport_action();
 
 	void touch_action(const map_location hex, bool browse) override;
+	void touch_release(bool tap, bool browse) override;
 
 	void select_or_action(bool browse);
 	void select_teleport();
@@ -194,6 +195,10 @@ private:
 	static mouse_handler * singleton_;
 
 	bool preventing_units_highlight_;
+
+	/** Deselect requested by a touch-down, done on release if it was a tap (not a drag). */
+
+	int pending_touch_deselect_ = 0;
 };
 
 }

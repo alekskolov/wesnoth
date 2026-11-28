@@ -188,16 +188,19 @@ void mouse_handler_base::mouse_press(const SDL_MouseButtonEvent& event, const bo
 		} else if(event.down == false && touch_gesture_) {
 			// End of a pinch-zoom: no click, no move, no context menu.
 			touch_gesture_ = false;
+			touch_release(false, browse);
 			minimap_scrolling_ = false;
 			touch_timestamp = {};
 			cancel_dragging();
 			clear_drag_from_hex();
 		} else if(event.down == false) {
 			minimap_scrolling_ = false;
+			bool was_tap = !dragging_started_ && !touch_panned_;
 
 			if (!dragging_started_ && touch_timestamp != std::chrono::steady_clock::time_point{}) {
 				auto dt = now - touch_timestamp;
 				if (dt > touch_time) {
+					was_tap = false; // a long press opens the context menu instead
 					if (!mouse_button_event(event, SDL_BUTTON_RIGHT, loc, true)) {
 						// BUG: This function won't do anything in the game, need right_mouse_up()
 						right_click(event.x, event.y, browse); // show_menu_ = true;
@@ -211,6 +214,7 @@ void mouse_handler_base::mouse_press(const SDL_MouseButtonEvent& event, const bo
 			mouse_button_event(event, SDL_BUTTON_LEFT, loc);
 			left_mouse_up(event.x, event.y, browse);
 			clear_drag_from_hex();
+			touch_release(was_tap, browse);
 		}
 	} else if(is_left_click(event)) {
 		if(event.down == true) {
@@ -405,6 +409,7 @@ void mouse_handler_base::right_mouse_up(int x, int y, const bool browse)
 void mouse_handler_base::init_dragging(bool& dragging_flag)
 {
 	dragging_flag = true;
+	touch_panned_ = false;
 	drag_from_ = sdl::get_mouse_location();
 	drag_from_hex_ = gui().hex_clicked_on(drag_from_.x, drag_from_.y);
 }
@@ -415,6 +420,7 @@ void mouse_handler_base::cancel_dragging()
 	dragging_left_ = false;
 	dragging_touch_ = false;
 	dragging_right_ = false;
+	touch_panned_ = false;
 	cursor::set_dragging(false);
 }
 
@@ -430,8 +436,11 @@ void mouse_handler_base::clear_dragging(const SDL_MouseButtonEvent& event, bool 
 
 		if(dragging_touch_) {
 			dragging_touch_ = false;
-			// Maybe to do: create touch_drag_end(). Do panning and what else there. OTOH, it's fine now.
-			left_drag_end(event.x, event.y, browse);
+			// A drag that scrolled the map must not move the selected unit on release.
+			if(!touch_panned_) {
+				left_drag_end(event.x, event.y, browse);
+			}
+			touch_panned_ = false;
 		}
 
 		if(dragging_left_) {

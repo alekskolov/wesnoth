@@ -346,6 +346,8 @@ std::vector<topic> generate_weapon_special_topics(const bool sort_generated)
 		return t1.help_topic_id < t2.help_topic_id;
 	};
 	auto special_description = std::set<unit_ability_t::tooltip_info, decltype(comp)>(comp);
+	// specials of unit types the player has not met yet: hidden topics, reachable only by links
+	auto hidden_description = std::set<unit_ability_t::tooltip_info, decltype(comp)>(comp);
 
 	// a map used to check weapon special uniqueness
 	std::map<std::string, std::string> specials_check_map;
@@ -355,19 +357,19 @@ std::vector<topic> generate_weapon_special_topics(const bool sort_generated)
 	for(const auto& [type_id, type] : unit_types.types()) {
 		// Only show the weapon special if we find it on a unit that
 		// detailed description should be shown about.
-		if(description_type(type) != FULL_DESCRIPTION)
-			continue;
+		const bool full = description_type(type) == FULL_DESCRIPTION;
+		auto& target_description = full ? special_description : hidden_description;
 
 		for(const attack_type& atk : type.attacks()) {
 			for(auto& tt_info : atk.special_tooltips()) {
-				special_description.emplace(tt_info);
+				target_description.emplace(tt_info);
 				const auto& [itor, is_added] = specials_check_map.emplace(tt_info.help_topic_id, tt_info.name.base_str());
 				if(!is_added && itor->second != tt_info.name.base_str()) {
 					WRN_HP << "Duplicate weapon special with help id ‘" << tt_info.help_topic_id << "’ but different name ‘"
 						<< tt_info.name.base_str() << "’ != ‘" << itor->second << "’ detected, help page not added again.";
 				}
 
-				if(!type.hide_help()) {
+				if(full && !type.hide_help()) {
 					special_units[tt_info.help_topic_id].insert(make_unit_link(type));
 				}
 			}
@@ -382,7 +384,7 @@ std::vector<topic> generate_weapon_special_topics(const bool sort_generated)
 							const t_string& name = special["name"].t_str();
 
 							//c++20: use emplace
-							special_description.insert({ name, special["description"].t_str(), topic_id });
+							target_description.insert({ name, special["description"].t_str(), topic_id });
 
 							const auto& [itor, is_added] = specials_check_map.emplace(topic_id, name.base_str());
 							if(!is_added && itor->second != name.base_str()) {
@@ -390,7 +392,7 @@ std::vector<topic> generate_weapon_special_topics(const bool sort_generated)
 									<< name.base_str() << "’ != ‘" << itor->second << "’ detected, help page not added again.";
 							}
 
-							if(!type.hide_help()) {
+							if(full && !type.hide_help()) {
 								special_units[topic_id].insert(make_unit_link(type));
 							}
 						}
@@ -402,7 +404,7 @@ std::vector<topic> generate_weapon_special_topics(const bool sort_generated)
 							const t_string& name = special["name"].t_str();
 
 							//c++20: use emplace
-							special_description.insert({ name, special["description"].t_str(), topic_id });
+							target_description.insert({ name, special["description"].t_str(), topic_id });
 
 							const auto& [itor, is_added] = specials_check_map.emplace(topic_id, name.base_str());
 							if(!is_added && itor->second != name.base_str()) {
@@ -410,7 +412,7 @@ std::vector<topic> generate_weapon_special_topics(const bool sort_generated)
 									<< name.base_str() << "’ != ‘" << itor->second << "’ detected, help page not added again.";
 							}
 
-							if(!type.hide_help()) {
+							if(full && !type.hide_help()) {
 								special_units[topic_id].insert(make_unit_link(type));
 							}
 						}
@@ -430,6 +432,12 @@ std::vector<topic> generate_weapon_special_topics(const bool sort_generated)
 		}
 
 		topics.emplace_back(name, id, text.str());
+	}
+
+	for(const auto& [name, description, help_topic_id] : hidden_description) {
+		if(special_description.count({ name, description, help_topic_id }) == 0) {
+			topics.emplace_back(name, hidden_symbol() + weaponspecial_prefix + help_topic_id, description);
+		}
 	}
 
 	if(sort_generated)
@@ -459,8 +467,16 @@ std::vector<topic> generate_ability_topics(const bool sort_generated)
 	// Look through all the unit types. If a unit of that type would have a full
 	// description, add its abilities to the potential topic list. We don't want
 	// to show abilities that the user has not encountered yet.
+	// abilities of unit types not met yet: hidden topics, reachable only by links
+	std::map<std::string, const unit_type::ability_metadata*> hidden_abilities;
 	for(const auto& [type_id, type] : unit_types.types()) {
 		if(description_type(type) != FULL_DESCRIPTION) {
+			for(const unit_type::ability_metadata& ability : type.abilities_metadata()) {
+				hidden_abilities.emplace(ability.help_topic_id, &ability);
+			}
+			for(const unit_type::ability_metadata& ability : type.adv_abilities_metadata()) {
+				hidden_abilities.emplace(ability.help_topic_id, &ability);
+			}
 			continue;
 		}
 
@@ -486,6 +502,13 @@ std::vector<topic> generate_ability_topics(const bool sort_generated)
 		}
 
 		topics.emplace_back(ability.name, ability_prefix + help_topic_id, text.str());
+	}
+
+	for(const auto& [help_topic_id, ability] : hidden_abilities) {
+		if(ability->name.empty() || ability_topic_data.count(help_topic_id) != 0) {
+			continue;
+		}
+		topics.emplace_back(ability->name, hidden_symbol() + ability_prefix + help_topic_id, ability->description);
 	}
 
 	if(sort_generated) {

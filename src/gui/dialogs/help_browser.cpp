@@ -220,6 +220,10 @@ void help_browser::show_topic(std::string topic_id, bool add_to_history, bool re
 	auto iter = parsed_pages_.find(topic_id);
 	if(iter == parsed_pages_.end()) {
 		const help::topic* topic = help::find_topic(toplevel_, topic_id);
+		if(!topic && help::is_visible_id(topic_id)) {
+			// links to abilities/specials of units not met yet point at hidden topics
+			topic = help::find_topic(toplevel_, help::hidden_symbol() + topic_id);
+		}
 		if(!topic) {
 			ERR_HP << "Help browser tried to show topic with id '" << topic_id
 			       << "' but that topic could not be found." << std::endl;

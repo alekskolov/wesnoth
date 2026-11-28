@@ -234,6 +234,15 @@ private:
 	unsigned init_w_;
 	point size_;
 
+	/** Width the label was last placed at (0 = not placed since the text changed). */
+	unsigned placed_w_ = 0;
+
+	/** Content became taller than the placed size; ask the window for another layout. */
+	bool relayout_pending_ = false;
+	int relayout_count_ = 0;
+
+	virtual bool impl_draw_foreground() override;
+
 	config dom_;
 
 	/** Padding */

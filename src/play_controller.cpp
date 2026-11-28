@@ -947,12 +947,15 @@ void play_controller::undo()
 {
 	mouse_handler_.deselect_hex();
 	undo_stack().undo();
+	// do not leave the undone unit's reach shading on the map
+	gui_->unhighlight_reach();
 }
 
 void play_controller::redo()
 {
 	mouse_handler_.deselect_hex();
 	undo_stack().redo();
+	gui_->unhighlight_reach();
 }
 
 bool play_controller::can_undo() const

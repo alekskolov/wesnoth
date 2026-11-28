@@ -21,6 +21,7 @@
 #include "gui/core/widget_definition.hpp"
 #include "gui/core/register_widget.hpp"
 #include "gui/widgets/settings.hpp"
+#include "gui/widgets/window.hpp"
 
 #include "cursor.hpp"
 #include "picture.hpp"
@@ -226,13 +227,22 @@ void rich_label::set_dom(const config& dom)
 
 void rich_label::set_label(const t_string& text)
 {
+	placed_w_ = 0;
+	relayout_count_ = 0;
 	set_dom(markup::parse_text(text));
 }
 
 void rich_label::request_reduce_width(const unsigned maximum_width)
 {
-	if(maximum_width != static_cast<unsigned>(size_.x)) {
-		init_w_ = maximum_width;
+	// Measure at the width we will actually be placed at (e.g. once a scrollbar
+	// took its share), otherwise the reported height can be too small and the
+	// end of the text gets cut off.
+	unsigned w = maximum_width;
+	if(placed_w_ > 0 && placed_w_ < w) {
+		w = placed_w_;
+	}
+	if(w != static_cast<unsigned>(size_.x)) {
+		init_w_ = w;
 		set_dom(dom_);
 	}
 	styled_widget::request_reduce_width(maximum_width);
@@ -249,7 +259,23 @@ void rich_label::place(const point& origin, const point& size)
 		init_w_ = size.x;
 		set_dom(dom_);
 	}
+	placed_w_ = size.x;
+	// Re-wrapping at the placed width made the content taller than the space we
+	// were given: request one more layout pass (done from draw, see below).
+	relayout_pending_ = size_.y > size.y && relayout_count_ < 2;
 	styled_widget::place(origin, size);
+}
+
+bool rich_label::impl_draw_foreground()
+{
+	if(relayout_pending_) {
+		relayout_pending_ = false;
+		++relayout_count_;
+		if(window* w = get_window()) {
+			w->invalidate_layout();
+		}
+	}
+	return styled_widget::impl_draw_foreground();
 }
 
 std::pair<std::vector<rich_label::shape_ptr>, point> rich_label::get_parsed_text(
@@ -274,6 +300,8 @@ std::pair<std::vector<rich_label::shape_ptr>, point> rich_label::get_parsed_text
 
 	std::vector<shape_ptr> shapes;
 	std::unique_ptr<gui2::text_shape> curr_item = nullptr;
+	// top of the current text block, used to place tables right below its real text
+	int curr_item_y = origin.y;
 
 	bool is_text = false;
 	bool is_image = false;
@@ -341,14 +369,31 @@ std::pair<std::vector<rich_label::shape_ptr>, point> rich_label::get_parsed_text
 		} else if(key == "table") {
 			if(curr_item == nullptr) {
 				curr_item = new_text_shape(pos, init_width);
+				curr_item_y = pos.y;
 				new_text_block = false;
+				prev_blk_height += text_height + padding_;
+			} else if(new_text_block) {
+				// The text block above was already closed (e.g. by a previous table).
+				prev_blk_height += text_height + padding_;
+			} else {
+				// Place the table right below the text that is actually above it.
+				// The incremental text_height can overshoot (e.g. with the fractional
+				// UI scale on Android), which left big empty gaps above help tables.
+				const unsigned estimated = prev_blk_height + text_height;
+				int measured = curr_item_y
+					+ get_text_size(*curr_item, init_width - (x == 0 ? float_size.x : x)).y;
+				if(float_size.y > 0) {
+					measured = std::max(measured, curr_item_y + float_size.y);
+				}
+				prev_blk_height = (measured > 0 && static_cast<unsigned>(measured) < estimated)
+					? static_cast<unsigned>(measured) : estimated;
+				prev_blk_height += padding_;
 			}
 
 			// table doesn't support floating images alongside
 			img_size = point(0,0);
 			float_size = point(0,0);
 			x = origin.x;
-			prev_blk_height += text_height + padding_;
 			text_height = 0;
 			pos = point(origin.x, prev_blk_height + padding_);
 
@@ -539,6 +584,7 @@ std::pair<std::vector<rich_label::shape_ptr>, point> rich_label::get_parsed_text
 				}
 
 				curr_item = new_text_shape(pos, init_width - pos.x - float_size.x);
+				curr_item_y = pos.y;
 				new_text_block = false;
 			}
 
@@ -672,6 +718,7 @@ std::pair<std::vector<rich_label::shape_ptr>, point> rich_label::get_parsed_text
 						// layout rest of the text
 						shapes.emplace_back(std::move(curr_item));
 						curr_item = new_text_shape(pos, init_width - pos.x);
+						curr_item_y = pos.y;
 						tmp_h = get_text_size(*curr_item, init_width).y;
 						// get_split_location always splits at word bounds,
 						// so substr(len) will include a space. we skip that.

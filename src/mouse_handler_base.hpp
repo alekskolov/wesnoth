@@ -141,6 +141,9 @@ public:
 
 	virtual void touch_action(const map_location hex, bool browse);
 
+	/** Finger lifted; @p tap is true if it was a tap (no drag, no pan, no pinch). */
+	virtual void touch_release(bool /*tap*/, bool /*browse*/) {}
+
 	/** Called whenever the left mouse drag has "ended". */
 	virtual void left_drag_end(int /*x*/, int /*y*/, const bool /*browse*/);
 
@@ -248,6 +251,9 @@ protected:
 
 	/** Multi-finger touch gesture (pinch-zoom) in progress */
 	bool touch_gesture_{false};
+
+	/** The current one-finger drag scrolled the map instead of dragging a unit */
+	bool touch_panned_{false};
 
 	/** RMB drag init flag */
 	bool dragging_right_{false};
