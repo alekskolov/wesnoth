@@ -166,7 +166,7 @@ local function give_trophy(u)
   for _, e in ipairs(t.effects) do cfg[#cfg + 1] = e end
   wesnoth.units.add_modification(u, "object", cfg)
   wesnoth.wml_actions.message { speaker = "narrator", image = t.image,
-    caption = t.name, message = "Над телом поверженного вожака найден трофей.\n\n" .. t.description }
+    caption = t.name, message = "Над телом поверженного врага найден трофей.\n\n" .. t.description }
 end
 
 function bfw.on_die()
@@ -365,7 +365,7 @@ local RELICS = {
       T.effect { apply_to = "resistance", replace = false, T.resistance { blade = 5, pierce = 5, impact = 5 } } } },
   { id = "bfw_relic_flask", name = "Фляга травника", image = "items/holy-water.png",
     description = "Носитель понемногу залечивает раны сам (+4 здоровья в начале хода) и излечивается от яда. Но настой притупляет руку: −10% к урону.",
-    effects = { T.effect { apply_to = "new_ability", T.abilities { T.regenerate { id = "bfw_relic_regen",
+    effects = { T.effect { apply_to = "new_ability", T.abilities { T.regenerate { id = "bfw_relic_regen", poison = "cured",
         name = "самоисцеление", female_name = "самоисцеление",
         description = "В начале хода восстанавливает 4 здоровья и излечивается от яда.", value = 4, affect_self = true } } },
       T.effect { apply_to = "attack", increase_damage = "-10%" } } },
@@ -1245,7 +1245,7 @@ local NODES = {
     text = "В начале каждого боя враг тратит силы на ложный лагерь: вражеские командиры теряют почти треть золота." },
   { id = "banner", branch = "Дух", tier = 4, cost = 10, name = "Знамя",
     text = "Раз за бой лидер может поднять знамя: бойцы рядом с ним бьют сильнее до вашего следующего хода." },
-  { id = "unity", branch = "Единство", tier = 5, cost = 8, name = "Единство", needs = { "onslaught", "paths", "memory" },
+  { id = "unity", branch = "Общая", tier = 5, cost = 8, name = "Единство", needs = { "onslaught", "paths", "memory" },
     text = "Открывается после двух доктрин второго уровня из разных ветвей. Лидер вдохновляет соседей: союзники рядом с ним восстанавливают 4 здоровья в начале хода." },
 }
 
@@ -1570,6 +1570,7 @@ end
 function bfw.pers_assign(u)
   if u.side ~= 1 or not player_side(1) or u.canrecruit or (u.role and u.role ~= "") then return end
   if u.variables.bfw_pers_rolled then return end
+  if not wml.variables.bfw_seed then wml.variables.bfw_seed = mathx.random(1, 999999) end
   u.variables.bfw_pers_rolled = true
   if not u.id:match("%-%d+$") then return end   -- named heroes keep their own character
   local h = roll_hash(u.id .. ":pers")
@@ -1630,19 +1631,28 @@ function bfw.on_moveto()
   local c = wesnoth.current.event_context
   if not (c.x1 and c.x2) then return end
   local u = wesnoth.units.get(c.x1, c.y1)
-  if not u or not player_side(u.side) or not has_node("onslaught") then undoable() return end
-  local d = wesnoth.map.distance_between(c.x1, c.y1, c.x2, c.y2)
-  u.variables.bfw_walked = (u.variables.bfw_walked or 0) + d
+  if not u or not player_side(u.side) then undoable() return end
+  local code = ""
+  if not u.variables.bfw_moved then
+    u.variables.bfw_moved = 1
+    code = "u.variables.bfw_moved = nil "
+  end
+  if has_node("onslaught") then
+    local d = wesnoth.map.distance_between(c.x1, c.y1, c.x2, c.y2)
+    u.variables.bfw_walked = (u.variables.bfw_walked or 0) + d
+    code = code .. string.format("u.variables.bfw_walked = math.max(0, (u.variables.bfw_walked or 0) - %d) ", d)
+  end
+  if code == "" then undoable() return end
   local add_undo = undo_api("add_undo_actions")
   local ok = add_undo and pcall(add_undo, { T.lua { code = string.format(
-    "local u = wesnoth.units.find_on_map { id = %q }[1] if u then u.variables.bfw_walked = math.max(0, (u.variables.bfw_walked or 0) - %d) end", u.id, d) } })
+    "local u = wesnoth.units.find_on_map { id = %q }[1] if u then %s end", u.id, code) } })
   if ok then undoable() end
 end
 
 function bfw.side_turn_reset()
   local side = wesnoth.current.side
   if player_side(side) then
-    for _, u in ipairs(wesnoth.units.find_on_map { side = side }) do u.variables.bfw_walked = nil u.variables.bfw_hold = nil end
+    for _, u in ipairs(wesnoth.units.find_on_map { side = side }) do u.variables.bfw_walked = nil u.variables.bfw_hold = nil u.variables.bfw_moved = nil end
   end
   if side == 1 and wesnoth.current.turn >= 2 and wml.variables.bfw_scout_spots then
     for x, y in wml.variables.bfw_scout_spots:gmatch("(%d+),(%d+);") do
@@ -1669,7 +1679,7 @@ local AWAKE = {
         description = "+15% к урону, когда боец стоит в лесу.", multiply = 1.15,
         T.filter_self { T.filter_location { terrain = "*^F*" } } } } } } },
   bfw_relic_flask = { "Носитель быстро залечивает раны (+6 здоровья в начале хода) и излечивается от яда.",
-    { T.effect { apply_to = "new_ability", T.abilities { T.regenerate { id = "bfw_relic_regen", name = "самоисцеление", female_name = "самоисцеление",
+    { T.effect { apply_to = "new_ability", T.abilities { T.regenerate { id = "bfw_relic_regen", poison = "cured", name = "самоисцеление", female_name = "самоисцеление",
         description = "В начале хода восстанавливает 6 здоровья и излечивается от яда.", value = 6, affect_self = true } } } } },
   bfw_relic_wraith = { "Удары в ближнем бою вытягивают жизнь из врага.",
     { T.effect { apply_to = "attack", range = "melee", T.set_specials { mode = "append", T.drains { id = "drains",
@@ -1688,7 +1698,7 @@ local AWAKE = {
     { T.effect { apply_to = "movement", increase = 2 } } },
 }
 
-local HEIR_RACE = { human = "людей", elf = "эльфов", orc = "орков", troll = "троллей", undead = "нежити", drake = "дрейков",
+local HEIR_RACE = { human = "людей", elf = "эльфов", orc = "орков", troll = "троллей", undead = "нежити", drake = "драконидов",
   lizard = "ящеров", dwarf = "гномов", goblin = "гоблинов", merman = "водяных", naga = "наг", wolf = "волков",
   wose = "энтов", bats = "летучих мышей", gryphon = "грифонов", monster = "чудовищ" }
 
@@ -1756,9 +1766,9 @@ function bfw.kill_extras(k, dead)
 end
 
 -- heirlooms: a fallen veteran leaves a named keepsake to a neighbour
-local function heirloom(dead)
+local function heirloom(dead, had_bond)
   if not player_side(dead.side) or dead.side ~= 1 or dead.variables.bfw_temp then return end
-  if not (dead.level >= 3 or (dead.level >= 2 and ((dead.variables.bfw_titles or 0) > 0 or dead.variables.bfw_bond))) then return end
+  if not (dead.level >= 3 or (dead.level >= 2 and ((dead.variables.bfw_titles or 0) > 0 or had_bond))) then return end
   local n = wml.variables.bfw_heir_count or 0
   if n >= 3 then return end
   local heir
@@ -1799,8 +1809,9 @@ end
 
 local _any_death = bfw.on_any_death
 function bfw.on_any_death(dead, k)
+  local had_bond = dead.variables.bfw_bond
   _any_death(dead, k)
-  heirloom(dead)
+  heirloom(dead, had_bond)
 end
 
 -- banner order and medals (war council)
@@ -1902,7 +1913,9 @@ local function pick_champion()
   local cands = {}
   for _, u in ipairs(wesnoth.units.find_on_map { T.filter_side { T.enemy_of { side = 1 } } }) do
     local sd = wesnoth.sides[u.side]
-    if sd.controller == "ai" and not u.canrecruit and u.level >= 1 and not (u.role and u.role ~= "")
+    local recruitable = false
+    for _, t in ipairs(sd.recruit) do if t == u.type then recruitable = true end end
+    if recruitable and not u.status.guardian and sd.controller == "ai" and not u.canrecruit and u.level >= 1 and not (u.role and u.role ~= "")
         and u.id:match("%-%d+$") and #u.attacks > 0 and not u.variables.bfw_nemesis and u.race ~= "mechanical" then
       cands[#cands + 1] = u
     end
@@ -1932,9 +1945,13 @@ local function defectors()
   local cands = {}
   for _, u in ipairs(wesnoth.units.find_on_map { level = 1, T.filter_side { T.enemy_of { side = 1 } } }) do
     local sd = wesnoth.sides[u.side]
-    if not u.canrecruit and not (u.role and u.role ~= "") and u.id:match("%-%d+$") and sd.controller == "ai"
-        and not u.status.petrified and not u.status.invulnerable and not u.variables.bfw_champion
-        and not u.variables.bfw_nemesis and u.race ~= "mechanical" and #u.attacks > 0 then
+    local recruitable = false
+    for _, t in ipairs(sd.recruit) do if t == u.type then recruitable = true end end
+    local vars = wml.get_child(u.__cfg, "variables")
+    if recruitable and not u.canrecruit and not (u.role and u.role ~= "") and u.id:match("%-%d+$") and sd.controller == "ai"
+        and not u.status.petrified and not u.status.invulnerable and not u.status.guardian
+        and not (vars and next(vars) ~= nil) and u.race ~= "mechanical" and #u.attacks > 0
+        and u:matches { T.filter_vision { side = 1, visible = true } } then
       cands[#cands + 1] = u
     end
   end
