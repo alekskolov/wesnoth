@@ -1,0 +1,35 @@
+#It made lapis lazulli special, dammit,but nothing lasts forever WELL GOOD NEWS THEN
+these  absolutely WORK but they force a linebreak that disrupts the text alignment of the mod
+oh btw lapiz lazulli isn't the only colored word now
+guess it can still be useful to have a quick preformatted list with the colors already defined ready to be copypasted into the titles
+Actually I'm going with the fingertext notepad++ plugin, not the ideal what I'dhave done with infinite time but pretty darn good at little operative cost, because to do this via mouse with two open windows is ~torture~ / then again I'd probably have finished by now instead of procastinating
+13×1 7×2 5×3 4×4 3×5
+15×1 8×2 6×3 5×4 4×5
+#define _SCBF TEXT Beefy sbf
+<span color='#d22c21'>
+#define _SCCO TEXT Competent sce
+<span color='#96c8a2'>
+#define _SCFL TEXT flurry, fluid sfl
+<span color='#7da4b7'>
+#define _SCAM TEXT heh scam sca
+<span color='#cac9f2'>
+#define _SCLW legends scl
+<span color='#ffdb00'#'>
+#define Armor sam
+<span color='#838996'>
+#define Complement sc0
+<span color='#ffff05'>
+#define Ride sri
+<span color='#800880'>
+#define Auxiliar sax
+<span color='#73c2fb'>
+#define Artifact sfa
+<span color='#3fff00'>
+#define Gold sgo
+<span color='#BCB088'>
+
+plus the starting buypoints start, not supported by math just eyeballing it
+
+
+they get better with levels, should be competent but not the best of a reg unit(not specialists like mages or skirmishers)  with no investment Plus, specials let's  say they cost 2¦2¦1¦1¦0
+assuming 60% defense, a big number should be better, plus they explode with Furious Frenzy and the value of early finishing off a unit should not be overlooked(should not be rated that highly imo especially when I think it's better to safely weaken a unit for another to finish off)

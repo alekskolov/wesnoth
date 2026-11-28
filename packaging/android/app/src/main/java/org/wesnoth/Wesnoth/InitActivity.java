@@ -333,6 +333,8 @@ public class InitActivity extends Activity {
 
 			applyBundledOverlay();
 
+			applyBundledAddons();
+
 			storeStatus(status);
 
 			Log.d("InitActivity", "Stop unpack");
@@ -406,6 +408,68 @@ public class InitActivity extends Activity {
 			copyAssetTree("overlay", dataDir);
 		} catch (Exception e) {
 			Log.e("InitActivity", "Failed to apply bundled overlay", e);
+		}
+	}
+
+	/** Add-ons that older builds asked to install by hand and that are now obsolete. */
+	private static final String[] OBSOLETE_ADDONS = { "Enable_Extra_Advancements", "BforW_Theme" };
+
+	/**
+	 * Installs the add-ons bundled in the APK under assets/useroverlay/ into the
+	 * userdata folder. Each bundled add-on folder is replaced as a whole, but only
+	 * once per installed APK version, so fixes arrive with an app update and no
+	 * manual copying is needed. Other add-ons and saves are left untouched.
+	 */
+	private void applyBundledAddons() {
+		File userDir = getExternalFilesDir(null);
+		if (userDir == null) {
+			return;
+		}
+		try {
+			long stamp = getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime;
+			File marker = new File(userDir, ".bundled_addons_stamp");
+			String stampStr = Long.toString(stamp);
+			if (marker.exists()) {
+				byte[] buf = new byte[64];
+				int n;
+				try (InputStream in = new FileInputStream(marker)) {
+					n = in.read(buf);
+				}
+				if (n > 0 && stampStr.equals(new String(buf, 0, n).trim())) {
+					return;
+				}
+			}
+			File addonsDir = new File(userDir, "data/add-ons");
+			addonsDir.mkdirs();
+			for (String obsolete : OBSOLETE_ADDONS) {
+				deleteRecursive(new File(addonsDir, obsolete));
+			}
+			String[] addons = getAssets().list("useroverlay/data/add-ons");
+			if (addons != null) {
+				for (String addon : addons) {
+					File target = new File(addonsDir, addon);
+					deleteRecursive(target);
+					copyAssetTree("useroverlay/data/add-ons/" + addon, target);
+				}
+			}
+			try (OutputStream out = new FileOutputStream(marker)) {
+				out.write(stampStr.getBytes());
+			}
+			Log.d("InitActivity", "Installed bundled add-ons");
+		} catch (Exception e) {
+			Log.e("InitActivity", "Failed to install bundled add-ons", e);
+		}
+	}
+
+	private static void deleteRecursive(File f) {
+		File[] children = f.listFiles();
+		if (children != null) {
+			for (File c : children) {
+				deleteRecursive(c);
+			}
+		}
+		if (f.exists()) {
+			f.delete();
 		}
 	}
 

@@ -1,0 +1,69 @@
+#define TEST_S1
+	[damage]
+		id=csws_test1
+		active_on=offense
+		add=5
+		[filter_self]
+			level= 2,3,4,5,6,7,8,9,10
+		[/filter_self]
+	[/damage]
+
+	[damage]
+		id=csws_test1b
+		active_on=offense
+		multiply=0.8
+		[filter_self]
+			level= 2,3,4,5,6,7,8,9,10
+		[/filter_self]
+	[/damage]
+#enddef
+
+#define TEST_S2
+	[damage]
+		id=csws_test2
+		active_on=offense
+		multiply=0.8
+		[filter_self]
+			level= 2,3,4,5,6,7,8,9,10
+		[/filter_self]
+	[/damage]
+
+	[damage]
+		id=csws_test2b
+		active_on=offense
+		add=5
+		[filter_self]
+			level= 2,3,4,5,6,7,8,9,10
+		[/filter_self]
+	[/damage]
+#enddef
+
+#define TEST_S3
+	[damage]
+		id=csws_test3
+		active_on=offense
+		add=5
+		[filter_self]
+			level= 2,3,4,5,6,7,8,9,10
+		[/filter_self]
+	[/damage]
+
+	[damage]
+		id=csws_test3b
+		active_on=offense
+		multiply=0.8
+		[filter_self]
+			level= 2,3,4,5,6,7,8,9,10
+		[/filter_self]
+	[/damage]
+#enddef
+
+
+#so
+#order operation in [specials]:[damage] seems to be
+# [resolve ALL adds and subs] → [resolve multys] → [resolve divides?]
+#regardless if they are later on the code or before
+#WHICH MEANS
+# ((((5+3)*.8)+4*.8)+5*.8) resolves to (5+3+4+5)*.512 =8.704 instead of the expected value of 13.6
+#WHICH MEANS
+#I'll have to rethink the flurry and maybe all Sws AGAIN (15th time by now?)

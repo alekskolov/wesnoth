@@ -1,0 +1,344 @@
+nxt is a txt file that ~shouldn't~ be read by the program, in these files I write some comments] in case I come back after 6 months after and forgot how to do half the stuff I do now
+
+index					alt+3=♥ , alt+9=○ alt+8=◘ alt+7=•
+
+-Terminology
+- IMMEDIATE todos 
+- ideas for future adds
+- longterm todos
+- caveats
+- deprecated
+- snippets 
+
+Notes about my personal notepad++ theme
+○ this at the beggining of a LINE opens up a collapsable comment (**hide everything after with alt+0, alt+shift+0 to unhide**)
+			◘a  this is a line before the interrupt, despite using alt+8  it doesn't count as an interrupt
+		-◘ This  interrupts the comment
+			¦◘ this is a line after the interrupt, letters and symbols from the extended alt catalogue seem to break the functionality(in my poorly defined theme at least)
+			• this marks the end of the comment. Doesn't show when collapsed
+
+I'll try to add ♥(alt+3) to my commented lines,so as to just grep that and see some a digested list of tidbits to get up to speed after coming back a year later or so
+♣(alt+5) should be testing stuff or unresolved bugs, always in comments naturally though not always verbose
+
+♥ **	Terminology**
+	-wuss= w_ss = weapon_special(s)
+	-tdw=This Doesn't Work(maybe the d could be different? ð?)
+	-wtt= With Thanks To
+		-a quick way to attribute credit
+
+♥ ** IMMEDIATE TODOS ~code/thought that needs to be done before tackling other things below~ or small stuff that can mostly be done/tested right now #or general guidelines# **
+	-#more lore#
+	-#more elvish, dwarf, naga, hobbit, lizard, desert weaponry with their own specials?#
+	-#transfer some of my own xmm mods here?#.
+
+	-clean up the syntax in macros. I suppose, on a hierarchical level
+					-level 4; objects called by level 3, duration turn or turn end, usually debuffs
+					csm_LowerCaseSentencePerfectlyReadable
+				-level 3; events called by level 2 weapon specials and traits. Although this is never abbreviated? Also could be a minor special called inside the specials?
+			-level 2; weapon specials and traits called in items, not always functional
+				CSM_CapsAndThenLCS
+		-level 1; system macros
+			CSM_ALLCAPS
+			FCSM_IMPLIESAFILTER
+
+	-decide on a consistent color pallette
+
+	-add full random quip lists to events to make it less repetitive(ie vampires dont just say bleh they say three three I count THREE wesnothians avout to die! or something else)
+	
+	-finetune vampyr
+		-if it's once per scenario, dominate works well as the Big Special. Could use something another vampiric power for a gambit
+
+	-All legend weapons should have a BIG SPECIAL
+		-already implemented in Death's Scythe, thought I want it to come from all directions like in aCstlevania
+
+		-vampire =  dominate
+		-ruby scepter = long range meteor with splash damage
+		-tarnhelm = escape at 0 hitpoints? maybe I can get xmm seal of pheonix to work now
+		- NO, IT HAS TO BE SMOG!
+		-lichstar = skeleton army charge?
+		-warmech should have the superLzor(when it comes, it's technically a mount)
+		-frostfair glaive= musou combo available only at level 4 as an advancement/autoevent at levelup 4?
+		-maccahuatil has the 4 elemental fiend spells as it's big thing(special limiter for those, mostly implemented)
+
+	-All weapons could use an attack animation; a 5 frame aura draw at the front of a unit showing the actual weapon swinging
+
+○	 -garland maccahuatil WHY DOESN'T THIS HIDE WORK ARRRRHGGGGHHH
+		-draw 4 spells with animations
+		• -special for impactsaw
+
+	- Refactor weapons!
+		- Each new weapon bought reduces move by 1, incentivizing the use of potions of haste and horses winkwink
+			-as a config option?
+			-simple weapons could be exempt?
+				-mark such with a light blue font
+		-I'm not sure if they provide enough utility to justify -1 move(even now that they grow in power), they already cost gold and I just find that much less fun to ess with than cool/interesting to adapt, maybe as a config option again
+
+	- create and add the function/trait vanguard(piercethrough enemy lines)
+		-possibly on the cape so it has a purpose
+		-actually, cape could become a leader andor recall cost 0, the badge can be given a different token promotion
+
+	- add a note re: retroactivity in Artefacts ¦ what was I thonking with this???
+
+	- funny/informative merchant blurbs selected at random,possibly shop contextual(lances are strong doesn't show up at thealchemist])
+		
+	-test if #doubled hashtags# break the wml .cfg files for my own markup notepadplusplus theme(s) / huh????
+
+	-bardiche(recolor done, what makes this weapon special other than being a t3 axe? a bonus to accuracy of nearby ranged attacks but only if the unit hasn't moved?)
+	-parapet: gun or gun special(maybe see above) that adds accuracy if shooting from a high ground(mountains, castles, maybe villages and hills)
+	-potions for range the same way there are potions for damagetypes?
+
+	-smoking obsidian mirror knife  legendweapon for shallow water teleport ~only at night and no fog of war(but the weapon has supervision sorta)~?
+		-teleport sort of reveals tiles in it's default implementation so it might not be possible
+			-what if I set the vision cost of shallow to 8?
+		-can  the end destination be functionally filtered for fog or discovery?
+	-obsidian mirror pectoral for ~scrying~ and magic reflect? maybe as a mirrorshield of sorts active only during defense that adds the damage of an opponent to subsequent attacks that round(can this even be done? can an attack be interrupted, objects applied then resumed?) tho KISS one could just do a wspecial that increases damage according to damage of arcane enemy and also decreases their damage in the actual fight after the ai committed to the attack
+
+	-ribbon accesory, ~with new added fcs to limit it's equipment to females only~
+		-does it also prevent all status effects?
+
+
+	-alternate rare animation to cast fist
+
+
+	-~see if there's a way for floating text or images to display on weapon strikes, dependant on bonus activation~
+
+	-~scry object setting a vision cost to 0? how does that perform? can it see even tiles beyond the vision range of the unit?~ /it doesn't. I could a random selection so scry reveals the random square and x radius around it but it's not that interesting to do
+
+	-~get the capture village in radius event working~
+
+	-~~
+♥ **ideas for future adds to the addon**
+
+
+
+	-○ mounts and animal companions, with conditionals changing how they work for mounted units(hard and not worth it imo)
+		-one mount, and up to 3 companions and warbeasts(all cost more recall/maintenance for the beast/servitor upkeep?)
+			-mount changes movement type, adds mov up to a point
+			-mount maybe is mutually exclusory with armor?
+			-definitelly exclusory with armor! mounts come with their own armor/riding gear anyway
+
+		-mounts : unavailable for drakes and monsters(except tank)
+			-trained horse for 8 standard movement that also adds my ability palfrey
+			-a donkey lowering unit level and maybe increasing commerce if kept inside a village? 6mov, unless higher
+			-premium fast elfin horse for forest movement
+			-heavy warhorse adding charge, hitpoints and level to unit
+			-some sort of gastropod for aquatic movement, 6 mov 
+			-desert crawler with a poison attack?
+			-wyrm for flying but weakness to pierce and arcane
+			-pegasus for the same and palfrey but can only be ridden by women
+			-magic tank that turns unit into a construct and has a lazor/smg/thundervolt/flamethrower/biowarfare/cryo grenade/ram with piercethrough attacks				-SETS mov to 5, and tanklike defenses and movcost, also diversory attack(the magitech walker has it's own tech to attack?)
+					-should it remove the attacks of a unit? also remove spells? remove the unit(but spawn a copy of the original if the tank gets destroyed, with the amla objects the unit had)?
+						-if a magitank removes all the attacks of a unit, how does that interact with levelups? well it depends on the way the attacks are removed, my way right now just adds a disable special filtering off special_id,and so the weapons are disabled but still present and advanceable
+						-how does spawning a tanked copy of a unit interact when the unit isleader or there's an event to advance it's class filtered by id=heroclass? probably very badly
+					-maybe only the SMG attack is guaranteed and everything else is a random roll if it drops?
+			-pirate ghost ship for the same and flying and adds a cannonball regular attack(turn used manually reloading)
+			-undead palanquin with diversion attack
+				-SETS move to 6, and bat resistances and mov
+			-little witch mortar? flying, 24 movement
+				-flying is too much probably?
+			-elite dragon/wyvern for a flamebreath attack
+
+		-sylph sprite for woodland navigation and ambush 
+		-a bat, 1 movment cost on caves and supersonic vision(no range increase to vision)
+		-toad for resilient 
+		-rat for intelligence doubledip
+		-hawk doubling vision
+		-owl for extra defense on all terrain and at night
+		-pet spider for antivenom
+		-snake extra damage per level
+		-rabbit resting gives xp and health
+		-cat extra defense on terrain per level(double on villages? too op?])
+		-ruin moved to wolverine
+		-ushabti for income while in fields
+		-gnomes for the same while on caves?
+		-I need triple these for me to consider having a 3 pets default
+
+			-diversion attacks are superattacks that heal(or maybe I could get away with attacksused=0?) 1 attack after done and suffer no counter attack(unless a companion weapons race). They can only be used every x turns and increase recall cost
+		-a warhound for an additional fangs attack with range : diversion
+		-wolf? bear? warbeast?
+		-fairy for dedicated Dia (heal 5%, stacks with villages) and zio?
+		-an imp that increases spell damage as a onetime event
+			-maybe adds a hellfire attack • 
+
+	-○ make a setting in utils/options to disable options that match the new filter, like a "realistic" mode 
+		-e.g. toggles if horsemen can equip armor or not, toggles if trolls can buy halberds or just rocklobbers
+			-doesn't seem that fun to me? counter to the kitchen fantasy sink stoat riding mechsuit spirit of the mod
+			-except the horsemen/monsters wearing armor, I'd like them to wear armor but it should cost more for the custom fittings (woses with buffcoats and monocles? dragons encased in maximillian armor?) and even then it would be cost tier based off size, further:
+				-horsemen and drakes: cost 2 and +1 mov cost
+					-the piercing weakness is inherent to the horse. Making a big brigantine for the horse is effectively the same as giving it lamellar barding. since I already have lamellar, is it worth this getting to work? only in the greater context of armors for everyone, at a cost(which I'm not inclined to but this is theorycraft)
+					-bigger cost because it's equivalent armortech but in barding form and as such it's bigger and more material
+					-for horses, the barding armor impedes movement(maybe not the annointment as that's naked berserker magic). For drakes, the armor further impedes flying(the drakes who can wear armor are those who already wear metal in base and are such flightless and the cost should be 3-4 for them just on sheer material used but not worth it)
+						-really, drakes should be level 1.5 or 2 for fresh recruits with corresponding costs and aided by saurian/naga auxiliaries in basegame but i digress
+							-mermaids would be their own faction, with mystical kinship with caribes/krakens/supercrabs/water rocs for land the same way undeads have bats?
+				-upto human sized monsters: cost 1.5
+					-extra cost for fitting an armor to a nonstandard shape/size, gothic plate ferrets?
+				-upto room sized monsters: cost 5
+					-for armored war trolls and gentlemen woses
+				-upto dragon sized cost ???(should be bigger than last entry at least)
+					-a dragon is like a 2 stories truck? an apache heli? ancalagon the black?						-can a solid breastplate the size a room even be made, damn the expense? I mean dragon smiths but that's just chasing turtles all the way down
+			-aand that is not even touching the question of if trolls can use halberds the same as humans
+				-do they need bigger halberds for the same damage?
+					-is it the same damage or should bodymass be taken into account
+						-should bodymass matter when using a finesse weapon
+							-do trolls have enough dexterity for a rapier
+								-do bats have enough dexterity to use a musket(I like loading them with spells as if they were familiars though, or a sling for training aerial bombardment, which is the main reason I don't filter for monster race there)
+									-should LALO rock bombardment count as ranged or as ace combat and where's my antiair turret????
+		-fun can of worms but no
+			-what tipped me over for a filter in armor is(in addition to the horsemen/dragon size caveats) I don't want thieves buying a brigandine and getting 70 def 20 physical resistances for 10 coin, but skeletons encased in full plate armor even if there are no vitals left to protect or dressed as a pirate in buff coat or wearing pict ritual bodypaint is totally metal •
+
+		
+	- magical catalyst : a series of weapons/artefacts that increase the attacks/damage of magical weapons, weapons with the arcane subtype or common magical effects(such as fire staff but not dragonbreath) ¦ weapons would have an unshakeable item id to avoid being taken twice. and a filter to cap them at 6 attacks
+		-elven staff, bloodprice dagger, crystal ball, scrolls, crystals, tomes, rings of power, myrkul crown 
+	-[service]popular feast : garner the support of local peasantry with a show of magnamity and wealth. 3? flavors of greater reach and increasing cost status : can't seem to get locationfilter working
+	-[service]local development : never got why keeps/castles spawn without villages. silly reasons such as game balance maybe ~maybe could add 1 to the base unit support?~ can be done thru lmm/instant keep
+	-[service]magic spells : a turn or scenario only series of modifications, ideas include
+		haste? trivial, but there's already potions and hearty meal
+		abjurations and buffs? would make keep fights MUCH easier so prob no
+			berserk potion? maybe?
+			~can they be set to last x turns? I can think of a called event that happens x turns after clearing the object but what if multiple units take the object at different turns?~
+				a turn only series of macros that reapply the buff each turn seem like the best, if clunky, idea I have rn
+				forums suggest filtering by value in a unit+maybe an event that decreases counters each turn?
+				
+		~teleportation : sends a unit to a selected hex on the map(either as dialogue or maybe with a second menu ala God Magic) VERY HARD~
+			greater teleportation : maybe unlimited or the other needs visual on target hex
+
+	-[service] barricade erecting, prioritizing roads and plains but being able to target keeps/castles. Barricades have 0 moves, 0 def, 50% resistance towards blade and pierce and 20 hitpoints ~need to master unit spawning first, i have a vague idea how to do this~
+		-caveat: what happens if the barricades are setup in such a way that they block recruitment? should the player suffer this blunder(80% for that, hilarious) should the barricades be dismissable by the player? should keep tiles prevent barricade erecting?
+
+♥longterm todos
+
+	- ○ side arms in side armory for side attacks?
+		-◘ offhand weapons that use no attacks(turn limited), more damage potential for a unit but exposed to more counterattacks
+			-dagger moved here(regular attack and sideattack with reduced hits)
+			-light truncheon
+			-crossbow/slurbow/musket moved here?(side attack if the weapon is loaded, with further reduced accuracy in this and the next attack, but can't be used again until making a regular attack with the weapon(also disables regular attack for this turn))
+			-quickened fireball
+			-wand(opposed to staff) of enfeeblement/magic missile/gravity flux
+			-[catalyst] (when that happens...!) to turn a weapon into a sidearm !•
+
+	-○ armory rework
+		-really, it's a full rework with the keyword catalysts
+			-silent weapon special object to limit amount of attacks a weapon may have, as some of the best/broken abilities would have a tradeoff
+			-visit the inn
+			-visit the merchant's square
+				-armorer
+				-weapons dealer
+				-ringleader(familiars/sidekicks)
+				-beast tamer(mounts)
+				-curios
+					-strictly abilities, things like lich fingerbones would go to weaponsmith
+			-visit the specialist/makers/alchemist/forgers/artisan! guild
+				-potions
+				- • ** reagents (limit of x per category?) ** the main thing of this goal that makes it so hard
+					-drop menu to select a weapon of type {arcane, fire, cold} or with the special "magical"
+						-universal boons
+							-awaken: weapon becomes magical, but the max limit of enhancements(if doing that) is reduced
+							-unerring: 100 hit rate but 1 strike max(could do drm event to make sure it stays that way from other mods but nah)
+							-change damage type to arcane, fire, cold?
+								-there seems to be a multitype special, might test it on bakh nagh (oh yeah did that and it works)
+							-lifetaker rather than drain
+							-eclipse supercrit
+							-astra trigger for new attack+superrange
+							-ruin
+						-arcane boons
+							-adept - press the attack further
+						-fire boons
+						-cold boons
+				-master weaponsmith(limit of x per stage/day? can be done with a silent object) (only metallurgical/technological/weponry/training advances that can be done feasibly without magic)
+					-drop menu to select a weapon of type {blade, pierce, impact}
+						-universal boons
+							-marksmanship : -1 attack, markmanship bonus
+							-slimming : +15 accuracy, -30% damage
+							-hobbling : chance to reduce max movs (could be done via an object?)
+							-brave : courage bonus adds to accuracy upon succesful hit?
+							-vanguard : like charge and piercethrough
+						-piercing boons
+							-poison
+							-parryguard(melee)
+							-flourish : extra defense to pierce(if applicable) (possible, but I think this is a 1.9 thing)
+							-killer : unit.lvl*5 chance to double damage on strike(this probb screws sync, multiplayer and replays?)
+						-blade boons
+							-blade dance: cleaving/dervish attack
+							-poison
+							-heavy forge : -1 attack, 40% more damage
+							-serrated : chance to reduce attacks if enemy weapontype is mundane
+						-impact boons
+							-heavy forge : -1 attack, 40% more damage
+							-brawler : each attack has a chance to also attack a unit adjecent to the attacker(no friendly fire)
+							-stun
+							-thundering
+							-siege(50% accuracy in keeps/castles but less damage?)
+
+								-should it honestly have that many options? impact is kinda plainish
+						-ranged boons
+							-all at once?
+							-bomb crossbow?
+							-sniper - long range!
+							-deadeye - accuracy but less
+	•
+
+♥caveats
+	-ruin event at turn start isn't quite what I wanted. each ruin unit should speak, not just the first unit with the trait that it finds
+		-not worth the effort to iterate a table of the units with the trait to have all of them speak in unison, i feel
+	-movetype doesn't seem to carryover from units.cfg to created units, could be an easy way to filter units(would make the horse thing way easier)
+
+
+♥deprecated
+	-[service]postmaster, substracts to movement costs to below 1? tried, no effect
+♥snippets
+
+	[services]
+		{CS_COST 0 services}
+		[object]
+			silent=yes
+			take_only_once=no
+			id=
+			name=_ "empty templaty"
+			description=_ ""
+			lore=_ ""
+			limitnotif=_ ""
+			cannot_use_message=_ ""
+			[effect]
+			[/effect]
+		[object]
+
+		[filter]
+			{CS_HAS_NO_WEAPON_RANGE ranged}
+		[/filter]
+
+		{FCS_NO_FILTER}
+	[/services]
+
+
+	#deprecated due to the different way that  armors work(before it was an additive bonus now it overwrites the value). The macro could still be useful, maybe for a second accesorizer artifact for cs_armor_limiter2# maybe it could get back into circulation now that buff coat also includes ranger and dwarven armor sets cave mov to 1?(also, the ever touted mounts! Vicissituding a horse for extra movement ,how fiendish)
+		#new version where everything fires fine and dandy, also included are the new macro CSM_ObjectRemover that fires the cse_RemoveObject withot apprecited issues#
+	[artifact]
+		{CS_COST 8 artifact}
+		type=artifact_skingraft
+		[object]
+			id=cs_artifact_skingraft
+			take_only_once=no
+			silent=yes
+			name=_ "The Book of Vykos"
+			description= _ "Grafts currently equipped armor to flesh, reducing hp by 32
+and resistance to fire and arcane by 10 but allowing a second armor to be worn."
+			cannot_use_message=_ "Such a sacrifice may only be asked of the leader themselves or their most devout followers!
+No Armor or already took this artifact otherwise!"
+			{CSM_ARMORRESBOOST_BPIFCA 0 0 0 -10 0 -10}
+			[effect]
+				apply_to=hitpoints
+				increase_total=-32
+				increase=-99
+			[/effect]			
+		[/object]
+		{CSM_ObjectRemover cs_armor_limiter}
+		[filter]
+			[not]
+				{CS_ALREADY_HAS_ARMOR}
+			[/not]
+			[and]
+			trait=loyal,canrecruit=yes
+			[/and]
+		[/filter]
+		{FCS_ALREADY_HAS_OBJECT_ID cs_artifact_skingraft}
+	[/artifact]

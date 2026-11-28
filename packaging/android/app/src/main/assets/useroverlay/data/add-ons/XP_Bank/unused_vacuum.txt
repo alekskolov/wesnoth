@@ -1,0 +1,36 @@
+    [event]
+        name=die
+        first_time_only=no
+        [filter]
+        [/filter]
+	[if]
+	    [variable]
+                name=exp_vacuum_[$second_unit.side]
+                equals=yes
+            [/variable]
+            [then]
+                     [sound]
+			name=magic-faeriefire-miss.ogg
+		       [/sound]
+                  [store_unit]
+                     [filter]
+                       id=$second_unit.id
+                     [/filter]
+                     variable=exp_drained_unit
+                  [/store_unit]
+                  [set_variable]
+                      name=exp_stored_[$side_number]
+                      add="$exp_drained_unit.experience"
+                  [/set_variable]
+                  {VARIABLE exp_drained_unit.experience 0}
+                  [unstore_unit]
+                     variable=exp_drained_unit
+                     find_vacant=no
+                  [/unstore_unit]
+                  {CLEAR_VARIABLE exp_drained_unit}
+            [/then]
+            [else]
+            [/else]
+	[/if]
+    [/event]
+ 

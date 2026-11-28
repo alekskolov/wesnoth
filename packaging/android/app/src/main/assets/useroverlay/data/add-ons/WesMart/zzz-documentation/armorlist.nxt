@@ -1,0 +1,73 @@
+file used while makingdefiningbalancing armors and complements, might not be accurate anymore
+for posterity, the reason why i don't want mounted units getting an armor is I don't want them to negate their pierce weakness(which should be double of what it is imo) for the lowlow price of 10 coin/they can negate it easily with chainmail or lamellar but those cost 1 mov too(and don't overwrite it into a resistance)
+could be useful to make new armors, hence why I save
+name						type		B	P	I		F	C	A		cost		notes
+Pauldroned Cape	over		050500	001000		6		+4hp
+Dracescale Ep.			over		000010	200000		24	+2
+Magicked Cloak		over		000000	101025		14
+Silken Garment		over		050500	102010		20
+Armored Gauntlet	over		400000	000000		13	parry?
+Spiritual Pelt			over		000020	002000		24	extra vision
+Hauberk					over		201005   -050000		25	-1mov
+Lamellar Overcoat	over		102005 	000000		28	-1mov?
+Mithril Vest				over		222222	090909		66
+Shroud Death			over		404040   -754040		72
+Lesser Mantle			over		202020	202050		100	Independent healing
+Buff Coat					inner	200010	002000		10
+Brigandine				inner	301010 	000000		12
+Scale Mail				inner	252030	000000		23
+Dragoon's Cuirass	inner	402020   -100000		17
+Ichcahuipilli				inner	104020	050000		24
+Leaf Mail					inner	006040 	n500n2		42	not undead
+Full Plate Armor		inner	504020   -100000		40	mobility
+Mountain Plate		inner	403030	200000		38	mobility, dwarf
+Maximilian				inner	606030	303030		64	mobility-2 attacks-1
+Anointment				inner	202000	200000		18
+	[armor]
+		#cost=10
+		{CS_COST 2.75 armor}
+		type=armor
+		[object]
+			take_only_once=no
+			id=cs_armor_limiter
+			silent=yes
+			name=_ "Buff Coat"
+			lore=_ "treated leather coat resistant to slashing and cold"
+			description= _ "SETS physical resistances to 20/00/10 ¦ ADDS +20 cold resistance"
+			cannot_use_message=_"Already has armor"
+			limitnotif=_ "A unit may only wear 1 kind of armor"
+		[/object]
+		[object]
+			cs_type=armor #needed?
+			take_only_once=no
+			silent=yes
+			{CSM_ARMORRESSET blade 30}
+			{CSM_ARMORRESBOOST_BPIFCA 0 0 0 0 -20 0}
+		[/object]
+		{FCS_ALREADY_HAS_OBJECT_ID cs_armor_limiter}
+		{FCS_CanWearMainArmor}
+		{FCS_CanWearHeavyArmor}
+	[/armor]
+
+
+
+	[armor]
+		#cost=10
+		{CS_COST 1.5 armor}
+		type=armor
+		[object]
+			take_only_once=no
+			id=cs_armor_limiter2
+			silent=yes
+			name=_ "Pauldroned Cape"
+			lore=_ "heavy cloth cape, embellished with ornate metal pauldrons to signify rank"
+			description= _ "ADDS  resistances ¦ +4 hp"
+			cannot_use_message=_"Already has an armor complement"
+			limitnotif=_ "Armor complement. Worn under or above the main protection of the unit."
+		[/object]
+		[object]
+			id=cs_armorc_
+			{CSM_ARMORRESBOOST_BPIFCA -5 -5 0 0 -10 0}
+		[/object]
+		{FCS_ALREADY_HAS_OBJECT_ID cs_armor_limiter2}
+	[/armor]

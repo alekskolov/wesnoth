@@ -1,0 +1,137 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: https://bugs.wesnoth.org/\n"
+"POT-Creation-Date: 2021-10-29 09:20 UTC\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. [modification]: id=XP_Bank_Mod, type=hybrid
+#: XP_Bank\xpbank_mod.cfg:4
+msgid "XP Bank Mod"
+msgstr ""
+
+#. [modification]: id=XP_Bank_Mod, type=hybrid
+#: XP_Bank\xpbank_mod.cfg:5
+msgid ""
+"allows players to deposit xp from units, storing it into thier XP bank, and give it to other units, it is useful for quickly leveling up units, take back the experience wasted by high-level units, and when an experienced unit is about to die.\n"
+"\n"
+"made by ForestDragon."
+msgstr ""
+
+#. [checkbox]: id=XP_bank_advance_filter
+#: XP_Bank\xpbank_mod.cfg:35
+msgid "XP bank: is advancement filter enabled by default?"
+msgstr ""
+
+#. [checkbox]: id=XP_bank_advance_filter
+#: XP_Bank\xpbank_mod.cfg:36
+msgid "whether the option of choosing between advancing a unit and storing all of his experience is turned on by default."
+msgstr ""
+
+#. [slider]: id=XP_bank_start
+#: XP_Bank\xpbank_mod.cfg:44
+msgid "XP bank head-start"
+msgstr ""
+
+#. [slider]: id=XP_bank_start
+#: XP_Bank\xpbank_mod.cfg:45
+msgid "you get some exp in your bank at the beginning."
+msgstr ""
+
+#. [message]: speaker=narrator
+#. [set_menu_item]: id=xpbank
+#: XP_Bank\xpbank_mod.cfg:166
+#: XP_Bank\xpbank_mod.cfg:297
+#: XP_Bank\xpbank_mod.cfg:147
+#: XP_Bank\xpbank_mod.cfg:99
+msgid "XP bank"
+msgstr ""
+
+#. [message]: speaker=narrator
+#: XP_Bank\xpbank_mod.cfg:148
+msgid "you have currently $exp_stored_$side_number| exp stored in the bank."
+msgstr ""
+
+#. [option]
+#: XP_Bank\xpbank_mod.cfg:153
+msgid "Return To Game"
+msgstr ""
+
+#. [option]
+#: XP_Bank\xpbank_mod.cfg:161
+msgid "Deposit from this unit"
+msgstr ""
+
+#. [message]: speaker=narrator
+#: XP_Bank\xpbank_mod.cfg:168
+msgid "Type in the amount of exp to deposit, type 0 if you dont want to deposit any exp from this unit. there is currently $exp_stored_$side_number| exp in the bank. this unit currently has $exp_unit.experience| experience. (note: if you type in more xp than the unit has, nothing will happen)"
+msgstr ""
+
+#. [option]
+#: XP_Bank\xpbank_mod.cfg:224
+msgid "Deposit All"
+msgstr ""
+
+#. [option]
+#: XP_Bank\xpbank_mod.cfg:292
+msgid "Withdraw"
+msgstr ""
+
+#. [message]: speaker=narrator
+#: XP_Bank\xpbank_mod.cfg:299
+msgid "Type in the amount of exp to withdraw, type 0 if you dont want to withdraw exp to this unit. there is currently $exp_stored_$side_number| exp in the bank (note: if you type in more xp than there is in the bank, nothing will happen)"
+msgstr ""
+
+#. [option]
+#: XP_Bank\xpbank_mod.cfg:359
+msgid "(currently set to <span color='#cccc33'>$advance_filter_$side_number|</span> for your side) Toggle advancement filtering (whether you want to see the option to either level up a unit, or deposit it's exp before leveling up)"
+msgstr ""
+
+#. [set_menu_item]: id=send_xp
+#: XP_Bank\xpbank_mod.cfg:385
+msgid "Send some xp to this side"
+msgstr ""
+
+#. [message]: speaker=narrator
+#: XP_Bank\xpbank_mod.cfg:419
+#: XP_Bank\xpbank_mod.cfg:459
+#: XP_Bank\xpbank_mod.cfg:466
+#: XP_Bank\xpbank_mod.cfg:494
+msgid "XP Bank"
+msgstr ""
+
+#. [message]: speaker=narrator
+#: XP_Bank\xpbank_mod.cfg:422
+msgid "Type in the amount of exp to send to side $this_leader.side|, type 0 if you dont want to send any exp to this side. there is currently $exp_stored_$side_number| exp in your the bank, and there is currently $exp_stored_[$thisleader.side]| exp in your ally's bank. (note: if you type in more xp than there is in your bank, nothing will happen)"
+msgstr ""
+
+#. [message]: speaker=narrator
+#: XP_Bank\xpbank_mod.cfg:462
+msgid "You have sent player $thisleader.side| $exp_send| xp."
+msgstr ""
+
+#. [message]: speaker=narrator
+#: XP_Bank\xpbank_mod.cfg:469
+msgid " Player $side_number| has sent you $exp_send| xp."
+msgstr ""
+
+#. [message]: speaker=narrator
+#: XP_Bank\xpbank_mod.cfg:497
+msgid "Do you want $unit.name| the $unit.type| to level up as usual, or deposit all his/her exp to prevent him/her from doing so to save the exp for something else?"
+msgstr ""
+
+#. [option]
+#: XP_Bank\xpbank_mod.cfg:500
+msgid "Level up"
+msgstr ""
+
+#. [option]
+#: XP_Bank\xpbank_mod.cfg:507
+msgid "Deposit all of the unit's exp"
+msgstr ""
+

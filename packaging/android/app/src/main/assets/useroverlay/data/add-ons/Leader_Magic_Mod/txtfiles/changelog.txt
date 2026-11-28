@@ -1,0 +1,173 @@
+
+Xara's original ideas:
+
+To do:
+
+testing:
+
+adding:
+-vampiric disease:
+-charisma: leadership level 5.
+-spell to {FORCE_CHANCE_TO_HIT}
+-crelanu scene holy water effect.
+-spells that require mana to work; spells that use up mana, scaling effect
+-cleave
+-explosion attack special
+
+-Shield weapon: increase resistances on defense; slow
+-terraform
+-Town Portal: Friendly unit gains one use Teleportation ability.
+-rune portal: create a teleporting rune at the caster's position. Allow the units to move between to portals.
+-Vigilance: Unit becomes fearless for 2 turns. Cannot be used on neutral.
+-Fortify: An Guardtower unit is spawned on an village to defend it
+-spell idea: damaging spell: 1-radius, select 1, high damage costly spell.
+-Enchanting weapon: a weapon with custom upgrades.
+-knockback effect
+
+-------------------------------------------------------
+
+v1.2.2 (update made by ForestDragon)
+-rebalanced some spell costs:
+ -curse of hydra: 16 to 20
+ -holy water: 6 to 4 (arcane is less valuable in 1.18 than in 1.16 and older versions due to hejnewar's rebalance)
+-fixed the holy amulet item capping resistances at 50% when not supposed to (like when Absolute Ward is used)
+-made Arrows of the Wind spell description a bit clearer
+-Instant Fortress now can no longer place castles on impassable terrain with overlays
+
+v1.2.1 (update made by ForestDragon)
+-ported to 1.18
+-cuttlefish summon now costs 12 mana instead of 14
+-updated Book of Necromancy text to match how it actually works now
+-fixed Blessing of Wolf spell not working
+
+v1.2.0 (update made by ForestDragon)
+-added new mod option: if enabled, mana regen depends on leader level instead of always being 2
+-new utility spell: Wind Sprint (+2 MP and [skirmisher] to caster for one turn, costs 1 mana)
+-new healing spell: Focused Heal: restore 50% HP of one unit in a 3-tile radius, costs 6 mana
+-new curse spell: Curse of Spirits: Pick a damage type and give enemy units in your vision -20 resistance to it till the end of the scenario. (basically Blessing of Spirits but reversed)
+-new summon spell: Summon Wose Shaman (costs 12 mana)
+-new astrological spells:
+ -Astral Curse: change alignment of enemies in a 7-tile radius (costs 10 mana)
+ -Radiance: Tiles in a 5-tile radius from the caster now have 33% lawful ToD bonus regardless of global ToD. (costs 20 mana)
+ -Tenebris: Tiles in a 5-tile radius from the caster now have 33% chaotic ToD bonus regardless of global ToD. (costs 20 mana)
+ -Equilibrium: Tiles in a 9-tile radius from the caster now have 0% ToD bonus regardless of global ToD. (costs 20 mana)
+-Healing Rune rework: instead of being an instant heal when stepped on, the rune now heals 8 HP per turn, which stacks with village/ability healing
+ -to compensate, it now costs 10 mana instead of 6
+-Astrological Spell category rework:
+ -all whisper/chant spells have been merged into 'Astral Whisper' and 'Astral Chant', alignment is now chosen in a submenu 
+-Curing Hand rework: Curing Hand spells have been merged into one spell that costs 8 mana
+ -if the caster is lvl2 or below, the spell gives heal +8 and unpoison. if the caster is lvl3 or above it gives heal +12 and unpoison
+-Landwalk rework: most of the different landwalk spells were merged into one Landwalk spell, but it now costs 10 mana to compensate
+-'Landwalk - water' has been renamed to Waterwalk, and now also gives 1 movecost on reef terrain too
+-Alchemy rework:
+ -Alchemy 1/2 have been merged into one Alchemy spell, costing 12 mana like Alchemy 2 used to cost
+ -the random gold amount is now between 30 and 80 instead of 17 and 83, to make the spell more consistent
+-Stimulate Mind spell rework:
+ -Stimulate Mind 2 has been removed
+ -Stimulate Mind damage now gains 50% damage bonus per unit level (7 at lvl0, 11 at lvl1)
+ -to compensate, Stimulate Mind now costs 8 mana instead of 5 (it is still more cost-efficient than the old Stimulate Mind 2 in most cases)
+ -casting stimulating mind on the same units no longer gives duplicate mind attack attacks
+-enchanted weapon adjustments:
+ -runeblade/arcane missiles price increased from 6 to 8 since it's a pretty powerful permanent buff, also to make it same as sniping bow
+ -runeblade gains 3 strikes earlier, damage progression is adjusted accordingly
+-vision 1/2 have been removed, vision 3 has been renamed to vision
+-rebalanced some summon spell costs:
+ -vampire bat: 6 to 5
+ -young ogre: 8 to 7
+ -ice skeletons: 9 to 8
+ -augur: 10 to 8
+ -dwarvish scout: 11 to 9
+ -ghost: 12 to 9
+ -swamp lizard: 16 to 14
+-summon spell tweaks:
+ -summoned merman fighter now has firststrike to make him more unique
+ -random summons now includes Naga Guard
+-mass illuminate/mass darkness cost reduced from 5 to 4 mana, to better compete with Radiance/Tenebris
+-improved some text (such as the Arrows of Wind/Fire Beam descriptions which is now clearer)
+
+
+-------------------------------------------------------
+v1.1.6b (update made by ForestDragon)
+-fixed the annoying 'xmm_reborn' unstore bug filling up the chat whenever any unit dies with this mod enabled
+
+-------------------------------------------------------
+v1.1.6 (update made by ForestDragon)
+-new summon spells: summon swamp lizard, summon sea serpent, summon death knight
+-new curse spell: curse of hydra (blessing of hydra but reversed)
+-buffed Book of Necromancy - now it turns the unit into an undead 1 level higher than the taker (lvl0 becomes skeleton, lvl1 becomes revenant, lvl2 becomes lich, lvl3 and above becomes Ancient Lich), as previously it wasn't worth the 20 mana cost
+
+-------------------------------------------------------
+v1.1.5c (update made by ForestDragon)
+-fixed damage spells not triggering death events
+
+-------------------------------------------------------
+v1.1.5 (update made by ForestDragon)
+-ported to 1.16
+-new crafting spell: Explosive Rune: creates a rune that deals fire damage to the first enemy that steps on it. scales with caster level
+-new crafting spell: Healing Rune: creates a rune that heals the first enemy that steps on it. scales with caster level
+-new crafting spell: Holy Water: creates a bottle of holy water which gives arcane on melee attacks until the end of the scenario
+-new utility spell: Instant Fortress: creates a castle with a keep around the caster
+-new curse spell: Curse of the Serpent: each turn, all living enemies have a 15% chance to be poisoned
+-new curse spell: Curse of Yechnagoth: Enemy units currently in your vision gain -1 MP,-1 damage, and -6 HP till the end of this scenario (basically Blessing of Eloh but reversed)
+-added mod options to Leader Magic Mod:
+ -players can choose starting mana, ranging from 0 to 20
+-Book of Necromancy now turns lvl4 and above units into Ancient Liches, and lvl2 units into Revenants
+-"Bless of" spells have been renamed to "Blessing of"
+-"Bless to the Selected Ones" has been renamed to "Blessing to the Chosen Ones"
+-added animations to fire beam and ice beam
+-improved lightning bolt's animation, now it is properly positioned
+-fixed ice beam/fire beam not using cold/fire damage
+-fixed random summon using outdated unit ids
+-fixed damaging spells being able to target petrified units
+-lvl5 sniping bow is now 54-1 instead of 18-3
+
+
+-------------------------------------------------------
+v1.1.4
+-new spell: Wind Rune: create a rune that replendish movement
+-new spell: Aurora Curse, 15% chance to slow
+-added craft spells: 
+	-life potion
+	-strength potion
+	-steadfast potion
+	-regenerates potion
+	-lonewolf potion
+	-holy amulet
+	-book of necromancy
+-removed seal spells but seal of phoenix.
+-buffed Temporal Wind: -20% damage -> -10%
+-bug fix: {XMM_UPDATE_UNIT} triggers AMLA
+
+
+v1.1.3
+-new spell: Teleporting Swap, Summon Ice Skeleton, Summon Ice Skeleton Archer, Summon Cuttle Fish, Summon Vampire Bat, Radiation Aura, Lightning Bolt, Change of Heart, Draining Touch
+-removed spell: Summon Deathblade, Summon Water Serpent, Summon Ghoul
+-Summon Young Ogre: gives [regenerates +4] now
+-changed Vision into 3 tiers.
+-adjusted spell costs: [heal +12] is more expensive;
+-Alchemy uses [print] instead of [chat] now
+
+
+v1.1.2
+-added the macro {XMM_MOD} to make it easier to edit the mod into campaigns.
+-adjusted the cost of summoning spells, make them cost higher. (for mp survival balance)
+-New Spells: Psychic Blades, Curse of Blood, Dark Mist, Seal of Steel, Seal of Tiger, Seal of the Ancients, Curse of Clumsiness, Curse of Vengence, Sniping Bow, Summon Dwarvish Scout
+-Changed Enchanted Weapon 1,2,3 and Arcane Missiles 1,2,3: merged into one spell that can be reused to upgrade the corresponding attack.
+-caster level upgrade the effect of: Fire/Cold Beam, Enlightenment, Energy Blasts
+-seal of phoenix now gives lifelong [regenerates]
+-healing spells do percentage healings now, and take effect on allies
+-twisting forcefield and poison nova become Energy Blast options again, to let the effect scale with caster level.
+-loyal summons overlay
+-kamikaze fix: negative HP; miss anim fix
+-fixed vision side bug
+-fixed same seal stacking
+
+
+
+v1.1.1
+-Kamikaze Falcon would die when it hits on defense
+-Fixed Guard/Bless of Spirit message speaker
+-added spell group icons
+-Poison Nova, Twisting Forcefield become individual spells
+-New Spells: Fire Beam, Cold Beam, Seal of Phoenix, Curse of Witch, Curse of Werewolf, Curse of Ignorance, Random Summons
+-cancel option for some spells that offer choices：	fire/cold beam, guard/bless of spirit, energy blast

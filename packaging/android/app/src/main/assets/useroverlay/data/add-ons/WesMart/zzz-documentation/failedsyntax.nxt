@@ -1,0 +1,168 @@
+documents things that didn't work because I may forget and obliviously retry them
+
+	#potion of brute bludgeoning# tried to make an effect not fire if it matched a unit filter of the unit having less than 5 movepoints. here are some of the things that didn't work /23/10/26-WORKS NOW
+
+			[if]
+				[variable]
+					name=unit.max_moves
+						also tried
+					name=unit.movement
+				
+					greater_than=5
+				[/variable]
+				[then]
+					[effect]
+						apply_to=movement
+						increase=-1
+					[/effect]
+				[/then]
+			[/if]
+
+			~~
+			
+			[effect]
+				apply_to=movement
+				increase=-1
+				[not]
+					max_moves = 4,3,2,1 #maybe it only appraises the unit when entering/exiting the menu so, while the code works, it only reads from the stored unit?
+				[/not]
+			[/effect]
+			
+			~~
+
+			[effect]
+				apply_to=movement
+				increase=-1
+				[not]
+					[have_unit]
+						find_in=unit
+						formula="self.max_movement <= 4"
+							AND
+						formula="self.max_moves <= 4"
+					[/have_unit]
+				[/not]
+			[/effect]
+
+			~~
+
+			[effect]
+				apply_to=movement
+				increase=-1
+				min_value=4
+			[/effect]
+
+			~~
+
+			[effect]
+				apply_to=movement
+				increase=-1
+				[filter]
+					formula= $this_unit.max_moves > 5
+				[/filter]
+			[/effect]
+
+			~~
+
+			[effect]
+				apply_to=movement
+				increase=-1
+				[filter]
+					[not]
+					max_moves = 1,2,3,4
+						and to be sure
+					max_moves= 4
+					max_moves > 5 threw an error
+					[/not] tried with both not and without that tag,
+								with the tag in place it didn't match anything and the effect didn't fire
+								without the tag it matched anything, including max_moves(maybe?) of the listed values? and reduced movement regardless
+				[/filter]
+			[/effect]
+
+			~~
+
+			[effect]
+				apply_to=movement
+				increase=-1
+				[filter]
+					[have_unit]
+						find_in=unit
+						formula="self.max_moves >= 4" removes movement wether above or below or at 4
+							and
+						formula="unit.max_moves >= 4" doesn't at the same qualifiers
+					[/have_unit]
+				[/filter]
+			[/effect]
+
+
+	#antinomy# variable substitutions doesn't seem to work at this level, don't know why.
+
+		[damage]
+			id=csws_antinomy
+			name=_ "antinomy"
+			description=_ "Abject alien malice can be felt pouring from this weapon. Currently, it directs it's hatred towards you, the wielder, and those that are similar. 
+
+			Concretely, this weapon deals 50% more damage to members of your own race, and 100% more to members of your class. It also damages the wielder for 4 points at the start of each turn, and ever so slightly shifts your footing and leads into unfortunate positions reducing defense by 5."
+			multiply=1.5
+			cumulative=yes
+			active_on=offense
+			[filter_opponent] #all the things that I tried and didn't work
+				race=attacker.race
+				race=unit.race
+				race=primary.race
+				race=$idem.idem
+				race=(idem)
+				race="(idem)"
+				race=("idem")
+			[/filter_opponent]
+		[/damage]
+
+		also
+			{CS_ActionTextWeapon (rand=My last owner had a mace!,DIEDIEDIEIDEIDIEIDIEIEI,Get a move on!,you know what I miss? the taste of blood,Come on I'm getting itchy!,Hey, get better oil next time!) "125,0,0" (special_id=csws_cursed)} boots fine, but doesn't work as a random selection
+
+	#shop availability# i thought I commented out this code but it still affects the mod? anyway it doesn't work, it should return true only during turn 1 and should only make the menu available then
+				#[or]
+					#[filter_condition]
+						#[variable]
+							#name=turn_number
+							#equals=1
+						#[/variable]
+					#[/filter_condition]
+				#[/or]
+
+
+THIS DOESN'T WORK, i thought it needed this much movement but instead it justs take points if they are there, but not if they aren't and the attack goes regardless
+			[effect]
+				apply_to=new_attack
+				name=daggerg
+				description=_"dagger"
+				icon=attacks/dagger-human.png
+				type=blade
+				range=melee
+				damage=4
+				number=2
+				attacks_used=0
+				movement_used=4 
+				defense_weight=.25
+				[specials]
+					{CSWS_SPierceStrike}
+					{CSWS_Gambit}
+				[/specials]
+
+TDW; I think it might be like vampire when it won't autoupdate when the filter does match, probb only looks at the terrain when creating the object not afterwards
+	        [effect]
+				apply_to="healthy"#♣do these two work? No
+				[filter]
+					[filter_location]
+						terrain=*^F*
+					[/filter_location]
+				[/filter]
+			[/effect]
+			[effect]
+				apply_to=movement#♣ 
+				increase=1
+				[filter]
+					[filter_location]
+						terrain=*^F*
+					[/filter_location]
+				[/filter]
+			[/effect]

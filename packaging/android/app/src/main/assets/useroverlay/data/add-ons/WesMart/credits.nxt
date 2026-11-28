@@ -1,0 +1,13 @@
+acknoledgments
+
+-original mod by Dovolente, further maintained by Jarom
+-got my start on wesnoth modding thru the excellent Leader Magic addon by ForestDragon. I still use my own heavily customized version of that but it's a mess and not fit for publishing
+-always wanted a more cheaty and throughout xpmod(Ravana) and war of legends: keep shop(Lord Knightmare) that lasted thru a campaign, which is my motivation for doing this
+-Salmonella's armory mod made me fell in love with looting the t2 crossbow of the enemy leader and giving it to a peasant/ruffian to take down noble knights. eat cake!
+-special mention goes to bonus tile mod, while very fun it's also very buggy by current standards(or at least it's not mod aware). It's trollify special often eats the object modifications from a campagin, I want my sceptre of fire back dammit!
+-my other window is a grep on the addons folder from where I lift code liberally. cant really give proper credit for all the stuff I've copied but some highlights
+	-sourced much much code from great steppe era, mainly bacause it's the first return on my search for some reason
+		-especifically, the turn limiter object was taken from there
+		- I think i also got the start of palfrey from there
+
+-some graphix and sounds from pixabay, source is noted in their respective filenames

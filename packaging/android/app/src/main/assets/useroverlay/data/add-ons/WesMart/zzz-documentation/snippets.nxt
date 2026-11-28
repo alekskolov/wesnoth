@@ -1,0 +1,63 @@
+#define CSE_BRILLIANCY ID COOLDOWN
+[event]
+	id=cse_BrilliancyCooldown{ID}
+	#suppose I can get $unit.id when the event is started(possible with a pre attack event that retrieves it and stores it like a variable), will the macro substitution effectively create a unique event for all units so I can have [cooldown 5 cooldown 3 cooldown 5 ] and when cooldown 3 arrives the other cooldown objects are not cleared?
+	name=attack end
+	[modify unit]
+		[object]
+			[effect]
+				apply_to=attack
+				special_id=brilliancyID
+					[set_specials]
+						mode=append
+							[disable]
+							[/disable]
+					[/set_specials]
+			[/effect]
+		[/object]
+	[/modify unit]
+[/event]
+
+[event]
+	id=cse_BrilliancyClear{ID}
+	turn=$current turn+{COOLDOWN}
+	#I don't think this will work, maybe a setvar during pre attack doing the math then creating the brilliancy events attack end and turn refresh with the unit variables declared as constants and even ???
+[/event]
+
+	[weapon] Hard to justify it's uniqueness next to sabers and axes
+		#cost=15
+		{CS_COST 2.5 weapon}
+		type=weapon
+		[object]
+			id=cs_broadsword
+			take_only_once=no
+			silent=yes
+			name=_"a hefty <span color='#96c8a2'>Broadsword </span>"
+			description=_"4×3 blade"
+			cannot_use_message=_"Already has this weapon, or one similar to it."
+			[effect]
+				apply_to=new_attack
+				name=sword
+				description=_"broadsword"
+				icon=attacks/sword-human.png
+				type=blade
+				range=melee
+				damage=7
+				number=2
+				defense_weight=.25
+				[specials]
+					{CSWS_SEvens}
+				[/specials]
+			[/effect]
+			[effect]
+				apply_to=new_animation
+				[attack_anim]
+					[filter_attack]
+						name=sword
+					[/filter_attack]
+					{SOUND:HIT_AND_MISS {SOUND_LIST:SWORD_SWISH} {SOUND_LIST:MISS} -80}
+				[/attack_anim]
+			[/effect]
+		[/object]
+		{FCS_ALREADY_HAS_ATTACK "sword"}
+	[/weapon]

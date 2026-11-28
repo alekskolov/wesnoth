@@ -1,0 +1,39 @@
+	potion		gold cost		effect			cost breakdown
+hp				45 				22 hp			2.05$ per hitpoint¤(alt+0164)
+damage		40 				3 dmg			13.4$ per damage¤ 
+haste*			75 				3 mov			25$ and .34 vision¤ per movement¤
+steadfast*	!75 				1 res			41.1$ and 1mov¤ per res¤
+																kinda 66.1$, - value of vision?
+																to simplify, 1res¤ valued at 55$
+										1 dmg			13.4$ per dmg¤
+										10 hp			2.05$ and per hp¤
+fire				65				1 attak			65$ per attack¤
+mystic			65				1 vision		10.845$ per vision¤
+										1 hp				2.05$ per hp¤
+										2 dmg			26.8$ per 2dmg¤
+										!-3%mxxp	8.435$ per 1%mxxp¤
+cold				65				40% dmg		16.25$ per 10%dmg¤
+slash*			65				2 attak			32.5$ and !-15%dmg per attak¤
+																+24.375$ in lost dmg¤ approx
+pierce			65				!4 acc			9.55$ per acc¤
+										!2 dmg			13.4$ per dmg¤
+impact*		65				9 hp				18.45$ per 9hp¤ same price as pfortitude
+										!6 dmg			7.7584$ +0.834mxxp¤ per dmg¤
+																7.03479 sorta, but it's preferential cost
+																and not quite equivalent % to flat unit
+frenzy*			50				1 attak			65$
+										1 mov			25$  -3 avd¤
+																each avd¤ valued at 13.34$ to give a $40 malus?
+celerity			200				1 round¤		165$ per round¤
+										1 mov¤		35$ approx
+
+! implies change to the items.cfg file. I shouldn't be seeing this symbol.
+¤ refers to a point of effect, what is gained in each potion simplified to observable quanta
+$ refers to gold
+attak(misspelled for exactitude) refers to number of times a weapon hits in combat, round refers to number of rounds a unit may initiate(which in turn multiply the number of attaks)
+type potions have preferential pricing as they only affect 1 damagetype, sorta
+* in potion column implies cost beyond gold, stated in cost breakdown
+
+roughly, 1 damage costs ¤13.34 and 1 strike 66.7 whatver currency? 
+	-oc, actual value depends on the actual unit getting the benefit; a siege troll with 20×2 attacks will value a strike more  than a swordmaster with 8×5
+

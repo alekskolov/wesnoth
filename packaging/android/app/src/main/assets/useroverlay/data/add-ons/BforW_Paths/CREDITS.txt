@@ -1,0 +1,6 @@
+BforW_Paths — credits
+
+Most unit sprites are recoloured mainline Battle for Wesnoth art (GPLv2+).
+
+"Буревестник" (BFW Stormcrow) uses the "Elvish Stormfeather" sprites by schilffarth,
+from the RPS Units add-on (https://github.com/schilffarth/rps-units), GPLv3.
