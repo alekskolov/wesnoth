@@ -139,7 +139,7 @@ local function give_title(u, race)
       T.damage { id = "bfw_title_" .. race, name = name,
         description = "+15% к урону против " .. word .. ".", multiply = 1.15,
         T.filter_opponent { race = race } } } },
-    overlay("misc/bfw/title.png") }
+    overlay("misc/bfw/ov/title.png") }
   wesnoth.units.add_modification(u, "trait", cfg)
   flash(u)
   sfx("fanfare-short.wav")
@@ -164,6 +164,7 @@ local function give_trophy(u)
   u.variables.bfw_trophy = t.id
   local cfg = { id = t.id, name = t.name, description = t.description, image = t.image, duration = "forever" }
   for _, e in ipairs(t.effects) do cfg[#cfg + 1] = e end
+  cfg[#cfg + 1] = overlay("misc/bfw/ov/" .. t.id:gsub("^bfw_", "") .. ".png")
   wesnoth.units.add_modification(u, "object", cfg)
   wesnoth.wml_actions.message { speaker = "narrator", image = t.image,
     caption = t.name, message = "Над телом поверженного врага найден трофей.\n\n" .. t.description .. "\n\nЧто есть у бойца, видно по долгому нажатию на него → «Снаряжение и награды»." }
@@ -402,7 +403,8 @@ for _, r in ipairs(RELICS) do RELIC_BY_ID[r.id] = r end
 local function relic_object(r)
   local cfg = { id = r.id, name = r.name, description = r.description, image = r.image, duration = "forever" }
   for _, e in ipairs(r.effects) do cfg[#cfg + 1] = e end
-  cfg[#cfg + 1] = overlay("misc/bfw/relic.png")
+  local code = r.id:sub(1, 8) == "bfw_heir" and "heirloom" or r.id:gsub("^bfw_", "")
+  cfg[#cfg + 1] = overlay("misc/bfw/ov/" .. code .. (r.awake and "_awake" or "") .. ".png")
   return cfg
 end
 
@@ -749,7 +751,7 @@ local function form_bond(a, b)
         description = "Рядом с побратимом (" .. uname(p) .. ") этот боец попадает на 10% чаще.",
         add = 10, cumulative = false, affect_self = true,
         T.filter { T.filter_adjacent { id = p.id } } } } },
-      T.effect { apply_to = "overlay", add = "misc/bfw/bond.png" } })
+      T.effect { apply_to = "overlay", add = "misc/bfw/ov/bond.png" } })
     flash(u)
   end
   sfx("bfw/bond.ogg")
@@ -804,7 +806,7 @@ function bfw.on_any_death(dead, k)
       description = "Этот враг сразил бойца по имени " .. uname(dead) .. ". Победа придала ему сил: +8 к здоровью и +15% к урону.",
       T.effect { apply_to = "hitpoints", increase_total = 8 },
       T.effect { apply_to = "attack", increase_damage = "15%" },
-      T.effect { apply_to = "overlay", add = "misc/bfw/nemesis.png" },
+      T.effect { apply_to = "overlay", add = "misc/bfw/ov/nemesis.png" },
       T.effect { apply_to = "image_mod", add = "~CS(25,-10,-10)" } })
     flash(k)
     sfx("bfw/nemesis.ogg")
@@ -1732,7 +1734,7 @@ function bfw.relic_def(id)
   if base then
     local a = AWAKE[id]
     if a and wml.variables["bfw_awake_" .. id] then
-      return { id = id, name = base.name .. " (пробуждён)", image = base.image, description = a[1], effects = a[2] }
+      return { id = id, name = base.name .. " (пробуждён)", image = base.image, description = a[1], effects = a[2], awake = true }
     end
     return base
   end
@@ -1903,6 +1905,7 @@ function bfw.medal()
   if not m then return false end
   local cfg = { id = m.id, name = m.name, description = m.text, duration = "forever", take_only_once = false }
   for _, e in ipairs(m.effects) do cfg[#cfg + 1] = e end
+  cfg[#cfg + 1] = overlay("misc/bfw/ov/" .. m.id:gsub("^bfw_", "") .. ".png")
   local full = u.moves == u.max_moves
   wesnoth.units.add_modification(u, "object", cfg)
   if full then u.moves = u.max_moves end
@@ -1955,7 +1958,7 @@ local function pick_champion()
   local u = cands[h % #cands + 1]
   local c = CHAMPS[(h // 13) % #CHAMPS + 1]
   local cfg = { id = "bfw_champion", name = "Чемпион: " .. c.name, description = c.text, duration = "forever", take_only_once = false,
-    T.effect { apply_to = "overlay", add = "misc/hero-icon.png" } }
+    T.effect { apply_to = "overlay", add = "misc/bfw/ov/champion.png" } }
   for _, e in ipairs(c.effects) do cfg[#cfg + 1] = e end
   wesnoth.units.add_modification(u, "object", cfg)
   u.variables.bfw_champion = c.id
@@ -2060,34 +2063,63 @@ function bfw.mark_gear(u, deep)
   v.bfw_gear = has and true or nil
 end
 
+local function gear_icon(id)
+  if not id then return nil end
+  if id:sub(1, 8) == "bfw_heir" then return "misc/bfw/icons/heirloom.png" end
+  if id:sub(1, 10) == "bfw_title_" then return "misc/bfw/icons/title.png" end
+  for _, p in ipairs({ "bfw_relic_", "bfw_trophy_", "bfw_medal_" }) do
+    if id:sub(1, #p) == p then return "misc/bfw/icons/" .. id:gsub("^bfw_", "") .. ".png" end
+  end
+  return nil
+end
+
 function bfw.gear()
+  undoable()
   local c = wesnoth.current.event_context
   local u = c.x1 and wesnoth.units.get(c.x1, c.y1)
   if not u then return end
-  local lines = {}
+  local items = {}
   local mods = wml.get_child(u.__cfg, "modifications")
   if mods then
     for t in wml.child_range(mods, "trait") do
       if t.id and t.id:sub(1, 4) == "bfw_" and t.name then
-        lines[#lines + 1] = "<b>" .. esc(tostring(t.name)) .. "</b> (черта): " .. esc(tostring(t.description or ""))
+        items[#items + 1] = { icon = gear_icon(t.id) or "icons/amla-default.png", name = tostring(t.name), text = tostring(t.description or "") }
       end
     end
     for o in wml.child_range(mods, "object") do
       if o.id and gear_object(o.id) and o.name then
-        lines[#lines + 1] = "<b>" .. esc(tostring(o.name)) .. "</b>: " .. esc(tostring(o.description or ""))
+        local ic = gear_icon(o.id)
+        if ic and o.id:sub(1, 10) == "bfw_relic_" and u.variables.bfw_relic == o.id and wml.variables["bfw_awake_" .. o.id] then
+          ic = ic .. "~BLIT(misc/bfw/icons/awakened.png~SCALE(18,18),22,0)"
+        end
+        items[#items + 1] = { icon = ic or "icons/amla-default.png", name = tostring(o.name), text = tostring(o.description or "") }
       end
     end
   end
   local v = u.variables
   if v.bfw_bond then
     local p = wesnoth.units.find_on_map { id = v.bfw_bond }[1] or wesnoth.units.find_on_recall { id = v.bfw_bond }[1]
-    lines[#lines + 1] = "<b>Побратим</b>: " .. esc(p and uname(p) or v.bfw_bond) .. " (рядом с ним +10% к попаданию)."
+    items[#items + 1] = { icon = "misc/bfw/icons/bond.png", name = "Побратим: " .. (p and uname(p) or v.bfw_bond),
+      text = "Рядом с побратимом боец попадает на 10% чаще." }
   end
-  if v.bfw_scar then lines[#lines + 1] = "<b>Шрам</b>: боец стал крепче против того, что едва его не убило." end
-  if v.bfw_kills and v.bfw_kills > 0 then lines[#lines + 1] = "Побед: " .. v.bfw_kills .. "." end
-  if #lines == 0 then lines[1] = "Пока ничего примечательного." end
-  wesnoth.wml_actions.message { speaker = "narrator", image = u.__cfg.image or "wesnoth-icon.png",
-    caption = uname(u), message = table.concat(lines, "\n\n") }
+  if v.bfw_scar then
+    items[#items + 1] = { icon = "icons/amla-default.png", name = "Шрам", text = "Боец едва пережил страшный удар и стал крепче против такого урона." }
+  end
+  local head = uname(u) .. (v.bfw_kills and v.bfw_kills > 0 and (" · побед: " .. v.bfw_kills) or "")
+  if #items == 0 then
+    wesnoth.wml_actions.message { speaker = "narrator", image = u.__cfg.image or "wesnoth-icon.png", caption = head, message = "Пока ничего примечательного." }
+    return
+  end
+  while true do
+    local opts = {}
+    for _, it in ipairs(items) do opts[#opts + 1] = { image = it.icon, label = esc(it.name) } end
+    opts[#opts + 1] = { label = "Закрыть" }
+    local i = gui.get_user_choice({ speaker = "narrator", image = u.__cfg.image or "wesnoth-icon.png", caption = head,
+      message = "Нажмите на вещь, чтобы прочитать, что она даёт." }, opts)
+    local it = items[i]
+    if not it then return end
+    wesnoth.wml_actions.message { speaker = "narrator", image = it.icon, caption = esc(it.name), message = esc(it.text) }
+  end
 end
 
 local _ae = bfw.on_attack_end
