@@ -112,7 +112,7 @@ local TROPHIES = {
       T.chance_to_hit { id = "bfw_warcry", name = "боевой клич", female_name = "боевой клич",
         description = "Соседние союзники попадают в ближнем бою на 10% чаще.",
         add = 10, cumulative = false, affect_self = false, affect_allies = true,
-        T.affect_adjacent {}, T.filter_weapon { range = "melee" } } } } } },
+        T.affect_adjacent {}, T.filter_student { T.filter_weapon { range = "melee" } } } } } } },
 }
 
 local function give_trait(u)
@@ -171,11 +171,14 @@ function bfw.on_die()
   local c = wesnoth.current.event_context
   if c.x1 then
     local d = wesnoth.units.get(c.x1, c.y1)
-    if d then bfw.on_any_death(d, c.x2 and wesnoth.units.get(c.x2, c.y2)) end
+    local kk = c.x2 and wesnoth.units.get(c.x2, c.y2)
+    if kk and d and kk.id == d.id then kk = nil end
+    if d then bfw.on_any_death(d, kk) end
   end
   if not (c.x1 and c.x2) then return end
   local dead = wesnoth.units.get(c.x1, c.y1)
   local k = wesnoth.units.get(c.x2, c.y2)
+  if k and dead and k.id == dead.id then k = nil end
   if not dead or not k then return end
   if not player_side(k.side) or not wesnoth.sides.is_enemy(k.side, dead.side) then return end
   -- walls, quintains, wagons and other harmless objects do not count as kills
@@ -296,12 +299,22 @@ local function polearm_damage(u)
   return best, name
 end
 
+function bfw._icpt_any(mover, x, y)
+  local key = wesnoth.current.turn .. ":" .. wesnoth.current.side
+  for _, i in ipairs(wesnoth.units.find_on_map { ability = "bfw_intercept", T.filter_adjacent { x = x, y = y } }) do
+    if player_side(i.side) and wesnoth.sides.is_enemy(i.side, mover.side) and i.variables.bfw_icpt ~= key
+        and not i.status.petrified and mover.hitpoints > 1 and polearm_damage(i) > 0 then return true end
+  end
+  return false
+end
+
 function bfw.on_enter_hex()
   local c = wesnoth.current.event_context
   -- the mover may not have entered the hex (e.g. passing through an ally): check where it really is
-  if not c.unit_x or c.unit_x ~= c.x1 or c.unit_y ~= c.y1 then return end
+  if not c.unit_x or c.unit_x ~= c.x1 or c.unit_y ~= c.y1 then undoable() return end
   local mover = wesnoth.units.get(c.unit_x, c.unit_y)
-  if not mover or mover.canrecruit or (mover.role and mover.role ~= "") then return end
+  if not mover or mover.canrecruit or (mover.role and mover.role ~= "") then undoable() return end
+  if not bfw._icpt_any(mover, c.x1, c.y1) then undoable() return end
   local key = wesnoth.current.turn .. ":" .. wesnoth.current.side
   for _, i in ipairs(wesnoth.units.find_on_map { ability = "bfw_intercept", T.filter_adjacent { x = c.x1, y = c.y1 } }) do
     if player_side(i.side) and wesnoth.sides.is_enemy(i.side, mover.side) and i.variables.bfw_icpt ~= key
@@ -312,9 +325,9 @@ function bfw.on_enter_hex()
         sfx("bfw/intercept.ogg")
         local hit = 100 - wesnoth.units.defense_on(mover, { c.x1, c.y1 })
         local hits = mathx.random(1, 100) <= hit
-        wesnoth.wml_actions.animate_unit { flag = "attack", hits = hits and "yes" or "no", with_bars = true,
+        wesnoth.wml_actions.animate_unit { flag = "attack", hits = hits, with_bars = true,
           T.filter { id = i.id }, T.primary_attack { name = wname }, T.facing { x = c.x1, y = c.y1 },
-          T.animate { flag = "defend", hits = hits and "yes" or "no", with_bars = true,
+          T.animate { flag = "defend", hits = hits, with_bars = true,
             T.filter { id = mover.id }, T.facing { x = i.x, y = i.y } } }
         if hits then
           local res = wesnoth.units.resistance_against(mover, "pierce")
@@ -436,7 +449,7 @@ end
 function bfw.relic_pass()
   local c = wesnoth.current.event_context
   local u = c.x1 and wesnoth.units.get(c.x1, c.y1)
-  if not u or not u.variables.bfw_has_relic then return end
+  if not u or not u.variables.bfw_has_relic then undoable() return end
   local r = RELIC_BY_ID[u.variables.bfw_relic]
   if not r then undoable() return end
   local stamp = wesnoth.scenario.id .. ":" .. wesnoth.current.turn
@@ -453,6 +466,7 @@ function bfw.relic_pass()
   if #cands == 0 then
     wesnoth.wml_actions.message { speaker = "narrator", image = r.image, caption = r.name,
       message = "Рядом нет союзника без реликвии, которому её можно передать." }
+    undoable()
     return
   end
   local opts = {}
@@ -952,7 +966,7 @@ local ORDERS = {
           add = 15, apply_to = "blade,pierce,impact", active_on = "defense", affect_self = true, affect_allies = true,
           T.affect_adjacent {} } } } })
       u.moves = 0
-      wesnoth.wml_actions.animate_unit { flag = "defend", hits = "no", T.filter { id = u.id } }
+      wesnoth.wml_actions.animate_unit { flag = "defend", hits = false, T.filter { id = u.id } }
       sfx("bfw/shieldwall.ogg")
       label(u, "щиты сомкнуты", "#c0d8ff")
     end },
@@ -1390,6 +1404,8 @@ function bfw.council()
       if done ~= false then
         wml.variables.bfw_council_used_scn = wesnoth.scenario.id
         wml.variables.bfw_council_used = used .. "," .. a.kind
+      elseif not bought then
+        undoable()
       end
       return
     end
