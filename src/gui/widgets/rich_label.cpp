@@ -682,48 +682,12 @@ std::pair<std::vector<rich_label::shape_ptr>, point> rich_label::get_parsed_text
 
 				// Text wrapping around floating images
 				if(wrap_mode && (float_size.y > 0) && (text_size.y > float_size.y)) {
-					DBG_GUI_RL << "wrap start";
-
-					const std::string full_text = curr_item->get_text();
-
-					std::size_t len = get_split_location(full_text, point(init_width - float_size.x, float_size.y * video::get_pixel_scale()));
-
-					DBG_GUI_RL << "wrap around area: " << float_size;
-
-					if(len > 0) {
-						// first part of the text
-						curr_item->set_text(full_text.substr(0, len));
-					}
-
+					// Text longer than the floating image: keep the whole block in the
+					// narrower column beside the image instead of splitting it. The split
+					// variant mis-measured the remainder on scaled (fractional) displays and
+					// left a large gap in help pages.
+					DBG_GUI_RL << "wrap (no split) around area: " << float_size;
 					curr_item->set_wrap_width(init_width - float_size.x);
-					float_size = point(0,0);
-
-					// Height update
-					int ah = get_text_size(*curr_item, init_width - float_size.x).y;
-					if(tmp_h > ah) {
-						tmp_h = 0;
-					}
-					text_height += ah - tmp_h;
-					prev_blk_height += text_height;
-					pos = point(origin.x, prev_blk_height);
-
-					DBG_GUI_RL << "wrap: " << prev_blk_height << "," << text_height;
-					text_height = 0;
-
-					// New text block
-					x = origin.x;
-					wrap_mode = false;
-
-					if (len > 0) {
-						// layout rest of the text
-						shapes.emplace_back(std::move(curr_item));
-						curr_item = new_text_shape(pos, init_width - pos.x);
-						curr_item_y = pos.y;
-						tmp_h = get_text_size(*curr_item, init_width).y;
-						// get_split_location always splits at word bounds,
-						// so substr(len) will include a space. we skip that.
-						add_text_with_attribute(*curr_item, full_text.substr(len+1));
-					}
 				} else if((float_size.y > 0) && (text_size.y < float_size.y)) {
 					//TODO padding?
 					// text height less than floating image's height, don't split

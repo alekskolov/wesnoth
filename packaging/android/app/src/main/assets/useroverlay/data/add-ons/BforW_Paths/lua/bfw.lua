@@ -166,7 +166,7 @@ local function give_trophy(u)
   for _, e in ipairs(t.effects) do cfg[#cfg + 1] = e end
   wesnoth.units.add_modification(u, "object", cfg)
   wesnoth.wml_actions.message { speaker = "narrator", image = t.image,
-    caption = t.name, message = "Над телом поверженного врага найден трофей.\n\n" .. t.description }
+    caption = t.name, message = "Над телом поверженного врага найден трофей.\n\n" .. t.description .. "\n\nЧто есть у бойца, видно по долгому нажатию на него → «Снаряжение и награды»." }
 end
 
 function bfw.on_die()
@@ -445,8 +445,9 @@ function bfw.on_capture()
   sfx("bfw/relic.ogg")
   bfw.chron(bfw_uname(u) .. " находит реликвию «" .. r.name .. "».")
   bfw.glory(1)
+  bfw.mark_gear(u)
   wesnoth.wml_actions.message { speaker = "narrator", image = r.image, caption = r.name,
-    message = "В деревне нашлась старинная вещь.\n\n" .. r.description }
+    message = "В деревне нашлась старинная вещь.\n\n" .. r.description .. "\n\nЧто есть у бойца, видно по долгому нажатию на него → «Снаряжение и награды»." }
   hint_once("bfw_hint_relic", "Реликвию можно передать соседнему союзнику: долгое нажатие на её владельца → «Передать реликвию». У бойца может быть только одна реликвия.")
 end
 
@@ -488,6 +489,8 @@ function bfw.relic_pass()
   u.variables.bfw_relic = nil
   u.variables.bfw_has_relic = nil
   give_relic(n, r, true)
+  bfw.mark_gear(n)
+  bfw.mark_gear(u)
   label(n, r.name, "#80c0ff")
 end
 
@@ -1822,6 +1825,7 @@ local function heirloom(dead, had_bond)
   if full then heir.moves = heir.max_moves end
   heir.variables.bfw_relic = id
   heir.variables.bfw_has_relic = true
+  bfw.mark_gear(heir)
   flash(heir)
   label(heir, "наследие", "#c0a0ff")
   bfw.chron(bfw_uname(heir) .. " хранит наследие бойца по имени " .. esc(nm) .. ".")
@@ -1903,6 +1907,7 @@ function bfw.medal()
   wesnoth.units.add_modification(u, "object", cfg)
   if full then u.moves = u.max_moves end
   u.variables.bfw_medal = m.id
+  bfw.mark_gear(u)
   wml.variables.bfw_glory = glory - 5
   flash(u)
   sfx("bfw/laurels.ogg")
@@ -2030,4 +2035,80 @@ function bfw.hq()
   else
     undoable()
   end
+end
+
+-- ===================================================================
+-- "Снаряжение и награды": what a fighter carries and has earned
+-- ===================================================================
+local GEAR_PREFIX = { "bfw_relic_", "bfw_heir", "bfw_trophy_", "bfw_medal_", "bfw_champion" }
+local function gear_object(id)
+  for _, p in ipairs(GEAR_PREFIX) do if id:sub(1, #p) == p then return true end end
+  return false
+end
+
+function bfw.mark_gear(u, deep)
+  if not u or not u.valid then return end
+  local v = u.variables
+  local has = v.bfw_relic or v.bfw_trophy or v.bfw_medal or v.bfw_vet or (v.bfw_titles or 0) > 0
+    or v.bfw_scar or v.bfw_bond or v.bfw_pers
+  if not has and deep then
+    local mods = wml.get_child(u.__cfg, "modifications")
+    if mods then
+      for o in wml.child_range(mods, "object") do if o.id and gear_object(o.id) then has = true break end end
+    end
+  end
+  v.bfw_gear = has and true or nil
+end
+
+function bfw.gear()
+  local c = wesnoth.current.event_context
+  local u = c.x1 and wesnoth.units.get(c.x1, c.y1)
+  if not u then return end
+  local lines = {}
+  local mods = wml.get_child(u.__cfg, "modifications")
+  if mods then
+    for t in wml.child_range(mods, "trait") do
+      if t.id and t.id:sub(1, 4) == "bfw_" and t.name then
+        lines[#lines + 1] = "<b>" .. esc(tostring(t.name)) .. "</b> (черта): " .. esc(tostring(t.description or ""))
+      end
+    end
+    for o in wml.child_range(mods, "object") do
+      if o.id and gear_object(o.id) and o.name then
+        lines[#lines + 1] = "<b>" .. esc(tostring(o.name)) .. "</b>: " .. esc(tostring(o.description or ""))
+      end
+    end
+  end
+  local v = u.variables
+  if v.bfw_bond then
+    local p = wesnoth.units.find_on_map { id = v.bfw_bond }[1] or wesnoth.units.find_on_recall { id = v.bfw_bond }[1]
+    lines[#lines + 1] = "<b>Побратим</b>: " .. esc(p and uname(p) or v.bfw_bond) .. " (рядом с ним +10% к попаданию)."
+  end
+  if v.bfw_scar then lines[#lines + 1] = "<b>Шрам</b>: боец стал крепче против того, что едва его не убило." end
+  if v.bfw_kills and v.bfw_kills > 0 then lines[#lines + 1] = "Побед: " .. v.bfw_kills .. "." end
+  if #lines == 0 then lines[1] = "Пока ничего примечательного." end
+  wesnoth.wml_actions.message { speaker = "narrator", image = u.__cfg.image or "wesnoth-icon.png",
+    caption = uname(u), message = table.concat(lines, "\n\n") }
+end
+
+local _ae = bfw.on_attack_end
+function bfw.on_attack_end()
+  local c = wesnoth.current.event_context
+  _ae()
+  if c.x1 then bfw.mark_gear(wesnoth.units.get(c.x1, c.y1)) end
+  if c.x2 then bfw.mark_gear(wesnoth.units.get(c.x2, c.y2)) end
+end
+
+local _pm2 = bfw.prestart_marks
+function bfw.prestart_marks()
+  _pm2()
+  for _, u in ipairs(wesnoth.units.find_on_map { side = 1 }) do bfw.mark_gear(u, true) end
+  for _, u in ipairs(wesnoth.units.find_on_recall { side = 1 }) do bfw.mark_gear(u, true) end
+end
+
+local _up2 = bfw.on_unit_placed
+function bfw.on_unit_placed()
+  _up2()
+  local c = wesnoth.current.event_context
+  local u = c.x1 and wesnoth.units.get(c.x1, c.y1)
+  if u and u.side == 1 then bfw.mark_gear(u) end
 end
