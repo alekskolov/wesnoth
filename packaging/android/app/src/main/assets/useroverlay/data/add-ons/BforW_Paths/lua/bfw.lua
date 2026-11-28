@@ -475,8 +475,7 @@ function bfw.relic_pass()
   end
   local opts = {}
   for _, n in ipairs(cands) do
-    opts[#opts + 1] = { image = n.__cfg.image or "", label = esc(tostring(n.name) ~= "" and tostring(n.name) or n.type),
-      description = esc(tostring(wesnoth.unit_types[n.type] and wesnoth.unit_types[n.type].name or n.type)) }
+    opts[#opts + 1] = { image = n.__cfg.image or "", label = esc(tostring(n.name) ~= "" and tostring(n.name) or n.type) }
   end
   opts[#opts + 1] = { label = "Оставить у себя" }
   local i = gui.get_user_choice({ speaker = "narrator", image = r.image, caption = r.name,
@@ -710,7 +709,15 @@ function bfw.road_decision()
   local d = pool[mathx.random(1, #pool)]
   wml.variables.bfw_dec_used = used .. "," .. d.id
   wml.variables.bfw_dec_last = n
-  local i = gui.get_user_choice({ speaker = "narrator", image = "wesnoth-icon.png", caption = d.caption, message = d.text }, d.options)
+  local labels, notes = {}, {}
+  for _, o in ipairs(d.options) do
+    local l, rest = o:match("^(.-):%s*(.+)$")
+    if not l then l, rest = o:match("^(.-)%s*%((.+)%)$") end
+    labels[#labels + 1] = l or o
+    if rest then notes[#notes + 1] = "• <b>" .. (l or o) .. "</b>: " .. rest end
+  end
+  local msg = d.text .. (#notes > 0 and ("\n\n" .. table.concat(notes, "\n")) or "")
+  local i = gui.get_user_choice({ speaker = "narrator", image = "wesnoth-icon.png", caption = d.caption, message = msg }, labels)
   d.apply(side, i)
 end
 
@@ -1389,27 +1396,26 @@ function bfw.council()
     for _, n in ipairs(NODES) do
       if node_open(n) then
         local ok = glory >= n.cost
-        opts[#opts + 1] = { label = (ok and "" or "✗ ") .. n.branch .. ": " .. n.name .. " · " .. n.cost,
-          description = n.text }
-        acts[#acts + 1] = { kind = "buy", node = n, ok = ok }
+        opts[#opts + 1] = { label = (ok and "" or "✗ ") .. n.branch .. ": " .. n.name .. " · " .. n.cost }
+        acts[#acts + 1] = { kind = "buy", node = n, ok = ok, text = n.text }
       end
     end
     local used = wml.variables.bfw_council_used_scn == wesnoth.scenario.id and (wml.variables.bfw_council_used or "") or ""
     if has_node("reserves") and not used:find("reserves", 1, true) then
-      opts[#opts + 1] = { label = "Приказ: призвать резервы короны", description = "Раз за бой: два верных бойца рядом с лидером." }
-      acts[#acts + 1] = { kind = "reserves" }
+      opts[#opts + 1] = { label = "Приказ: резервы короны" }
+      acts[#acts + 1] = { kind = "reserves", text = "Раз за бой: два верных бойца встают рядом с лидером. После боя они уходят." }
     end
     if has_node("banner") and not used:find("banner", 1, true) then
-      opts[#opts + 1] = { label = "Приказ: поднять знамя", description = "Раз за бой: бойцы рядом с лидером (до 2 клеток) бьют на 15% сильнее до вашего следующего хода." }
-      acts[#acts + 1] = { kind = "banner" }
+      opts[#opts + 1] = { label = "Приказ: поднять знамя" }
+      acts[#acts + 1] = { kind = "banner", text = "Раз за бой: бойцы рядом с лидером (до 2 клеток) бьют на 15% сильнее до вашего следующего хода." }
     end
     if not used:find("medal", 1, true) then
-      opts[#opts + 1] = { label = "Наградить орденом · 5 славы", description = "Раз за бой: выбранный боец получает орден (у каждого может быть только один)." }
+      opts[#opts + 1] = { label = "Наградить орденом · 5" }
       acts[#acts + 1] = { kind = "medal" }
     end
     if has_node("miracle") and not used:find("miracle", 1, true) then
-      opts[#opts + 1] = { label = "Приказ: молитва", description = "Раз за бой: все бойцы +8 здоровья и излечение от яда; лидер теряет атаку." }
-      acts[#acts + 1] = { kind = "miracle" }
+      opts[#opts + 1] = { label = "Приказ: молитва" }
+      acts[#acts + 1] = { kind = "miracle", text = "Раз за бой: все ваши бойцы восстанавливают 8 здоровья и излечиваются от яда. Лидер теряет атаку в этот ход." }
     end
     opts[#opts + 1] = { label = "Закрыть" }
     local owned = {}
@@ -1423,7 +1429,21 @@ function bfw.council()
       if not bought then undoable() end
       return
     end
-    if a.kind == "buy" then
+    local go = true
+    if a.text then
+      local yes = a.kind == "buy" and ("Принять за " .. a.node.cost .. " славы") or "Отдать приказ"
+      local cap = a.kind == "buy" and a.node.name or opts[i].label
+      if a.kind == "buy" and not a.ok then
+        gui.get_user_choice({ speaker = "narrator", image = "misc/flag-red.png", caption = cap,
+          message = a.text .. "\n\n<i>Пока не хватает славы (есть " .. glory .. ").</i>" }, { "Назад" })
+        go = false
+      else
+        go = gui.get_user_choice({ speaker = "narrator", image = "misc/flag-red.png", caption = cap, message = a.text }, { yes, "Назад" }) == 1
+      end
+    end
+    if not go then
+      -- back to the council list
+    elseif a.kind == "buy" then
       if not a.ok then
         wesnoth.wml_actions.message { speaker = "narrator", image = "wesnoth-icon.png", caption = a.node.name, message = "Пока не хватает славы." }
       else
@@ -1862,8 +1882,7 @@ function bfw.medal()
   end
   local opts = {}
   for _, u in ipairs(cands) do
-    opts[#opts + 1] = { image = u.__cfg.image or "", label = esc(uname(u)),
-      description = esc(tostring(wesnoth.unit_types[u.type] and wesnoth.unit_types[u.type].name or u.type)) .. ", ур. " .. u.level }
+    opts[#opts + 1] = { image = u.__cfg.image or "", label = esc(uname(u)) .. ", ур. " .. u.level }
   end
   opts[#opts + 1] = { label = "Отмена" }
   local i = gui.get_user_choice({ speaker = "narrator", image = "wesnoth-icon.png", caption = "Орден", message = "Кого наградить?" }, opts)
@@ -1874,7 +1893,8 @@ function bfw.medal()
   local b = MEDALS[(h // 7 + 1) % #MEDALS + 1]
   if a == b then b = MEDALS[(h % #MEDALS + 1) % #MEDALS + 1] end
   local j = gui.get_user_choice({ speaker = "narrator", image = "wesnoth-icon.png", caption = "Орден",
-    message = "Какой орден вручить?" }, { { label = a.name, description = a.text }, { label = b.name, description = b.text }, { label = "Отмена" } })
+    message = "Какой орден вручить?\n\n<b>" .. a.name .. "</b>: " .. a.text .. "\n<b>" .. b.name .. "</b>: " .. b.text },
+    { { label = a.name }, { label = b.name }, { label = "Отмена" } })
   local m = (j == 1 and a) or (j == 2 and b) or nil
   if not m then return false end
   local cfg = { id = m.id, name = m.name, description = m.text, duration = "forever", take_only_once = false }
@@ -1999,8 +2019,8 @@ end
 function bfw.hq()
   local i = gui.get_user_choice({ speaker = "narrator", image = "misc/flag-red.png", caption = "Штаб",
     message = "Слава армии: " .. (wml.variables.bfw_glory or 0) },
-    { { image = "misc/flag-red.png~SCALE_INTO(40,40)", label = "Военный совет", description = "Доктрины, приказы и награды." },
-      { image = "items/book3.png~SCALE_INTO(40,40)", label = "Летопись отряда", description = "Истории ваших бойцов." },
+    { { image = "misc/flag-red.png~SCALE_INTO(40,40)", label = "Военный совет" },
+      { image = "items/book3.png~SCALE_INTO(40,40)", label = "Летопись отряда" },
       { label = "Закрыть" } })
   if i == 1 then
     bfw.council()
