@@ -44,7 +44,14 @@ end
 
 local function sfx(name) pcall(wesnoth.audio.play, name) end
 -- event handlers that change nothing irreversible keep the action undoable
-local function undoable() pcall(wesnoth.game_events.set_undoable, true) end
+local function undo_api(name)
+  local x = wesnoth.experimental and wesnoth.experimental.game_events
+  local f = x and rawget(x, name)
+  if f then return f end
+  local ok, g = pcall(function() return wesnoth.game_events[name] end)
+  return ok and g or nil
+end
+local function undoable() local f = undo_api("set_undoable") if f then pcall(f, true) end end
 local function safe_key(id) return (tostring(id):gsub("[^%w_]", "_")) end
 
 -- chronicle: notable deeds of the player's army, shown after each victory and from the menu
@@ -1049,7 +1056,17 @@ local FATES = {
 local FATE_BY_ID = {}
 for _, f in ipairs(FATES) do FATE_BY_ID[f.id] = f end
 
+-- the army fate feature was removed: clean it up from older saves
 local function apply_fate(u)
+  if u.variables.bfw_fate_gone then return end
+  u.variables.bfw_fate_gone = true
+  if has_object(u, "bfw_fate") then
+    local full = u.moves == u.max_moves
+    wesnoth.units.remove_modifications(u, { id = "bfw_fate" })
+    if full then u.moves = u.max_moves end
+  end
+end
+local function apply_fate_old(u)
   local f = FATE_BY_ID[wml.variables.bfw_fate or ""]
   if not f or u.side ~= 1 or not player_side(1) or has_object(u, "bfw_fate") then return end
   local full = u.moves == u.max_moves
@@ -1089,6 +1106,8 @@ function bfw.prestart_marks()
 end
 
 function bfw.choose_fate()
+  wml.variables.bfw_fate = nil
+  do return end
   if no_battle() then return end
   if wml.variables.bfw_fate or not player_side(1) or wesnoth.scenario.type ~= "scenario" then return end
   local opts = {}
@@ -1103,6 +1122,7 @@ function bfw.choose_fate()
 end
 
 function bfw.fate_turn1()
+  do return end
   if no_battle() then return end
   if wml.variables.bfw_fate == "treasurers" and player_side(1) then
     wesnoth.sides[1].gold = wesnoth.sides[1].gold + 30
@@ -1558,7 +1578,8 @@ function bfw.on_moveto()
   if not u or not player_side(u.side) or not has_node("onslaught") then undoable() return end
   local d = wesnoth.map.distance_between(c.x1, c.y1, c.x2, c.y2)
   u.variables.bfw_walked = (u.variables.bfw_walked or 0) + d
-  local ok = pcall(wesnoth.game_events.add_undo_actions, { T.lua { code = string.format(
+  local add_undo = undo_api("add_undo_actions")
+  local ok = add_undo and pcall(add_undo, { T.lua { code = string.format(
     "local u = wesnoth.units.find_on_map { id = %q }[1] if u then u.variables.bfw_walked = math.max(0, (u.variables.bfw_walked or 0) - %d) end", u.id, d) } })
   if ok then undoable() end
 end
