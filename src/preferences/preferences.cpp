@@ -1715,7 +1715,7 @@ void prefs::clear_countdown_action_bonus()
 
 std::chrono::minutes prefs::chat_message_aging()
 {
-	return chrono::parse_duration(preferences_[prefs_list::chat_message_aging], 20min);
+	return chrono::parse_duration(preferences_[prefs_list::chat_message_aging], 2min);
 }
 
 void prefs::set_chat_message_aging(const std::chrono::minutes& value)

@@ -267,8 +267,9 @@ local function save_carry()
     if wml.variables[h.id] then hints[h.id] = true end
   end
   c[#c + 1] = T.hints(hints)
+  -- only relics that stay with the returning fighters keep their awakening; the rest go back to the pool fresh
   local awake = {}
-  for id in tostring(wml.variables.bfw_relics_taken or ""):gmatch("[^,]+") do
+  for id in tostring(kr):gmatch("[^,]+") do
     if wml.variables["bfw_awake_" .. id] then awake[id] = true end
   end
   c[#c + 1] = T.awake(awake)
@@ -332,7 +333,11 @@ local _pre = bfw.on_prestart
 function bfw.on_prestart()
   local tdg = is_tdg()
   local scn = wesnoth.scenario.id
-  if tdg and scn == PART2_FIRST and not wml.variables.bfw_tdg_carried and wml.variables.bfw_seed == nil then
+  -- "fresh Part II": BforW's prestart has never run in this campaign (bfw_threat_scn is set by it).
+  -- Not bfw_seed: S07's own prestart places Lynyan/Ritharran with [unit], and their "unit placed"
+  -- event (personality roll) sets bfw_seed before this runs.
+  if tdg and scn == PART2_FIRST and not wml.variables.bfw_tdg_carried and wml.variables.bfw_threat_scn == nil
+      and wml.variables.bfw_scn_count == nil then
     safe(load_carry)
   end
   _pre()
@@ -405,6 +410,15 @@ local function tdg_threat_part1(scn)
   return n ~= nil and n <= 6
 end
 
+-- the TDG tier for a raw tier, under the cap of the part scenario scn belongs to
+local function tdg_threat_capped(raw, scn)
+  local gt = math.floor((tonumber(wml.variables.bfw_threat_glory) or 0) * TDG_GLORY_RATE)
+  local dial = math.floor(tonumber(wml.variables.bfw_threat_dial) or 0)
+  local cap = tdg_threat_part1(scn) and TDG_THREAT_CAP.part1 or TDG_THREAT_CAP.part2
+  local base = math.min(cap, math.min(5, gt // 20) + math.min(2, tdg_threat_n3() // 3))
+  return math.floor(math.max(0, math.min(raw, base + dial))), cap
+end
+
 local function tdg_threat_adjust()
   local scn = wesnoth.scenario.id
   if wml.variables.bfw_threat_scn ~= scn or QUIET[scn] then return end
@@ -412,11 +426,7 @@ local function tdg_threat_adjust()
   if not s1 or s1.controller == "ai" or s1.controller == "null" then return end
   local raw = tonumber(wml.variables.bfw_threat) or 0
   if raw <= 0 then return end
-  local gt = math.floor((tonumber(wml.variables.bfw_threat_glory) or 0) * TDG_GLORY_RATE)
-  local dial = math.floor(tonumber(wml.variables.bfw_threat_dial) or 0)
-  local cap = tdg_threat_part1(scn) and TDG_THREAT_CAP.part1 or TDG_THREAT_CAP.part2
-  local base = math.min(cap, math.min(5, gt // 20) + math.min(2, tdg_threat_n3() // 3))
-  local tier = math.floor(math.max(0, math.min(raw, base + dial)))
+  local tier, cap = tdg_threat_capped(raw, scn)
   if tier >= raw then return end
   wml.variables.bfw_threat = tier
   local key = scn .. ":" .. raw .. ">" .. tier
@@ -425,6 +435,14 @@ local function tdg_threat_adjust()
     bfw.chron("Отряд Делфадора невелик: сила врага в этом бою — " .. tier .. " вместо " .. raw
       .. " (в этом походе слава побед весит меньше, предел до испытания — " .. cap .. ").")
   end
+end
+
+-- «Штаб → Испытание» shows the tier "from the next battle": in TDG the same cap applies (bfw.lua asks this hook)
+function bfw.threat_preview(raw)
+  if not is_tdg() then return raw end
+  local nxt = tostring(wesnoth.scenario.next or "")
+  local scn = TDG_SCN[nxt] and nxt or wesnoth.scenario.id
+  return (tdg_threat_capped(tonumber(raw) or 0, scn))
 end
 
 local _pre_r2 = bfw.on_prestart

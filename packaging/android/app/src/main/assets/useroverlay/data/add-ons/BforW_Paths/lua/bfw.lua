@@ -3168,7 +3168,7 @@ function bfw.gear()
     items[#items + 1] = { icon = "misc/bfw/icons/bond.png", name = (v.bfw_oath and "Клятва: " or "Побратим: ") .. (p and uname(p) or v.bfw_bond),
       text = "Рядом с побратимом боец попадает на 10% чаще." .. (v.bfw_oath and " Клятва: ещё и бьёт на 10% сильнее." or "") }
   end
-  local head = uname(u) .. (v.bfw_kills and v.bfw_kills > 0 and (" · побед: " .. v.bfw_kills) or "")
+  local head = esc(uname(u)) .. (v.bfw_kills and v.bfw_kills > 0 and (" · побед: " .. v.bfw_kills) or "")
   if #items == 0 then
     wesnoth.wml_actions.message { speaker = "narrator", image = u.__cfg.image or "wesnoth-icon.png", caption = head, message = "Пока ничего примечательного." }
     return
@@ -3475,6 +3475,11 @@ function bfw.challenge()
   while true do
     local now = threat_now()
     local next_t, gt, n3, dial = threat_base()
+    -- campaign layers (bfw_tdg.lua) may cap the tier further
+    if bfw.threat_preview then
+      local ok, v = pcall(bfw.threat_preview, next_t)
+      if ok and tonumber(v) then next_t = math.min(next_t, tonumber(v)) end
+    end
     local half = wml.variables.bfw_threat_half and wml.variables.bfw_threat_scn == wesnoth.scenario.id
     local msg = "<b>Сила врага в этом бою: " .. now .. " из " .. THREAT_MAX .. "</b>" .. (half and " (бой на выживание — вдвое ниже)" or "") .. "\n"
       .. threat_lines(now) .. "\n\n"
