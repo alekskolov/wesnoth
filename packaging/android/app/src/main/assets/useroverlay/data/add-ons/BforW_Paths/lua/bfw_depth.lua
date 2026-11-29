@@ -177,9 +177,9 @@ local VILLAGE = "*^V*"
 -- ===================================================================
 local DEPTH_HINTS = {
   { id = "bfw_hint_bg", title = "Прошлое",
-    text = "У каждого новобранца есть прошлое, о котором он помалкивает. Иногда оно само даёт о себе знать — в подходящую минуту боя. Открывшееся прошлое остаётся с бойцом: оно видно среди его черт и в «Снаряжении и наградах»." },
+    text = "У каждого новобранца есть прошлое, о котором он помалкивает. Иногда оно само даёт о себе знать — в подходящую минуту боя. Открывшееся прошлое остаётся с бойцом: оно видно среди его черт и в окне «Боец», во вкладке «Снаряжение»." },
   { id = "bfw_hint_lesson", title = "Выучка",
-    text = "Бойцы присматриваются к товарищам другого рода войск, рядом с которыми стоят в бою, и понемногу перенимают их приёмы — в упрощённом виде. Усвоенное можно освоить при повышении уровня. Выученный приём у бойца может быть только один: новый заменяет старый." },
+    text = "Бойцы присматриваются к товарищам другого рода войск, рядом с которыми стоят в бою, и понемногу перенимают их приёмы — в упрощённом виде.\n\nПодсмотренный приём можно закрепить при повышении уровня. Выученный приём у бойца может быть только один: новый заменяет старый." },
   { id = "bfw_hint_gift", title = "Дар",
     text = "В некоторых бойцах дремлет дар. Никто не знает, в ком именно, — он просыпается сам, в час суровых испытаний." },
 }
@@ -345,7 +345,7 @@ local BG = {
     lines = { "Тьфу. Моё пиво было горше.", "Яд? Видал я отраву и похуже." },
     effects = { T.effect { apply_to = "status", add = "unpoisonable" } } },
   runes = { name = "ученик рунописца", fname = "ученица рунописца", story = "учился у рунописца",
-    desc = "Учился у рунописца и знает защитные знаки: +10% к сопротивлению тайной магии.",
+    desc = "Учился у рунописца и знает защитные знаки: +10% к сопротивлению мистическому урону.",
     on = "fight", test = function(u, x) return x.hit and x.oppw and (x.oppw.type == "arcane" or x.oppw.type == "fire" or x.oppw.type == "cold") end,
     lines = { "Старый мастер учил меня этому знаку.", "Руна держит. Пока держит." },
     effects = { T.effect { apply_to = "resistance", replace = false, T.resistance { arcane = -10 } } } },
@@ -422,6 +422,56 @@ local BG = {
       T.filter_self { T["not"] { T.filter_adjacent { is_enemy = false } } } }) } },
 }
 
+-- female grammatical forms (story for the chronicle, desc for the trait, lines spoken on reveal)
+local BG_F = {
+  poacher = { story = "когда-то промышляла в чужих лесах", desc = "Когда-то промышляла в чужих лесах: в лесу и на болоте попадает на 10% чаще." },
+  deserter = { story = "однажды уже бежала с поля боя",
+    desc = "Однажды уже бежала с поля боя и умеет уходить: пока у неё меньше половины здоровья, она не задерживается в зоне контроля врагов.",
+    lines = { "Не в первый раз уношу ноги.", "Живой я полезнее." } },
+  smith = { story = "выросла у кузнечного горна", desc = "Выросла у кузнечного горна и к жару привычна: +10% к сопротивлению огню." },
+  novice = { story = "в юности служила при храме", desc = "В юности служила при храме и не боится мёртвых: +10% к урону против нежити." },
+  smuggler = { story = "водила контрабанду через деревни",
+    desc = "Водила контрабанду через деревни и умеет там затаиться: в деревне враги не видят её, пока не подойдут вплотную." },
+  convict = { story = "прошла каторгу",
+    desc = "Прошла каторгу, где дралась со всеми сразу: +10% к урону, когда рядом два врага и больше (не складывается с похожими бонусами ярости)." },
+  exile = { story = "долгие годы скиталась в одиночку", desc = "Долгие годы скиталась в одиночку: когда рядом нет союзников, попадает на 10% чаще.",
+    lines = { "Одна я привыкла.", "Никого рядом. Так даже проще." } },
+  grove = { story = "выросла среди древних деревьев",
+    desc = "Выросла среди древних деревьев: в лесу +10% к сопротивлению режущему и колющему урону (не выше 50%)." },
+  borderer = { story = "выросла на границе, в вечных стычках с орками",
+    desc = "Выросла на границе, в вечных стычках с орками: против орков, гоблинов и троллей попадает на 10% чаще." },
+  nightwatch = { story = "годами стояла в ночных дозорах", desc = "Годами стояла в ночных дозорах: ночью враги попадают по ней на 10% реже." },
+  miner = { story = "полжизни провела в забоях",
+    desc = "Полжизни провела в забоях: в пещерах и горах +10% к сопротивлению режущему, колющему и крушащему урону (не выше 50%)." },
+  brewer = { story = "держала пивоварню и пробовала всё, что варила", desc = "Держала пивоварню и пробовала всё, что варила: яд на неё не действует." },
+  runes = { story = "училась у рунописца", desc = "Училась у рунописца и знает защитные знаки: +10% к сопротивлению мистическому урону." },
+  outcast = { story = "была изгнана из родного клана",
+    desc = "Была изгнана из родного клана и дерётся, будто ей нечего терять: +15% к урону, пока у неё меньше половины здоровья (не складывается с похожими бонусами ярости)." },
+  pit = { story = "дралась в бойцовых ямах", desc = "Дралась в бойцовых ямах: в обороне бьёт в ближнем бою на 15% сильнее." },
+  runaway = { story = "бежала из неволи у людей", desc = "Бежала из неволи у людей и знает их повадки: против людей попадает на 10% чаще." },
+  raider = { story = "в былые годы грабила деревни",
+    desc = "В былые годы грабила деревни: +10% к урону, когда стоит в деревне (не складывается с похожими бонусами ярости)." },
+  diver = { story = "ныряла за жемчугом на глубине",
+    desc = "Ныряла за жемчугом на глубине: в глубокой воде враги не видят её, пока не подойдут вплотную." },
+  coast = { story = "несла службу в береговой страже",
+    desc = "Несла службу в береговой страже: на мелководье, рифах и бродах +10% к сопротивлению режущему, колющему и крушащему урону (не выше 50%)." },
+  memory = { story = "вспоминает, кем была при жизни", desc = "Смутно помнит, кем была при жизни: +10% к урону против людей.",
+    lines = { "Я... знала таких, как ты.", "Когда-то и я была живой." } },
+  crypt = { story = "веками сторожила склеп",
+    desc = "Веками сторожила склеп: ночью при защите +10% к сопротивлению режущему, колющему и крушащему урону (не выше 50%).",
+    lines = { "Никто не пройдёт.", "Я стояла так сотню лет." } },
+  swamp = { story = "охотилась на болотах", desc = "Охотилась на болотах: на болоте попадает на 10% чаще." },
+  lastman = { story = "когда-то уже пережила гибель своего отряда",
+    desc = "Когда-то уже пережила гибель своего отряда: когда рядом нет союзников, враги попадают по ней на 10% реже.",
+    lines = { "Опять... Опять я остаюсь одна.", "Я выжила тогда. Выживу и сейчас." } },
+}
+-- the text of a background in the unit's grammatical gender
+local function bgt(u, id, key)
+  local b = BG[id]
+  local f = u and u.gender == "female" and BG_F[id]
+  return (f and f[key]) or (b and b[key])
+end
+
 local BG_POOL = {
   human = { "poacher", "deserter", "smith", "novice", "smuggler", "convict" },
   elf = { "exile", "grove", "borderer", "nightwatch" },
@@ -443,15 +493,16 @@ local function bg_reveal(u)
   if not b or v.bfw_bg_on then return false end
   v.bfw_bg_on = true
   if has_mod(u, "trait", "bfw_bg_" .. id) then return false end
-  add_mod(u, "trait", with_effects({ id = "bfw_bg_" .. id, name = b.name, female_name = b.fname, description = b.desc }, b.effects))
+  add_mod(u, "trait", with_effects({ id = "bfw_bg_" .. id, name = b.name, female_name = b.fname, description = bgt(u, id, "desc") }, b.effects))
   rescap(u)
   local fem = u.gender == "female"
   local nm = fem and b.fname or b.name
-  local line = b.lines[hash(u.id .. ":bgline") % #b.lines + 1]
+  local lines = bgt(u, id, "lines")
+  local line = lines[hash(u.id .. ":bgline") % #lines + 1]
   if u.valid == "map" then
     wesnoth.interface.float_label(u.x, u.y, "<span color='#e8c890'>прошлое: " .. nm .. "</span>\n<span color='#ffffff'><i>«" .. line .. "»</i></span>")
   end
-  chron(uname(u) .. ": открывается прошлое — " .. b.story .. " (" .. nm .. ").")
+  chron(uname(u) .. ": открывается прошлое — " .. bgt(u, id, "story") .. " (" .. nm .. ").")
   hint_once("bfw_hint_bg", u)
   v.bfw_gear = true
   return true
@@ -662,7 +713,8 @@ local LESSON_BY = {}
 for i, l in ipairs(LESSONS) do l.order = i LESSON_BY[l.id] = l end
 
 -- older saves (patch 0022): revealed backgrounds and awakened gifts whose effects changed are rebuilt once
-local DEPTH_V = 22
+-- (r6 = 23: female backgrounds get their female text; the runes background says «мистическому урону»)
+local DEPTH_V = 23
 local BG_REDO = { poacher = true, exile = true, borderer = true, runaway = true, swamp = true, nightwatch = true, lastman = true }
 local GIFT_REDO = { elusive = true, blood = true, ward = true }
 local function depth_refresh(u)
@@ -672,9 +724,9 @@ local function depth_refresh(u)
   local moves, hp, changed = u.moves, u.hitpoints, false
   local bid = v.bfw_bg_on and v.bfw_bg
   local b = bid and BG[bid]
-  if b and BG_REDO[bid] and has_mod(u, "trait", "bfw_bg_" .. bid) then
+  if b and (BG_REDO[bid] or bid == "runes" or u.gender == "female") and has_mod(u, "trait", "bfw_bg_" .. bid) then
     wesnoth.units.remove_modifications(u, { id = "bfw_bg_" .. bid }, "trait")
-    wesnoth.units.add_modification(u, "trait", with_effects({ id = "bfw_bg_" .. bid, name = b.name, female_name = b.fname, description = b.desc }, b.effects))
+    wesnoth.units.add_modification(u, "trait", with_effects({ id = "bfw_bg_" .. bid, name = b.name, female_name = b.fname, description = bgt(u, bid, "desc") }, b.effects))
     changed = true
   end
   local g = GIFT_BY[v.bfw_gift or ""]
@@ -728,7 +780,7 @@ local function lessons_accrue()
               local p = (v["bfw_lp_" .. l.id] or 0) + 1
               v["bfw_lp_" .. l.id] = p
               if p == LESSON_NEED then
-                label(u, "кое-чему научился", "#a0e0a0")
+                label(u, u.gender == "female" and "кое-чему научилась" or "кое-чему научился", "#a0e0a0")
                 hint_once("bfw_hint_lesson", u)
               end
             end
@@ -786,7 +838,7 @@ local function lessons_levelup(u)
   end
   local lines = {}
   for _, l in ipairs(cands) do lines[#lines + 1] = "• <b>" .. l.name .. "</b>: " .. l.desc end
-  local msg = uname(u) .. " присматривался к товарищам и может перенять приём.\n\n" .. table.concat(lines, "\n")
+  local msg = uname(u) .. (u.gender == "female" and " присматривалась" or " присматривался") .. " к товарищам и может перенять приём.\n\n" .. table.concat(lines, "\n")
   if cur then msg = msg .. "\n\nСейчас: <b>" .. cur.name .. "</b> — новый приём его заменит." end
   msg = msg .. "\n\nПриём может быть только один."
   local opts = {}

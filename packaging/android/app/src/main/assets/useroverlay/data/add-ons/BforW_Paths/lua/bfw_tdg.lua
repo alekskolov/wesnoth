@@ -272,6 +272,10 @@ local function save_carry()
   for id in tostring(kr):gmatch("[^,]+") do
     if wml.variables["bfw_awake_" .. id] then awake[id] = true end
   end
+  -- awakened heirlooms (r6) keep their awakening too (their definitions travel below)
+  for i = 1, tonumber(wml.variables.bfw_heir_count) or 0 do
+    if wml.variables["bfw_awake_bfw_heir" .. i] then awake["bfw_heir" .. i] = true end
+  end
   c[#c + 1] = T.awake(awake)
   for i = 1, tonumber(wml.variables.bfw_heir_count) or 0 do
     local id = "bfw_heir" .. i
@@ -422,7 +426,7 @@ local function tdg_threat_capped(raw, scn)
   local gt = math.floor((tonumber(wml.variables.bfw_threat_glory) or 0) * TDG_GLORY_RATE)
   local dial = math.floor(tonumber(wml.variables.bfw_threat_dial) or 0)
   local cap = tdg_threat_part1(scn) and TDG_THREAT_CAP.part1 or TDG_THREAT_CAP.part2
-  local base = math.min(cap, math.min(5, gt // 20) + math.min(2, tdg_threat_n3() // 3))
+  local base = math.min(cap, math.min(5, gt // 20) + math.min(1, tdg_threat_n3() // 4))
   return math.floor(math.max(0, math.min(raw, base + dial))), cap
 end
 
