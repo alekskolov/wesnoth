@@ -148,9 +148,12 @@ function bfw.prestart_marks()
 end
 
 -- captured S10 ghosts change sides without any event: catch them before they can fight
+-- (only S10 needs this; elsewhere recruits / unit placed / prestart / side turn already mark everything,
+-- so no per-attack sweep over the whole army)
+local GHOST_SCN = "10_Houses_of_the_Dead"
 local _attack = bfw.on_attack
 function bfw.on_attack()
-  if is_tdg() then safe(sweep) end
+  if wesnoth.scenario.id == GHOST_SCN and is_tdg() then safe(sweep) end
   if _attack then _attack() end
 end
 
@@ -363,8 +366,69 @@ function bfw.on_victory()
       end
     end
   end)
-  _vic()
+  -- the Part I -> II carry-over is saved even if an inner victory layer fails
+  local ok, err = pcall(_vic)
   if wesnoth.scenario.id == PART1_LAST then safe(save_carry) end
+  if not ok then error(err, 0) end
 end
 
 bfw.tdg = { is_tdg = is_tdg, quiet = bfw.tdg_quiet, mark = mark, save = save_carry, load = load_carry, sync = relic_sync }
+
+-- ===================================================================
+-- 6. enemy strength in TDG (balance review r2) -- self-contained block, keep it LAST in this file
+-- TDG counts as a short campaign (5 glory per victory, BFW_SHORT_CAMPAIGN) but has 14+ battles,
+-- fought by a small army that Delfador's spells carry. Here the glory part of «Сила врага» counts
+-- victory glory at the normal rate (x3/5), and the tier before the «Испытание» dial is capped
+-- (Part I <= 2, Part II <= 4). Only ever LOWERS bfw_threat, which enemy veterans, champions, the
+-- enemy war council and the enemy gold bonus read; bfw_threat_base (bfw.lua's own bookkeeping
+-- and change messages) stays untouched. The player's dial still applies on top of the cap.
+-- ===================================================================
+local TDG_THREAT_CAP = { part1 = 2, part2 = 4 }
+local TDG_GLORY_RATE = 3 / 5   -- 3 glory per victory (normal campaigns) instead of 5
+
+-- level-3+ recruits of the army (same count as bfw.lua's threat_base: no leader, no heroes, no helpers)
+local function tdg_threat_n3()
+  local n = 0
+  local function count(list)
+    for _, u in ipairs(list) do
+      if u.level >= 3 and not u.canrecruit and not (bfw.outsider and bfw.outsider(u))
+          and tostring(u.id):match("%-%d+$") then n = n + 1 end
+    end
+  end
+  count(wesnoth.units.find_on_map { side = 1 })
+  count(wesnoth.units.find_on_recall { side = 1 })
+  return n
+end
+
+local function tdg_threat_part1(scn)
+  local n = tonumber(tostring(scn):match("^(%d+)"))
+  return n ~= nil and n <= 6
+end
+
+local function tdg_threat_adjust()
+  local scn = wesnoth.scenario.id
+  if wml.variables.bfw_threat_scn ~= scn or QUIET[scn] then return end
+  local s1 = wesnoth.sides[1]
+  if not s1 or s1.controller == "ai" or s1.controller == "null" then return end
+  local raw = tonumber(wml.variables.bfw_threat) or 0
+  if raw <= 0 then return end
+  local gt = math.floor((tonumber(wml.variables.bfw_threat_glory) or 0) * TDG_GLORY_RATE)
+  local dial = math.floor(tonumber(wml.variables.bfw_threat_dial) or 0)
+  local cap = tdg_threat_part1(scn) and TDG_THREAT_CAP.part1 or TDG_THREAT_CAP.part2
+  local base = math.min(cap, math.min(5, gt // 20) + math.min(2, tdg_threat_n3() // 3))
+  local tier = math.floor(math.max(0, math.min(raw, base + dial)))
+  if tier >= raw then return end
+  wml.variables.bfw_threat = tier
+  local key = scn .. ":" .. raw .. ">" .. tier
+  if bfw.chron and wml.variables.bfw_tdg_threat_told ~= key then
+    wml.variables.bfw_tdg_threat_told = key
+    bfw.chron("Отряд Делфадора невелик: сила врага в этом бою — " .. tier .. " вместо " .. raw
+      .. " (в этом походе слава побед весит меньше, предел до испытания — " .. cap .. ").")
+  end
+end
+
+local _pre_r2 = bfw.on_prestart
+function bfw.on_prestart()
+  _pre_r2()
+  if is_tdg() then safe(tdg_threat_adjust) end
+end
