@@ -177,7 +177,9 @@ end
 -- ===================================================================
 -- to-hit bonuses sharing id bfw_aim: only the strongest applies (no max_value: the engine would clamp
 -- every chance_to_hit in the fight to the lowest max_value, including 100% items of other add-ons)
-local AIM_NOTE = "Прибавки меткости (наводчик, хрустальный лук, орден зоркого глаза, пристрелка, побратим, метка цели) не складываются: действует самая сильная."
+local AIM_NOTE, rescap, rescap_cheap, TRAITS, TROPHIES, give_trait, give_trophy, has_object, side1_units   -- used after the scope below
+do   -- scope: Resistance cap: permanent bonuses (vet traits, personality,  (keeps the main chunk under Lua's 200-locals limit)
+AIM_NOTE = "Прибавки меткости (наводчик, хрустальный лук, орден зоркого глаза, пристрелка, побратим, метка цели) не складываются: действует самая сильная."
 
 local RES_TYPES = { "blade", "pierce", "impact", "fire", "cold", "arcane" }
 local RES_BONUS_CAP, RES_MIN_TAKEN = 25, 30
@@ -295,10 +297,10 @@ function bfw.rescap(u, cheap)
   u.attacks_left = atk
   u.variables.bfw_rescap_sig = perm_signature(u)
 end
-local function rescap(u) pcall(bfw.rescap, u) end
-local function rescap_cheap(u) pcall(bfw.rescap, u, true) end
+function rescap(u) pcall(bfw.rescap, u) end
+function rescap_cheap(u) pcall(bfw.rescap, u, true) end
 
-local TRAITS = {
+TRAITS = {
   { id = "bfw_vet_bloodthirsty", name = "кровожадный", female_name = "кровожадная",
     description = "Вкус победы сделал бойца опасным: +15% к урону в ближнем бою, но −4 к здоровью.",
     ok = function(u) return has_range(u, "melee") end,
@@ -325,7 +327,7 @@ local TRAITS = {
                            T.resistance { blade = -5, pierce = -5, impact = -5 } } } },
 }
 
-local TROPHIES = {
+TROPHIES = {
   { id = "bfw_trophy_blade", name = "Клинок вожака", image = "items/sword-holy.png",
     description = "Оружие поверженного вожака: +2 к урону атак ближнего боя.",
     effects = { T.effect { apply_to = "attack", range = "melee", increase_damage = 2 } } },
@@ -349,7 +351,7 @@ local TROPHIES = {
         T.affect_adjacent {}, T.filter_student { T.filter_weapon { range = "melee" } } } } } } },
 }
 
-local function give_trait(u)
+function give_trait(u)
   if outsider(u) then return end
   local pool = {}
   for _, t in ipairs(TRAITS) do
@@ -387,7 +389,7 @@ local function give_title(u, race)
   hint_once("bfw_hint_title", u)
 end
 
-local function give_trophy(u)
+function give_trophy(u)
   if outsider(u) or u.variables.bfw_trophy or u.side ~= 1 then return end
   local taken = wml.variables.bfw_trophies or ""
   local pool = {}
@@ -482,7 +484,7 @@ end
 local WINTER_TYPES = { ["BFW Frost Mage"]=true, ["BFW Frost Archmage"]=true, ["BFW Stormcaller"]=true,
   ["BFW Storm Mistress"]=true, ["BFW Tidecaller"]=true, ["BFW Sea Witch"]=true, ["BFW Storm Priestess"]=true }
 
-local function has_object(u, id)
+function has_object(u, id)
   local mods = wml.get_child(u.__cfg, "modifications")
   if not mods then return false end
   for o in wml.child_range(mods, "object") do if o.id == id then return true end end
@@ -507,7 +509,7 @@ function bfw.h2tt_unit()
   if u and u.side == 1 then winter_power(u) end
 end
 
-local function side1_units()
+function side1_units()
   local list = wesnoth.units.find_on_map { side = 1 }
   for _, u in ipairs(wesnoth.units.find_on_recall { side = 1 }) do list[#list + 1] = u end
   return list
@@ -533,10 +535,12 @@ function bfw.h2tt_prestart()
     hint_once("bfw_hint_winter")
   end
 end
+end   -- scope: Resistance cap: permanent bonuses (vet traits, personality, 
 
 -- ===================================================================
 -- Intercept: polearm fighters strike an enemy that steps next to them
 -- ===================================================================
+do   -- scope: Intercept: polearm fighters strike an enemy that steps next  (keeps the main chunk under Lua's 200-locals limit)
 local POLEARMS = { spear = true, pike = true, halberd = true, halberd2 = true, lance = true,
   trident = true, trident2 = true, glaive = true, javelin = true }
 
@@ -592,10 +596,13 @@ function bfw.on_enter_hex()
     end
   end
 end
+end   -- scope: Intercept: polearm fighters strike an enemy that steps next 
 
 -- ===================================================================
 -- Relics: rare finds in villages; can be handed to a neighbour
 -- ===================================================================
+local RELIC_BY_ID, relic_reserved, relic_pool, relic_object, give_relic   -- used after the scope below
+do   -- scope: Relics: rare finds in villages; can be handed to a neighbour (keeps the main chunk under Lua's 200-locals limit)
 local RELICS = {
   { id = "bfw_relic_windcharm", name = "Оберег ветра", image = "items/necklace-stone.png",
     description = "Носитель проскальзывает мимо врагов, не задерживаясь в их зоне контроля. Но оберег тянет силы: −4 к здоровью.",
@@ -682,18 +689,18 @@ local RELICS = {
         description = "Боец освещает всё вокруг: соседние бойцы сражаются как при более светлом времени суток." } } },
       T.effect { apply_to = "attack", range = "ranged", increase_damage = "-10%" } } },
 }
-local RELIC_BY_ID = {}
+RELIC_BY_ID = {}
 for _, r in ipairs(RELICS) do RELIC_BY_ID[r.id] = r end
 
 -- a relic carried by an enemy champion in this scenario is kept out of the village pool
-local function relic_reserved()
+function relic_reserved()
   local r = wml.variables.bfw_relic_res
   if r and r.scn == wesnoth.scenario.id then return r.id end
   return nil
 end
 
 -- relics nobody has found yet (and not carried by a champion right now)
-local function relic_pool()
+function relic_pool()
   local taken = wml.variables.bfw_relics_taken or ""
   local res = relic_reserved()
   local pool = {}
@@ -703,7 +710,7 @@ local function relic_pool()
   return pool
 end
 
-local function relic_object(r)
+function relic_object(r)
   local cfg = { id = r.id, name = r.name, description = r.description, image = r.image, duration = "forever" }
   for _, e in ipairs(r.effects) do cfg[#cfg + 1] = e end
   local code = r.id:sub(1, 8) == "bfw_heir" and "heirloom" or r.id:gsub("^bfw_", "")
@@ -716,7 +723,7 @@ local function relic_object(r)
   return cfg
 end
 
-local function give_relic(u, r, keep_moves)
+function give_relic(u, r, keep_moves)
   local full = u.moves == u.max_moves
   local before = u.moves
   wesnoth.units.add_modification(u, "object", relic_object(r))
@@ -812,11 +819,14 @@ function bfw.relic_pass(u0)
   bfw.mark_gear(u)
   label(n, r.name, "#80c0ff")
 end
+end   -- scope: Relics: rare finds in villages; can be handed to a neighbour
 
 -- ===================================================================
 -- Pursuit (mounted fighters move again after a kill) and mentors
 -- ===================================================================
-local function weapon_has_special(wcfg, id)
+local weapon_has_special   -- used after the scope below
+do   -- scope: Pursuit (mounted fighters move again after a kill) and mento (keeps the main chunk under Lua's 200-locals limit)
+function weapon_has_special(wcfg, id)
   local sp = wcfg and wml.get_child(wcfg, "specials")
   if not sp then return false end
   for i = 1, #sp do
@@ -854,18 +864,21 @@ function bfw.mentors()
     end
   end
 end
+end   -- scope: Pursuit (mounted fighters move again after a kill) and mento
 
 -- ===================================================================
 -- Road decisions: a small choice at the start of some scenarios
 -- ===================================================================
+local BUFF_EFFECTS, march_tire, narr, ai_enemy_sides, gold_cut, DECISIONS   -- used after the scope below
+do   -- scope: Road decisions: a small choice at the start of some scenario (keeps the main chunk under Lua's 200-locals limit)
 local function side_units(side)
   return wesnoth.units.find_on_map { side = side }
 end
 
-local BUFF_EFFECTS = {}
+BUFF_EFFECTS = {}
 
 -- the forced march's fatigue (−25% HP) hits each fighter once per scenario
-local function march_tire(u)
+function march_tire(u)
   local scn = wesnoth.scenario.id
   if u.variables.bfw_march_scn == scn then return end
   u.variables.bfw_march_scn = scn
@@ -897,12 +910,12 @@ local function add_xp(units, n)
   end
 end
 
-local function narr(caption, text)
+function narr(caption, text)
   wesnoth.wml_actions.message { speaker = "narrator", image = "wesnoth-icon.png", caption = caption, message = text }
 end
 
 -- AI enemy sides of side 1 (the ones the army fights)
-local function ai_enemy_sides()
+function ai_enemy_sides()
   local out = {}
   for _, s in ipairs(wesnoth.sides) do
     if s.controller == "ai" and wesnoth.sides.is_enemy(1, s.side) then out[#out + 1] = s end
@@ -913,7 +926,7 @@ end
 -- enemy gold cuts (Prisoner decision, False Camp doctrine) do not stack: the larger single cut
 -- applies, at most 20% per scenario. Returns the extra percentage actually taken now.
 local GOLD_CUT_MAX = 20
-local function gold_cut(pct)
+function gold_cut(pct)
   local scn = wesnoth.scenario.id
   local g = wml.variables.bfw_goldcut
   local cur = (g and g.scn == scn) and (tonumber(g.pct) or 0) or 0
@@ -926,7 +939,7 @@ local function gold_cut(pct)
   return want - cur
 end
 
-local DECISIONS = {
+DECISIONS = {
   { id = "refugees", need_gold = 30, caption = "Беженцы у дороги",
     text = "У обочины сидят измождённые беженцы. Старейшина просит хоть немного золота на хлеб.",
     options = { "Дать 30 золотых (добро не забывается)", "Пройти мимо" },
@@ -1073,24 +1086,27 @@ function bfw.road_decision()
   local i = gui.get_user_choice({ speaker = "narrator", image = "wesnoth-icon.png", caption = d.caption, message = msg }, labels)
   d.apply(side, i)
 end
+end   -- scope: Road decisions: a small choice at the start of some scenario
 
 -- ===================================================================
 -- Battle brothers, nemesis, scars and laurels
 -- ===================================================================
-local function uname(u)
+local uname, find_any, bond_object, form_bond, break_bond   -- used after the scope below
+do   -- scope: Battle brothers, nemesis, scars and laurels (keeps the main chunk under Lua's 200-locals limit)
+function uname(u)
   if u.name and tostring(u.name) ~= "" then return tostring(u.name) end
   local t = wesnoth.unit_types[u.type]
   return t and tostring(t.name) or u.type
 end
 
-local function find_any(id)
+function find_any(id)
   local u = wesnoth.units.find_on_map { id = id }[1]
   if u then return u end
   return wesnoth.units.find_on_recall { id = id }[1]
 end
 
 -- the bond object; an oath (bond that lasted three battles) adds +10% damage next to the partner
-local function bond_object(u, p, oath)
+function bond_object(u, p, oath)
   local eff = { T.effect { apply_to = "new_ability", T.abilities { T.chance_to_hit { id = "bfw_aim", unique_id = "bfw_bond",
       name = "побратим", female_name = "побратим",
       description = "Рядом с побратимом (" .. uname(p) .. ") этот боец попадает на 10% чаще (только пока шанс попасть ниже 80%). " .. AIM_NOTE,
@@ -1111,7 +1127,7 @@ local function bond_object(u, p, oath)
   wesnoth.units.add_modification(u, "object", cfg)
 end
 
-local function form_bond(a, b)
+function form_bond(a, b)
   for _, pair in ipairs({ { a, b }, { b, a } }) do
     local u, p = pair[1], pair[2]
     u.variables.bfw_bond = p.id
@@ -1128,7 +1144,7 @@ local function form_bond(a, b)
   hint_once("bfw_hint_bond", a)
 end
 
-local function break_bond(u)
+function break_bond(u)
   if u.variables.bfw_bond then
     wesnoth.units.remove_modifications(u, { id = "bfw_bond" })
     u.variables.bfw_bond = nil
@@ -1189,10 +1205,13 @@ function bfw.oaths()
     end
   end
 end
+end   -- scope: Battle brothers, nemesis, scars and laurels
 
 -- ===================================================================
 -- Road decisions v2: unit-targeted and chained ones (delayed payoff)
 -- ===================================================================
+local SCAR_RES, refresh_scar   -- used after the scope below
+do   -- scope: Road decisions v2: unit-targeted and chained ones (delayed p (keeps the main chunk under Lua's 200-locals limit)
 local function duel_pick()
   local best, bk
   for _, u in ipairs(side1_units()) do
@@ -1448,7 +1467,7 @@ local function weapon_type(c, which)
 end
 
 -- scars name the damage type concretely: "шрам (клинок)", "+10% к сопротивлению режущему урону"
-local SCAR_RES = { blade = "режущему урону", pierce = "колющему урону", impact = "крушащему урону",
+SCAR_RES = { blade = "режущему урону", pierce = "колющему урону", impact = "крушащему урону",
   fire = "огню", cold = "холоду", arcane = "мистическому урону" }
 local SCAR_WORD = { blade = "клинок", pierce = "остриё", impact = "удар", fire = "огонь", cold = "холод", arcane = "мистика" }
 
@@ -1463,7 +1482,7 @@ local function scar_trait(dmg_type)
 end
 
 -- older saves: scars with the vague text get the concrete one (same effects)
-local function refresh_scar(u)
+function refresh_scar(u)
   local dt = u.variables.bfw_scar
   if not dt or not SCAR_RES[dt] then return end
   local mods = wml.get_child(u.__cfg, "modifications")
@@ -1595,10 +1614,12 @@ function bfw.on_recruit()
   for _, e in ipairs(eff) do cfg[#cfg + 1] = e end
   wesnoth.units.add_modification(u, "object", cfg)
 end
+end   -- scope: Road decisions v2: unit-targeted and chained ones (delayed p
 
 -- ===================================================================
 -- Orders: shield wall (heavy infantry) and healing burst (druids)
 -- ===================================================================
+do   -- scope: Orders: shield wall (heavy infantry) and healing burst (drui (keeps the main chunk under Lua's 200-locals limit)
 local ORDERS = {
   { ability = "bfw_sk_shieldwall", cap = 2, name = "Сомкнуть щиты",
     text = "Боец и его соседи смыкают щиты: +15% к сопротивлению режущему, колющему и крушащему урону до начала вашего следующего хода. Боец больше не сможет ни ходить, ни атаковать в этот ход.",
@@ -1749,12 +1770,15 @@ function bfw.order()
   o.apply(u, target)
   hint_once("bfw_hint_orders", u)
 end
+end   -- scope: Orders: shield wall (heavy infantry) and healing burst (drui
 
 -- ===================================================================
 -- Chronicle display, army fate, healer growth, zone-of-control hints
 -- ===================================================================
 -- the campaign chronicle keeps the last CHRON_KEEP scenarios as pages (bfw_chron_list[]);
 -- older pages are dropped and only counted (bfw_chron_old)
+local apply_fate   -- used after the scope below
+do   -- scope: Chronicle display, army fate, healer growth, zone-of-control (keeps the main chunk under Lua's 200-locals limit)
 local CHRON_KEEP = 12
 
 -- older saves: one long string, entries "<b>title</b>\ntext" separated by blank lines
@@ -1892,7 +1916,7 @@ local FATE_BY_ID = {}
 for _, f in ipairs(FATES) do FATE_BY_ID[f.id] = f end
 
 -- the army fate feature was removed: clean it up from older saves
-local function apply_fate(u)
+function apply_fate(u)
   if u.variables.bfw_fate_gone then return end
   u.variables.bfw_fate_gone = true
   if has_object(u, "bfw_fate") then
@@ -2012,10 +2036,13 @@ function bfw.healers()
     end
   end
 end
+end   -- scope: Chronicle display, army fate, healer growth, zone-of-control
 
 -- ===================================================================
 -- Glory and the war council (campaign-long upgrade tree)
 -- ===================================================================
+local has_node, NODES, apply_army, reserves, prayer   -- used after the scope below
+do   -- scope: Glory and the war council (campaign-long upgrade tree) (keeps the main chunk under Lua's 200-locals limit)
 function bfw.glory(n, threat)
   if not player_side(1) then return end
   wml.variables.bfw_glory = (wml.variables.bfw_glory or 0) + n
@@ -2026,12 +2053,12 @@ function bfw.glory(n, threat)
   hint_once("bfw_hint_glory")
 end
 
-local function has_node(id)
+function has_node(id)
   local s = wml.variables.bfw_council or ""
   return s:find("," .. id .. ",", 1, true) ~= nil
 end
 
-local NODES = {
+NODES = {
   -- Сталь
   { id = "finish", short = "+40% урона по врагу, у кого ≤¼ здоровья", branch = "Сталь", tier = 1, cost = 4, name = "Добить раненого",
     text = "Атаки по врагу, у которого осталось не больше четверти здоровья, наносят +40% урона. Такие бонусы к урону не складываются: действует самый сильный." },
@@ -2112,7 +2139,7 @@ local function army_objects()
   return list
 end
 
-local function apply_army(u)
+function apply_army(u)
   if u.side ~= 1 or not player_side(1) or charmed(u) then return end
   local have = {}
   local mods0 = wml.get_child(u.__cfg, "modifications")
@@ -2140,7 +2167,7 @@ function bfw.apply_army_all()
   for _, u in ipairs(side1_units()) do apply_army(u) end
 end
 
-local function reserves()
+function reserves()
   local side = wesnoth.sides[1]
   local leader = wesnoth.units.find_on_map { side = 1, canrecruit = true }[1]
   if not leader then
@@ -2185,7 +2212,7 @@ local function reserves()
   return true
 end
 
-local function prayer()
+function prayer()
   local leader = wesnoth.units.find_on_map { side = 1, canrecruit = true }[1]
   if leader then
     wesnoth.wml_actions.animate_unit { flag = "healing", T.filter { id = leader.id } }
@@ -2371,10 +2398,13 @@ function bfw.council_turn1()
     end
   end
 end
+end   -- scope: Glory and the war council (campaign-long upgrade tree)
 
 -- ===================================================================
 -- Personalities: small quirks and battle remarks (floating text)
 -- ===================================================================
+local PERS_BY_ID   -- used after the scope below
+do   -- scope: Personalities: small quirks and battle remarks (floating tex (keeps the main chunk under Lua's 200-locals limit)
 local PERS = {
   { id = "brave", name = "храбрец", fname = "храбрая",
     description = "Лезет в самую гущу: +10% к урону, когда рядом нет ни одного союзника.",
@@ -2426,7 +2456,7 @@ local PERS = {
     grief = { "Не время шутить... Прощай, друг." },
     levelup = { "Праздник! Я угощаю!" } },
 }
-local PERS_BY_ID = {}
+PERS_BY_ID = {}
 for _, p in ipairs(PERS) do PERS_BY_ID[p.id] = p end
 
 local function say(u, list, force)
@@ -2533,11 +2563,14 @@ function bfw.side_turn_reset()
     wml.variables.bfw_scout_spots = nil
   end
 end
+end   -- scope: Personalities: small quirks and battle remarks (floating tex
 
 -- ===================================================================
 -- Relic awakening, heirlooms of the fallen, medals, banner,
 -- enemy champions, defectors (turn 2), retribution
 -- ===================================================================
+local awake_word, MEDALS   -- used after the scope below
+do   -- scope: Relic awakening, heirlooms of the fallen, medals, banner, (keeps the main chunk under Lua's 200-locals limit)
 local AWAKE = {
   bfw_relic_windcharm = { "Носитель проскальзывает мимо врагов и становится быстрее: +1 к передвижению.",
     { T.effect { apply_to = "new_ability", T.abilities { T.skirmisher { id = "skirmisher", name = "неуловимый", female_name = "неуловимая",
@@ -2608,7 +2641,7 @@ local HEIR_RACE = { human = "людей", elf = "эльфов", orc = "орко�
   dunefolk = "народа пустыни", ogre = "огров", cats = "котов", falcon = "соколов", horse = "коней", raven = "воронов" }
 
 -- «(пробуждён)» agrees with the relic's name: f = feminine, n = neuter (heirlooms: «Наследие» is neuter)
-local awake_word
+-- awake_word   (forward-declared above)
 do
   local AWAKE_WORD = { m = " (пробуждён)", f = " (пробуждена)", n = " (пробуждено)" }
   local RELIC_GENDER = { bfw_relic_branch = "f", bfw_relic_flask = "f", bfw_relic_bone = "n", bfw_relic_spear = "n", bfw_relic_orb = "n" }
@@ -2797,7 +2830,7 @@ function bfw.banner()
   return n > 0
 end
 
-local MEDALS = {
+MEDALS = {
   { id = "bfw_medal_valor", name = "Орден доблести", text = "+10% к урону (не складывается с другими бонусами доблести).",
     effects = { T.effect { apply_to = "attack", T.set_specials { mode = "append", T.damage { id = "bfw_honor", name = "доблесть", description = "+10% к урону. Бонусы доблести не складываются: действует самый сильный.", multiply = 1.1 } } } } },
   { id = "bfw_medal_iron", name = "Железный орден", text = "+6 к здоровью и +5% к сопротивлению режущему, колющему и крушащему урону.",
@@ -2859,6 +2892,7 @@ function bfw.medal()
   bfw.chron(bfw_uname(u) .. g(u, " награждён", " награждена") .. ": «" .. m.name .. "».")
   return true
 end
+end   -- scope: Relic awakening, heirlooms of the fallen, medals, banner,
 
 -- ===================================================================
 -- Enemy scaling: "Сила врага" (threat tier 0–8), computed at prestart (patch 0022):
@@ -2866,7 +2900,9 @@ end
 -- Victory glory (bfw_threat_glory) counts only the glory of victories and laurels.
 -- It drives enemy veterans, champions, the enemy war council and a small gold bonus.
 -- ===================================================================
-local THREAT_MAX = 8
+local THREAT_MAX, threat_base, threat_now, threat_lines, threat_prestart, enemy_veteran, seen_by_p1   -- used after the scope below
+do   -- scope: Enemy scaling: "Сила врага" (threat tier 0–8), computed at p (keeps the main chunk under Lua's 200-locals limit)
+THREAT_MAX = 8
 
 -- older saves have no separate victory glory: estimate it from the battles won
 local function threat_glory()
@@ -2876,7 +2912,7 @@ local function threat_glory()
   return math.min(math.floor(tonumber(wml.variables.bfw_glory_total) or 0), (tonumber(wml.variables.bfw_scn_count) or 0) * (per + 1))
 end
 
-local function threat_base()
+function threat_base()
   local gt = threat_glory()
   local n3 = 0
   for _, u in ipairs(side1_units()) do
@@ -2887,7 +2923,7 @@ local function threat_base()
 end
 
 -- the tier in force in the current scenario (0 before prestart ran)
-local function threat_now()
+function threat_now()
   if wml.variables.bfw_threat_scn ~= wesnoth.scenario.id then return 0 end
   return tonumber(wml.variables.bfw_threat) or 0
 end
@@ -2905,7 +2941,7 @@ local function threat_effects(tier)
   }
 end
 
-local function threat_lines(tier)
+function threat_lines(tier)
   local e = threat_effects(tier)
   local l = {}
   l[#l + 1] = "• бывалые бойцы: " .. (e.vet > 0 and (e.vet .. "% вражеских новобранцев (одна особенность, славы за них нет)") or "нет")
@@ -2917,7 +2953,7 @@ local function threat_lines(tier)
   return table.concat(l, "\n")
 end
 
-local function threat_prestart()
+function threat_prestart()
   if tonumber(wml.variables.bfw_threat_glory) == nil and player_side(1) then wml.variables.bfw_threat_glory = threat_glory() end
   local tier = threat_base()
   local prev = tonumber(wml.variables.bfw_threat_base)
@@ -3021,7 +3057,7 @@ local ENEMY_VETS = {
       description = "+10% к урону (бывалый боец врага).", multiply = 1.1 } } } } },
 }
 
-local function enemy_veteran(u)
+function enemy_veteran(u)
   if not u or not u.valid or u.canrecruit or (u.role and u.role ~= "") or not player_side(1) then return end
   local sd = wesnoth.sides[u.side]
   if not sd or sd.controller ~= "ai" or not wesnoth.sides.is_enemy(1, u.side) then return end
@@ -3059,7 +3095,7 @@ local CHAMPS = {
 }
 
 -- under fog/shroud an enemy's floating label or hint would give its position away
-local function seen_by_p1(u)
+function seen_by_p1(u)
   return u and u.valid == "map" and u:matches { T.filter_vision { side = 1, visible = true } }
 end
 
@@ -3215,11 +3251,14 @@ function bfw.council_turn1()
   enemy_turn1()
   if has_node("falsecamp") then gold_cut(15) end
 end
+end   -- scope: Enemy scaling: "Сила врага" (threat tier 0–8), computed at p
 
 -- ===================================================================
 -- gear marks (bfw_gear) and icons; the per-unit dialog «Боец» is below
 -- ===================================================================
-local GEAR_PREFIX = { "bfw_relic_", "bfw_heir", "bfw_trophy_", "bfw_medal_", "bfw_champion", "bfw_rescap" }
+local GEAR_PREFIX, gear_icon   -- used after the scope below
+do   -- scope: gear marks (bfw_gear) and icons; the per-unit dialog «Боец»  (keeps the main chunk under Lua's 200-locals limit)
+GEAR_PREFIX = { "bfw_relic_", "bfw_heir", "bfw_trophy_", "bfw_medal_", "bfw_champion", "bfw_rescap" }
 local function gear_object(id)
   for _, p in ipairs(GEAR_PREFIX) do if id:sub(1, #p) == p then return true end end
   return false
@@ -3239,7 +3278,7 @@ function bfw.mark_gear(u, deep)
   v.bfw_gear = has and true or nil
 end
 
-local function gear_icon(id)
+function gear_icon(id)
   if not id then return nil end
   if bfw.gear_icon_ext then local ext = bfw.gear_icon_ext(id) if ext then return ext end end
   if id:sub(1, 8) == "bfw_heir" then return "misc/bfw/icons/heirloom.png" end
@@ -3252,6 +3291,7 @@ local function gear_icon(id)
   end
   return nil
 end
+end   -- scope: gear marks (bfw_gear) and icons; the per-unit dialog «Боец» 
 
 -- ===================================================================
 -- «Боец»: one per-unit dialog (long press → «Боец»), for every side-1 fighter.
@@ -3262,6 +3302,7 @@ end
 -- with the difference from the unit type, attacks as modified, traits, abilities).
 -- The dialog only reads the unit; its one action (pass the relic) goes through bfw.relic_pass.
 -- ===================================================================
+do   -- scope: «Боец»: one per-unit dialog (long press → «Боец»), for every (keeps the main chunk under Lua's 200-locals limit)
 local DT_ORDER = { "blade", "pierce", "impact", "fire", "cold", "arcane" }
 -- names as in the game's ru translation (wesnoth.mo: blade/pierce/impact/fire/cold/arcane, melee/ranged)
 local DT_RU = { blade = "режущий", pierce = "колющий", impact = "крушащий", fire = "огонь", cold = "холод", arcane = "мистический" }
@@ -3434,7 +3475,7 @@ end
 -- text of a trait / ability / special for the «Характеристики» page (phone report r6):
 -- description, else help_text (core traits keep their text there), else the inactive/female variants,
 -- else (traits) a short summary built from the [effect]s
-local txt_of, effect_summary
+local txt_of, effect_summary, ABIL_TXT, ABIL_TXT_F
 do
 function txt_of(c, keys)
   for _, k in ipairs(keys) do
@@ -3443,6 +3484,10 @@ function txt_of(c, keys)
   end
   return ""
 end
+
+-- where an ability keeps its text: 1.19 [dummy]/[*] description=, then the variants some add-ons use alone
+ABIL_TXT = { "description", "description_inactive", "female_description", "female_description_inactive", "special_note", "help_text" }
+ABIL_TXT_F = { "female_description", "description", "female_description_inactive", "description_inactive", "special_note", "help_text" }
 
 local DT_GEN = { blade = "режущему", pierce = "колющему", impact = "крушащему", fire = "огню", cold = "холоду", arcane = "мистическому урону" }
 local function signed_str(v)
@@ -3632,9 +3677,17 @@ local function doll_stats(u)
       local c = ab[i][2]
       local n = tostring((female and c.female_name) or c.name or "")
       if n == "" then n = tostring(c.name or "") end
-      if n ~= "" and not aseen[n] then
-        aseen[n] = true
-        abs[#abs + 1] = { n, txt_of(c, { "description", "description_inactive", "female_description", "help_text" }) }
+      if n ~= "" then
+        -- WesMart temporals (e.g. «гамбиты недоступны», CSAB_gambitted) have no id= and may be stacked or carry
+        -- their text only in an inactive/female/special-note key: try all of them, and let a later copy of the
+        -- same-named ability fill in a text the first copy lacked
+        local d = txt_of(c, female and ABIL_TXT_F or ABIL_TXT)
+        if not aseen[n] then
+          aseen[n] = { n, d }
+          abs[#abs + 1] = aseen[n]
+        elseif aseen[n][2] == "" then
+          aseen[n][2] = d
+        end
       end
     end
   end
@@ -3743,12 +3796,16 @@ function bfw.doll_wml(u, slots, stats, nav)
   table.insert(head_row[2], head_cell)
   if nav then table.insert(head_row[2], T.column { border = "all", border_size = 4, T.button { id = "doll_next", definition = "default", label = "▶" } }) end
 
+  -- details panel: updated in place through marked_up_text (no window relayout, so the stats page keeps its scroll
+  -- position, see bfw.doll_preshow). The text is a scroll_label that scrolls by itself: its width comes from the
+  -- line-broken first text (~34 characters a line), its height from the dialog row it fills.
   local details = T.grid {
     T.row { T.column { horizontal_alignment = "left", border = "all", border_size = 6,
-      T.label { id = "det_title", definition = "default", use_markup = true, wrap = true, characters_per_line = 34, label = "<b>Нажмите на ячейку</b>" } } },
-    T.row { T.column { horizontal_alignment = "left", border = "left,right,bottom", border_size = 6,
-      T.label { id = "det_text", definition = "default", use_markup = true, wrap = true, characters_per_line = 34,
-        label = "Нажмите на ячейку вокруг бойца или на строку характеристик, чтобы увидеть, что она даёт." } } },
+      T.label { id = "det_title", definition = "default", use_markup = true, wrap = true, characters_per_line = 34, label = "<b>Нажмите на ячейку</b>\n " } } },
+    T.row { grow_factor = 1, T.column { horizontal_grow = true, vertical_grow = true, border = "left,right,bottom", border_size = 6,
+      T.scroll_label { id = "det_text", definition = "default", use_markup = true, wrap = true,
+        vertical_scrollbar_mode = "auto", horizontal_scrollbar_mode = "never",
+        label = "Нажмите на ячейку вокруг\nбойца или на строку\nхарактеристик, чтобы\nувидеть, что она даёт." } } },
     T.row { T.column { horizontal_alignment = "left", border = "all", border_size = 6,
       T.button { id = "det_action", definition = "default", label = "Передать реликвию" } } } }
 
@@ -3765,9 +3822,7 @@ function bfw.doll_wml(u, slots, stats, nav)
       T.row { grow_factor = 1, T.column { horizontal_grow = true, vertical_grow = true, T.grid { T.row { grow_factor = 1,
         T.column { horizontal_grow = true, vertical_grow = true, grow_factor = 1,
           T.stacked_widget { id = "doll_pages", definition = "default", page(doll, "doll_scroll"), page(sgrid, "stats_scroll") } },
-        T.column { horizontal_grow = true, vertical_grow = true, vertical_alignment = "top",
-          T.scrollbar_panel { id = "det_scroll", definition = "default", vertical_scrollbar_mode = "auto", horizontal_scrollbar_mode = "never",
-            T.definition { T.row { T.column { horizontal_alignment = "left", vertical_alignment = "top", details } } } } } } } } } }
+        T.column { horizontal_grow = true, vertical_grow = true, details } } } } } }
   }
 end
 
@@ -3778,9 +3833,14 @@ function bfw.doll_preshow(dialog, u, slots, stats, result)
     for _, q in ipairs(panels) do if q ~= p then q.selected = false end end
     p.selected = true
   end
+  -- `label =` makes the engine relayout the whole window (lua_widget_attributes.cpp: the label setter calls
+  -- window::invalidate_layout()), which re-places the scrollbar_panels and throws the stats page back to the top.
+  -- `marked_up_text =` only sets the text (1.19.29 exposes no scrollbar position to Lua, so it cannot be restored);
+  -- det_text is a scroll_label, which fits a longer text by scrolling itself instead of asking for a relayout.
+  -- det_action only changes visibility when the value changes (an unchanged set_visible is a no-op).
   local function show(title, text, action)
-    dialog.det_title.label = "<b>" .. mk(title) .. "</b>"
-    dialog.det_text.label = text
+    dialog.det_title.marked_up_text = "<b>" .. mk(title) .. "</b>"
+    dialog.det_text.marked_up_text = text
     dialog.det_action.visible = action and true or false
   end
   for _, s in ipairs(DOLL_SLOTS) do
@@ -3932,12 +3992,15 @@ function bfw.on_unit_placed()
     bfw.mark_gear(u)
   end
 end
+end   -- scope: «Боец»: one per-unit dialog (long press → «Боец»), for every
 
 -- ===================================================================
 -- Target mark: a hunter's-mark weapon that hits in its own turn marks the
 -- target until the end of the turn; the target's enemies get +10% to hit it
 -- ===================================================================
-local function clear_marks()
+local clear_marks   -- used after the scope below
+do   -- scope: Target mark: a hunter's-mark weapon that hits in its own tur (keeps the main chunk under Lua's 200-locals limit)
+function clear_marks()
   local s = wml.variables.bfw_marked
   if not s or s == "" then return end
   wml.variables.bfw_marked = nil
@@ -3970,10 +4033,13 @@ function bfw.on_attack_end()
   label(d, "метка", "#ff6060")
   hint_once("bfw_hint_mark", a)
 end
+end   -- scope: Target mark: a hunter's-mark weapon that hits in its own tur
 
 -- ===================================================================
 -- Rival boasters and paired banter (floating lines, rate-limited)
 -- ===================================================================
+local rivals_end   -- used after the scope below
+do   -- scope: Rival boasters and paired banter (floating lines, rate-limit (keeps the main chunk under Lua's 200-locals limit)
 local function speak(u, line)
   wesnoth.interface.float_label(u.x, u.y, "<span color='#ffffff'><i>«" .. line .. "»</i></span>")
 end
@@ -4010,7 +4076,7 @@ function bfw.pers_kill(k)
   wml.variables.bfw_rival = r
 end
 
-local function rivals_end()
+function rivals_end()
   local r = wml.variables.bfw_rival
   wml.variables.bfw_rival = nil
   if not r or r.scn ~= wesnoth.scenario.id then return end
@@ -4091,10 +4157,12 @@ function bfw.prestart_marks()
   _pm3()
   if player_side(1) and not no_battle() then bfw.oaths() end
 end
+end   -- scope: Rival boasters and paired banter (floating lines, rate-limit
 
 -- ===================================================================
 -- "Сага отряда": campaign summary (final victory and Штаб)
 -- ===================================================================
+do   -- scope: "Сага отряда": campaign summary (final victory and Штаб) (keeps the main chunk under Lua's 200-locals limit)
 local function short_list(list, max)
   if #list == 0 then return "—" end
   local out = {}
@@ -4169,6 +4237,7 @@ function bfw.on_victory()
     bfw.saga(true)
   end
 end
+end   -- scope: "Сага отряда": campaign summary (final victory and Штаб)
 
 -- ===================================================================
 -- "Штаб": council, chronicle, saga and the help pages (Справка)
@@ -4263,6 +4332,7 @@ end
 -- patch 0020 hooks: enemy veterans on AI recruits, threat tier at prestart,
 -- concrete scar texts for older saves
 -- ===================================================================
+do   -- scope: patch 0020 hooks: enemy veterans on AI recruits, threat tier (keeps the main chunk under Lua's 200-locals limit)
 local _rec20 = bfw.on_recruit
 function bfw.on_recruit()
   _rec20()
@@ -4345,11 +4415,13 @@ function bfw.prestart_marks()
     end
   end
 end
+end   -- scope: patch 0020 hooks: enemy veterans on AI recruits, threat tier
 
 -- ===================================================================
 -- patch 0022 hooks: resistance cap catches permanent items gained mid-scenario
 -- (WesMart, Leader Magic Mod) before each fight and at the start of the army's turn
 -- ===================================================================
+do   -- scope: patch 0022 hooks: resistance cap catches permanent items gai (keeps the main chunk under Lua's 200-locals limit)
 local _att22 = bfw.on_attack
 function bfw.on_attack()
   local c = wesnoth.current.event_context
@@ -4372,13 +4444,14 @@ end
 
 -- shared tables for lua/bfw_depth.lua (help pages, gear dialog)
 bfw._h = { HINTS = HINTS, HINT_BY = HINT_BY, GEAR_PREFIX = GEAR_PREFIX }
+end   -- scope: patch 0022 hooks: resistance cap catches permanent items gai
 
 -- ===================================================================
 -- patch r6: the real duel, trophies / heirlooms that awaken, leader orders
 -- in the long-press menu, «Штаб» without a leader, female veteran traits
 -- ===================================================================
 
-(function()   -- r6: its own function scope (the main chunk is at Lua's 200-locals limit)
+(function()   -- r6: its own function scope (written when the main chunk was at Lua's 200-locals limit; the sections above are now do...end scopes)
 -- (a) trophies awaken like relics: 8 kills by the carrier, modest upgrade of the same item
 local TROPHY_BY_ID = {}
 for _, t in ipairs(TROPHIES) do TROPHY_BY_ID[t.id] = t end
