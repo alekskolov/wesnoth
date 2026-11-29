@@ -101,6 +101,7 @@ for _, h in ipairs(HINTS) do HINT_BY[h.id] = h end
 
 local function hint_once(var, u)
   if wml.variables[var] then return end
+  if bfw.quiet and bfw.quiet() then return end   -- campaign layers (bfw_tdg.lua): no hints in quiet scenarios
   wml.variables[var] = true
   local at = u
   if not (at and at.valid == "map") then at = wesnoth.units.find_on_map { side = 1, canrecruit = true }[1] end
