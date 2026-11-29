@@ -66,10 +66,61 @@ local function has_mod(u, kind, id)
   return false
 end
 
+-- "innate" abilities (patch 0022): the unit type's own ones plus those of permanent modifications
+-- that are not BforW items (class masteries bfw_mast_* / bfw_perk_* count; relics, heirlooms,
+-- doctrines, lessons, gifts, medals... do not; nor does anything with a temporary duration)
+local function bfw_item(id)
+  if id:sub(1, 4) ~= "bfw_" then return false end
+  return id:sub(1, 9) ~= "bfw_mast_" and id:sub(1, 9) ~= "bfw_perk_"
+end
+
 local function idset(u)
   local s = {}
-  for _, id in ipairs(u.ability_ids or {}) do s[id] = true end
+  local ut = wesnoth.unit_types[u.type]
+  if ut then for _, id in ipairs(ut.ability_ids or {}) do s[id] = true end end
+  local mods = wml.get_child(u.__cfg, "modifications")
+  if mods then
+    for i = 1, #mods do
+      local m = mods[i][2]
+      local id = tostring(m.id or "")
+      local dur = tostring(m.duration or "")
+      if (dur == "" or dur == "forever") and not bfw_item(id) then
+        for eff in wml.child_range(m, "effect") do
+          if eff.apply_to == "new_ability" then
+            local abs = wml.get_child(eff, "abilities")
+            if abs then
+              for j = 1, #abs do
+                local aid = abs[j][2] and abs[j][2].id
+                if aid and aid ~= "" then s[aid] = true end
+              end
+            end
+          end
+        end
+      end
+    end
+  end
   return s
+end
+
+-- a weapon special the unit type itself has on some attack of the given range (items do not count)
+local function innate_special(u, rng, sid)
+  local ut = wesnoth.unit_types[u.type]
+  local cfg = ut and ut.__cfg
+  if not cfg then return false end
+  for a in wml.child_range(cfg, "attack") do
+    if a.range == rng then
+      local sp = wml.get_child(a, "specials")
+      if sp then
+        for j = 1, #sp do if sp[j][2] and sp[j][2].id == sid then return true end end
+      end
+    end
+  end
+  return false
+end
+
+local function outsider(u)
+  if bfw.outsider then return bfw.outsider(u) end
+  return u.variables.bfw_temp or u.status.cse_charmed
 end
 
 local function has_range(u, rng)
@@ -113,6 +164,7 @@ local function with_effects(cfg, effects)
   return cfg
 end
 
+local BGAIM_NOTE = "не складывается с ночными приметами суеверного"
 local FOREST = "*^F*,*^Qhhf,*^Qhuf"
 local SWAMP = "S*^*"
 local DEEP = "Wo*^*"
@@ -213,8 +265,8 @@ local BG = {
     desc = "Когда-то промышлял в чужих лесах: в лесу и на болоте попадает на 10% чаще.",
     on = "fight", test = function(u, x) return on_terrain(u, FOREST .. "," .. SWAMP) end,
     lines = { "Эти тропы я знаю с детства.", "Тише... зверь не любит шума." },
-    effects = { sp("chance_to_hit", { id = "bfw_bg_poacher", name = "лесная сноровка",
-      description = "+10% к попаданию, когда боец стоит в лесу или на болоте (не выше 80%).", add = 10, max_value = 80, T.filter_base_value { less_than = 80 },
+    effects = { sp("chance_to_hit", { id = "bfw_bgaim", unique_id = "bfw_bg_poacher", name = "лесная сноровка",
+      description = "+10% к попаданию, когда боец стоит в лесу или на болоте (только пока шанс попасть ниже 80%; " .. BGAIM_NOTE .. ").", add = 10, T.filter_base_value { less_than = 80 },
       T.filter_self { T.filter_location { terrain = FOREST .. "," .. SWAMP } } }) } },
   deserter = { name = "дезертир", fname = "дезертирка", story = "однажды уже бежал с поля боя",
     desc = "Однажды уже бежал с поля боя и умеет уходить: пока у бойца меньше половины здоровья, он не задерживается в зоне контроля врагов.",
@@ -252,8 +304,8 @@ local BG = {
     desc = "Долгие годы скитался в одиночку: когда рядом нет союзников, попадает на 10% чаще.",
     on = "fight", test = function(u, x) return alone(u) end,
     lines = { "Один я привык.", "Никого рядом. Так даже проще." },
-    effects = { sp("chance_to_hit", { id = "bfw_bg_exile", name = "одиночка",
-      description = "+10% к попаданию, когда рядом нет союзников (не выше 80%).", add = 10, max_value = 80, T.filter_base_value { less_than = 80 },
+    effects = { sp("chance_to_hit", { id = "bfw_bgaim", unique_id = "bfw_bg_exile", name = "одиночка",
+      description = "+10% к попаданию, когда рядом нет союзников (только пока шанс попасть ниже 80%; " .. BGAIM_NOTE .. ").", add = 10, T.filter_base_value { less_than = 80 },
       T.filter_self { T["not"] { T.filter_adjacent { is_enemy = false } } } }) } },
   grove = { name = "дитя рощи", fname = "дитя рощи", story = "вырос среди древних деревьев",
     desc = "Вырос среди древних деревьев: в лесу +10% к сопротивлению режущему и колющему урону (не выше 50%).",
@@ -267,15 +319,16 @@ local BG = {
     desc = "Вырос на границе, в вечных стычках с орками: против орков, гоблинов и троллей попадает на 10% чаще.",
     on = "fight", test = function(u, x) return x.opp_race == "orc" or x.opp_race == "goblin" or x.opp_race == "troll" end,
     lines = { "Старые знакомые.", "Я помню, как горела наша застава." },
-    effects = { sp("chance_to_hit", { id = "bfw_bg_borderer", name = "пограничная выучка",
-      description = "+10% к попаданию против орков, гоблинов и троллей (не выше 80%).", add = 10, max_value = 80, T.filter_base_value { less_than = 80 },
+    effects = { sp("chance_to_hit", { id = "bfw_bgaim", unique_id = "bfw_bg_borderer", name = "пограничная выучка",
+      description = "+10% к попаданию против орков, гоблинов и троллей (только пока шанс попасть ниже 80%; " .. BGAIM_NOTE .. ").", add = 10, T.filter_base_value { less_than = 80 },
       T.filter_opponent { race = "orc,goblin,troll" } }) } },
   nightwatch = { name = "ночной дозорный", fname = "ночная дозорная", story = "годами стоял в ночных дозорах",
     desc = "Годами стоял в ночных дозорах: ночью враги попадают по нему на 10% реже.",
     on = "fight", test = function(u, x) return at_night(u) end,
     lines = { "Ночь — моё время.", "Я вижу тебя, тень." },
     effects = { sp("chance_to_hit", { id = "bfw_bg_nightwatch", name = "ночной глаз",
-      description = "Ночью враги попадают по бойцу на 10% реже.", sub = 10, apply_to = "opponent",
+      description = "Ночью враги попадают по бойцу на 10% реже (но не реже чем в 20% случаев).", sub = 10, apply_to = "opponent",
+      min_value = 20, T.filter_base_value { greater_than = 20 },
       T.filter_self { T.filter_location { time_of_day = "chaotic" } } }) } },
   miner = { name = "рудокоп", fname = "рудокопка", story = "полжизни провёл в забоях",
     desc = "Полжизни провёл в забоях: в пещерах и горах +10% к сопротивлению режущему, колющему и крушащему урону (не выше 50%).",
@@ -312,8 +365,8 @@ local BG = {
     desc = "Бежал из неволи у людей и знает их повадки: против людей попадает на 10% чаще.",
     on = "fight", test = function(u, x) return x.opp_race == "human" end,
     lines = { "Я помню твои цепи, человек.", "Больше никто не наденет на меня ошейник." },
-    effects = { sp("chance_to_hit", { id = "bfw_bg_runaway", name = "память неволи",
-      description = "+10% к попаданию против людей (не выше 80%).", add = 10, max_value = 80, T.filter_base_value { less_than = 80 },
+    effects = { sp("chance_to_hit", { id = "bfw_bgaim", unique_id = "bfw_bg_runaway", name = "память неволи",
+      description = "+10% к попаданию против людей (только пока шанс попасть ниже 80%; " .. BGAIM_NOTE .. ").", add = 10, T.filter_base_value { less_than = 80 },
       T.filter_opponent { race = "human" } }) } },
   raider = { name = "разоритель", fname = "разорительница", story = "в былые годы грабил деревни",
     desc = "В былые годы грабил деревни: +10% к урону, когда стоит в деревне (не складывается с похожими бонусами ярости).",
@@ -355,15 +408,16 @@ local BG = {
     desc = "Охотился на болотах: на болоте попадает на 10% чаще.",
     on = "fight", test = function(u, x) return on_terrain(u, SWAMP) end,
     lines = { "Трясина — лучший союзник.", "Шаг влево — и ты мой." },
-    effects = { sp("chance_to_hit", { id = "bfw_bg_swamp", name = "болотная сноровка",
-      description = "+10% к попаданию, когда боец стоит на болоте (не выше 80%).", add = 10, max_value = 80, T.filter_base_value { less_than = 80 },
+    effects = { sp("chance_to_hit", { id = "bfw_bgaim", unique_id = "bfw_bg_swamp", name = "болотная сноровка",
+      description = "+10% к попаданию, когда боец стоит на болоте (только пока шанс попасть ниже 80%; " .. BGAIM_NOTE .. ").", add = 10, T.filter_base_value { less_than = 80 },
       T.filter_self { T.filter_location { terrain = SWAMP } } }) } },
   lastman = { name = "последний из отряда", fname = "последняя из отряда", story = "когда-то уже пережил гибель своего отряда",
     desc = "Когда-то уже пережил гибель своего отряда: когда рядом нет союзников, враги попадают по нему на 10% реже.",
     on = "ally_fell",
     lines = { "Опять... Опять я остаюсь один.", "Я выжил тогда. Выживу и сейчас." },
     effects = { sp("chance_to_hit", { id = "bfw_bg_lastman", name = "выживший",
-      description = "Когда рядом нет союзников, враги попадают по бойцу на 10% реже.", sub = 10, apply_to = "opponent",
+      description = "Когда рядом нет союзников, враги попадают по бойцу на 10% реже (но не реже чем в 20% случаев).", sub = 10, apply_to = "opponent",
+      min_value = 20, T.filter_base_value { greater_than = 20 },
       T.filter_self { T["not"] { T.filter_adjacent { is_enemy = false } } } }) } },
 }
 
@@ -423,15 +477,16 @@ local GIFTS = {
       description = "Когда у бойца меньше половины здоровья, в начале хода он восстанавливает 6 здоровья.",
       value = 6, affect_self = true, T.filter { formula = "hitpoints * 2 < max_hitpoints" } }) } },
   { id = "elusive", name = "неуловимость",
-    desc = "Боец не задерживается в зоне контроля врагов.",
+    desc = "Пока рядом с бойцом не больше одного врага, он не задерживается в зоне контроля врагов.",
     ok = function(u, ids) return not ids.skirmisher end,
-    effects = { ab("skirmisher", { id = "skirmisher", name = "неуловимый", female_name = "неуловимая",
-      description = "Этот боец не задерживается в зоне контроля врагов.", affect_self = true }) } },
+    effects = { ab("skirmisher", { id = "bfw_gift_elusive", name = "неуловимый", female_name = "неуловимая",
+      description = "Пока рядом с бойцом не больше одного врага, он не задерживается в зоне контроля врагов.", affect_self = true,
+      T.filter { T.filter_adjacent { is_enemy = true, count = "0-1" } } }) } },
   { id = "blood", name = "кровь древних",
-    desc = "Пока у бойца полное здоровье, его атаки ближнего боя наносят на один удар больше.",
+    desc = "Пока у бойца полное здоровье, его атаки ближнего боя наносят на 15% больше урона.",
     ok = function(u, ids) return has_range(u, "melee") end,
-    effects = { sp("attacks", { id = "bfw_gift_blood", name = "кровь древних",
-      description = "+1 удар, пока у бойца полное здоровье.", add = 1,
+    effects = { sp("damage", { id = "bfw_gift_blood", name = "кровь древних",
+      description = "+15% к урону, пока у бойца полное здоровье.", multiply = 1.15,
       T.filter_self { formula = "hitpoints = max_hitpoints" } }, "melee") } },
   { id = "seer", name = "провидец",
     desc = "Боец чувствует ход времени: неблагоприятное время суток не ослабляет его.",
@@ -442,13 +497,13 @@ local GIFTS = {
     ok = function(u, ids) return u.race ~= "undead" and u.race ~= "mechanical" end,
     effects = { T.effect { apply_to = "status", add = "unslowable,unpoisonable" } } },
   { id = "ward", name = "оберег",
-    desc = "Боец и соседние союзники получают +10% к сопротивлению тайной магии (не выше 60%).",
+    desc = "Боец и соседние союзники получают +10% ко всем сопротивлениям (не выше 50%).",
     ok = function(u, ids) return u:matches { T.has_attack { special_id = "magical" } } end,
     mage = true,
     effects = { ab("resistance", { id = "bfw_gift_ward", name = "оберег", female_name = "оберег",
-      description = "Боец и соседние союзники получают +10% к сопротивлению тайной магии (не выше 60%).",
-      add = 10, max_value = 60, apply_to = "arcane", affect_self = true, affect_allies = true,
-      T.filter_base_value { less_than = 60 }, T.affect_adjacent {} }) } },
+      description = "Боец и соседние союзники получают +10% ко всем сопротивлениям (не выше 50%).",
+      add = 10, max_value = 50, affect_self = true, affect_allies = true,
+      T.filter_base_value { less_than = 50 }, T.affect_adjacent {} }) } },
   { id = "cold_blood", name = "хладнокровие",
     desc = "Если рядом нет врагов, дальние атаки бойца в нападении попадают не реже чем в 60% случаев.",
     ok = function(u, ids) return has_range(u, "ranged") and not u:matches { T.has_attack { range = "ranged", special_id = "marksman" } } end,
@@ -463,6 +518,9 @@ local GIFTS = {
       description = "Пока у бойца меньше половины здоровья, он восстанавливает половину нанесённого урона.", value = 50,
       T.filter_self { formula = "hitpoints * 2 < max_hitpoints" } }, "melee") } },
 }
+
+local GIFT_BY = {}
+for _, g in ipairs(GIFTS) do GIFT_BY[g.id] = g end
 
 local WHY = {
   scar = "на краю гибели",
@@ -504,7 +562,7 @@ local function depth_assign(u)
   if not u or not u.valid or u.side ~= 1 or not player_side(1) then return end
   local v = u.variables
   if v.bfw_depth_rolled then return end
-  if u.canrecruit or (u.role and u.role ~= "") or v.bfw_temp or u.race == "mechanical" or #u.attacks == 0 then return end
+  if u.canrecruit or (u.role and u.role ~= "") or outsider(u) or u.race == "mechanical" or #u.attacks == 0 then return end
   if not tostring(u.id):match("%-%d+$") then return end   -- named heroes have their own story
   if not wml.variables.bfw_seed then return end           -- set at prestart; try again later
   v.bfw_depth_rolled = true
@@ -545,13 +603,13 @@ end
 
 local LESSONS = {
   { id = "step", name = "лёгкий шаг",
-    desc = "Пока боец в этот ход ещё не двигался, он не задерживается в зоне контроля врагов.",
+    desc = "Пока рядом с бойцом не больше одного врага, он не задерживается в зоне контроля врагов.",
     teach = function(n, ids) return ids.skirmisher end,
     has = function(u, ids) return ids.skirmisher end,
     can = function(u, ids) return true end,
     effects = { ab("skirmisher", { id = "bfw_ls_step", name = "лёгкий шаг", female_name = "лёгкий шаг",
-      description = "Пока боец в этот ход ещё не двигался, он не задерживается в зоне контроля врагов.",
-      affect_self = true, T.filter { formula = "moves = max_moves" } }) } },
+      description = "Пока рядом с бойцом не больше одного врага, он не задерживается в зоне контроля врагов.",
+      affect_self = true, T.filter { T.filter_adjacent { is_enemy = true, count = "0-1" } } }) } },
   hide_lesson("forest", "лесной схрон", "в лесу", FOREST, { "ambush" }),
   hide_lesson("night", "ночная тень", "ночью", "night", { "nightstalk" }),
   hide_lesson("village", "свой среди своих", "в деревне", VILLAGE, { "concealment" }),
@@ -576,8 +634,8 @@ local LESSONS = {
       T.filter_base_value { less_than = 50 }, T.filter { T.filter_adjacent { is_enemy = false } } }) } },
   { id = "first", name = "встречный удар",
     desc = "Пока у бойца не меньше половины здоровья, его атаки ближнего боя бьют первыми, даже в защите.",
-    teach = function(n, ids) return n:matches { T.has_attack { range = "melee", special_id = "firststrike" } } end,
-    has = function(u, ids) return u:matches { T.has_attack { range = "melee", special_id = "firststrike" } } end,
+    teach = function(n, ids) return innate_special(n, "melee", "firststrike") end,
+    has = function(u, ids) return innate_special(u, "melee", "firststrike") end,
     can = function(u, ids) return has_range(u, "melee") end,
     effects = { sp("firststrike", { id = "bfw_ls_first", name = "встречный удар",
       description = "Пока у бойца не меньше половины здоровья, эта атака бьёт первой, даже в защите.",
@@ -592,8 +650,8 @@ local LESSONS = {
       value = 2, max_value = 2, affect_allies = true, affect_self = false, T.affect_adjacent {} }) } },
   { id = "aim", name = "твёрдая рука",
     desc = "В нападении дальние атаки бойца попадают не реже чем в 50% случаев.",
-    teach = function(n, ids) return n:matches { T.has_attack { range = "ranged", special_id = "marksman" } } end,
-    has = function(u, ids) return u:matches { T.has_attack { range = "ranged", special_id = "marksman" } } end,
+    teach = function(n, ids) return innate_special(n, "ranged", "marksman") end,
+    has = function(u, ids) return innate_special(u, "ranged", "marksman") end,
     can = function(u, ids) return has_range(u, "ranged") end,
     effects = { sp("chance_to_hit", { id = "bfw_ls_aim", name = "твёрдая рука",
       description = "В нападении эта атака попадает не реже чем в 50% случаев.", value = 50, cumulative = true,
@@ -602,15 +660,53 @@ local LESSONS = {
 local LESSON_BY = {}
 for i, l in ipairs(LESSONS) do l.order = i LESSON_BY[l.id] = l end
 
+-- older saves (patch 0022): revealed backgrounds and awakened gifts whose effects changed are rebuilt once
+local DEPTH_V = 22
+local BG_REDO = { poacher = true, exile = true, borderer = true, runaway = true, swamp = true, nightwatch = true, lastman = true }
+local GIFT_REDO = { elusive = true, blood = true, ward = true }
+local function depth_refresh(u)
+  local v = u.variables
+  if (tonumber(v.bfw_depth_v) or 0) >= DEPTH_V then return end
+  v.bfw_depth_v = DEPTH_V
+  local moves, hp, changed = u.moves, u.hitpoints, false
+  local bid = v.bfw_bg_on and v.bfw_bg
+  local b = bid and BG[bid]
+  if b and BG_REDO[bid] and has_mod(u, "trait", "bfw_bg_" .. bid) then
+    wesnoth.units.remove_modifications(u, { id = "bfw_bg_" .. bid }, "trait")
+    wesnoth.units.add_modification(u, "trait", with_effects({ id = "bfw_bg_" .. bid, name = b.name, female_name = b.fname, description = b.desc }, b.effects))
+    changed = true
+  end
+  local g = GIFT_BY[v.bfw_gift or ""]
+  if g and GIFT_REDO[g.id] and has_mod(u, "object", "bfw_gift_" .. g.id) then
+    wesnoth.units.remove_modifications(u, { id = "bfw_gift_" .. g.id })
+    wesnoth.units.add_modification(u, "object", with_effects({ id = "bfw_gift_" .. g.id, name = "Дар: " .. g.name, description = g.desc,
+      duration = "forever", take_only_once = false }, g.effects))
+    changed = true
+  end
+  if v.bfw_skill2 == "step" and LESSON_BY.step and has_mod(u, "object", "bfw_skill2") then
+    local l = LESSON_BY.step
+    wesnoth.units.remove_modifications(u, { id = "bfw_skill2" })
+    wesnoth.units.add_modification(u, "object", with_effects({ id = "bfw_skill2", name = "Выучка: " .. l.name, description = l.desc,
+      duration = "forever", take_only_once = false }, l.effects))
+    changed = true
+  end
+  if changed then
+    u.moves = math.min(moves, u.max_moves)
+    u.hitpoints = math.max(1, math.min(hp, u.max_hitpoints))
+    rescap(u)
+  end
+end
+
+
 -- side 1 turn start (= positions held through the last turn): neighbours of another kind teach
 local function lessons_accrue()
   local scn = wesnoth.scenario.id
   for _, u in ipairs(wesnoth.units.find_on_map { side = 1 }) do
     local v = u.variables
-    if u.level >= 1 and not v.bfw_temp and not u.status.petrified then
+    if u.level >= 1 and not outsider(u) and not u.status.petrified then
       local got, any = {}, false
       for _, n in ipairs(wesnoth.units.find_on_map { T.filter_adjacent { id = u.id } }) do
-        if n.type ~= u.type and not wesnoth.sides.is_enemy(u.side, n.side) and not n.status.petrified then
+        if n.type ~= u.type and not wesnoth.sides.is_enemy(u.side, n.side) and not n.status.petrified and not outsider(n) then
           local ids = idset(n)
           for _, l in ipairs(LESSONS) do
             if not got[l.id] and l.teach(n, ids) then got[l.id] = true any = true end
@@ -660,7 +756,7 @@ local function learn(u, l, old)
 end
 
 local function lessons_levelup(u)
-  if not u or not u.valid or u.side ~= 1 or not player_side(1) or u.variables.bfw_temp then return end
+  if not u or not u.valid or u.side ~= 1 or not player_side(1) or outsider(u) then return end
   local v = u.variables
   local ids = idset(u)
   local cur = v.bfw_skill2 and LESSON_BY[v.bfw_skill2]
@@ -759,7 +855,7 @@ function bfw.on_any_death(dead, k)
   safe(function()
     if not dead or not player_side(1) then return end
     if k and k.valid and k.side == 1 and dead.variables.bfw_champion then gift_awaken(k, "champion") end
-    if dead.side == 1 and dead.valid == "map" then
+    if dead.side == 1 and dead.valid == "map" and not outsider(dead) then
       for _, n in ipairs(wesnoth.units.find_on_map { side = 1, T.filter_adjacent { id = dead.id } }) do
         if n.id ~= dead.id then bg_check(n, "ally_fell") end
       end
@@ -793,8 +889,8 @@ function bfw.prestart_marks()
   if _marks then _marks() end
   safe(function()
     if not player_side(1) then return end
-    for _, u in ipairs(wesnoth.units.find_on_map { side = 1 }) do depth_assign(u) end
-    for _, u in ipairs(wesnoth.units.find_on_recall { side = 1 }) do depth_assign(u) end
+    for _, u in ipairs(wesnoth.units.find_on_map { side = 1 }) do depth_assign(u) depth_refresh(u) end
+    for _, u in ipairs(wesnoth.units.find_on_recall { side = 1 }) do depth_assign(u) depth_refresh(u) end
   end)
 end
 
