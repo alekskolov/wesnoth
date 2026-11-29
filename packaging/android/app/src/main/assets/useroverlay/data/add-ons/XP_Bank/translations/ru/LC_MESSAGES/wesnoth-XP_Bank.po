@@ -1,3 +1,4 @@
+#
 msgid ""
 msgstr ""
 "Project-Id-Version: \n"
@@ -10,9 +11,8 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
 "X-Generator: Poedit 2.4.2\n"
-"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n"
-"%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
 
 #. [modification]: id=XP_Bank_Mod, type=hybrid
 #: XP_Bank\xpbank_mod.cfg:4
@@ -22,17 +22,11 @@ msgstr "Банк Опыта"
 #. [modification]: id=XP_Bank_Mod, type=hybrid
 #: XP_Bank\xpbank_mod.cfg:5
 msgid ""
-"allows players to deposit xp from units, storing it into thier XP bank, and "
-"give it to other units, it is useful for quickly leveling up units, take "
-"back the experience wasted by high-level units, and when an experienced unit "
-"is about to die.\n"
+"allows players to deposit xp from units, storing it into thier XP bank, and give it to other units, it is useful for quickly leveling up units, take back the experience wasted by high-level units, and when an experienced unit is about to die.\n"
 "\n"
 "made by ForestDragon."
 msgstr ""
-"Дает игрокам возможность вкладывания опыта юнитов в Банк Опыта, и давать "
-"этот опыт другим юнитам. Этот мод полезен чтобы быстро продвигать юнитов, "
-"забирать опыт с ветеранов (которым он не так нужен как юнитам низкого "
-"уровня) и раненых юнитов близких к продвижению.\n"
+"Дает игрокам возможность вкладывания опыта юнитов в Банк Опыта, и давать этот опыт другим юнитам. Этот мод полезен чтобы быстро продвигать юнитов, забирать опыт с ветеранов (которым он не так нужен как юнитам низкого уровня) и раненых юнитов близких к продвижению.\n"
 "\n"
 "мод сделал ForestDragon."
 
@@ -88,13 +82,13 @@ msgstr "Внести опыт этого юнита в банк"
 #. [message]: speaker=narrator
 #: XP_Bank\xpbank_mod.cfg:168
 msgid ""
-"Type in the amount of exp to deposit, type 0 if you dont want to deposit any "
-"exp from this unit. there is currently $exp_stored_$side_number| exp in the "
-"bank. this unit currently has $exp_unit.experience| experience. (note: if "
+"Type in the amount of exp to deposit, type 0 if you dont want to deposit any"
+" exp from this unit. there is currently $exp_stored_$side_number| exp in the"
+" bank. this unit currently has $exp_unit.experience| experience. (note: if "
 "you type in more xp than the unit has, nothing will happen)"
 msgstr ""
-"Напишите количество опыта которое вы хотите вложить, пишите 0 если не хотите "
-"вкладывать опыт. Сейчас в банке $exp_stored_$side_number| опыта, у юнита "
+"Напишите количество опыта которое вы хотите вложить, пишите 0 если не хотите"
+" вкладывать опыт. Сейчас в банке $exp_stored_$side_number| опыта, у юнита "
 "$exp_unit.experience| опыта. (если вы напишите больше опыта чем есть у "
 "юнита, ничего не произойдет)"
 
@@ -117,20 +111,21 @@ msgid ""
 "happen)"
 msgstr ""
 "Напишите количество опыта которое вы хотите дать юниту, пишите 0 если не "
-"хотите вкладывать опыт. Сейчас в банке $exp_stored_$side_number| опыта (если "
-"вы напишите больше опыта чем есть в банке, ничего не произойдет)"
+"хотите вкладывать опыт. Сейчас в банке $exp_stored_$side_number| опыта (если"
+" вы напишите больше опыта чем есть в банке, ничего не произойдет)"
 
 #. [option]
 #: XP_Bank\xpbank_mod.cfg:359
 msgid ""
-"(currently set to <span color='#cccc33'>$advance_filter_$side_number|</span> "
-"for your side) Toggle advancement filtering (whether you want to see the "
+"(currently set to <span color='#cccc33'>$advance_filter_$side_number|</span>"
+" for your side) Toggle advancement filtering (whether you want to see the "
 "option to either level up a unit, or deposit it's exp before leveling up)"
 msgstr ""
-"(сейчас эта настройка стоит на <span color='#cccc33'>$advance_filter_"
-"$side_number|</span> для вашей стороны)  Включить/выключить фильтрирование "
-"при продвижении (когда юнит продвигается то вы можете выбрать между "
-"продвижением как обычно и вкладыванием всего его опыта в банк)"
+"(сейчас эта настройка стоит на <span "
+"color='#cccc33'>$advance_filter_$side_number|</span> для вашей стороны)  "
+"Включить/выключить фильтрирование при продвижении (когда юнит продвигается "
+"то вы можете выбрать между продвижением как обычно и вкладыванием всего его "
+"опыта в банк)"
 
 #. [set_menu_item]: id=send_xp
 #: XP_Bank\xpbank_mod.cfg:385
@@ -147,15 +142,15 @@ msgstr "Банк Опыта"
 #: XP_Bank\xpbank_mod.cfg:422
 msgid ""
 "Type in the amount of exp to send to side $this_leader.side|, type 0 if you "
-"dont want to send any exp to this side. there is currently $exp_stored_"
-"$side_number| exp in your the bank, and there is currently "
+"dont want to send any exp to this side. there is currently "
+"$exp_stored_$side_number| exp in your the bank, and there is currently "
 "$exp_stored_[$thisleader.side]| exp in your ally's bank. (note: if you type "
 "in more xp than there is in your bank, nothing will happen)"
 msgstr ""
 "Напишите количество опыта которое вы хотите отправить, пишите 0 если не "
 "хотите отправлять. Сейчас в вашем банке $exp_stored_$side_number| опыта, и "
-"$exp_stored_[$thisleader.side]| exp опыта в банке союзника (если вы напишите "
-"больше опыта чем есть в банке, ничего не произойдет)"
+"$exp_stored_[$thisleader.side]| exp опыта в банке союзника (если вы напишите"
+" больше опыта чем есть в банке, ничего не произойдет)"
 
 #. [message]: speaker=narrator
 #: XP_Bank\xpbank_mod.cfg:462
@@ -170,8 +165,8 @@ msgstr "Игрок $side_number| отправил вам $exp_send| опыта"
 #. [message]: speaker=narrator
 #: XP_Bank\xpbank_mod.cfg:497
 msgid ""
-"Do you want $unit.name| the $unit.type| to level up as usual, or deposit all "
-"his/her exp to prevent him/her from doing so to save the exp for something "
+"Do you want $unit.name| the $unit.type| to level up as usual, or deposit all"
+" his/her exp to prevent him/her from doing so to save the exp for something "
 "else?"
 msgstr ""
 "Вы хотите чтобы $unit.name| ($unit.type|) продвинулся как обычно, или чтобы "
@@ -187,3 +182,32 @@ msgstr "Продвинуть Юнита"
 #: XP_Bank\xpbank_mod.cfg:507
 msgid "Deposit all of the unit's exp"
 msgstr "Вложить весь опыт юнита в банк"
+
+#: XP_Bank/xpbank_mod.cfg:0
+msgid ""
+"Whether the option of choosing between advancing a unit and storing all of "
+"his experience is turned on by default."
+msgstr ""
+"Если включено, то при повышении уровня бойца по умолчанию предлагается "
+"выбор: повысить его как обычно или перевести весь его опыт в банк (эту "
+"настройку можно менять во время игры)."
+
+#: XP_Bank/xpbank_mod.cfg:0
+msgid "XP bank: allow sending xp to allies?"
+msgstr "Банк опыта: разрешить отправлять опыт союзникам?"
+
+#: XP_Bank/xpbank_mod.cfg:0
+msgid ""
+"Allows sending xp to allies via a rightclick menu on allied leaders.\n"
+"\n"
+"NOTE: it is not recommended to enable this in singleplayer since AI sides are not able to use the mod."
+msgstr ""
+"Опыт можно отправлять союзникам через меню на союзном лидере (правая кнопка или долгое нажатие).\n"
+"\n"
+"Внимание: в одиночной игре включать не рекомендуется — стороны под управлением ИИ не умеют пользоваться банком."
+
+#: XP_Bank/xpbank_mod.cfg:0
+msgid "You get some exp in your bank at the beginning."
+msgstr ""
+"В начале боя в банке уже есть немного опыта (в кампаниях — только в первом "
+"сценарии)."
