@@ -4184,6 +4184,10 @@ function bfw.help()
     opts[#opts + 1] = { label = "Закрыть" }
     local msg = "Подсказки, которые уже встречались в походе. Нажмите на тему, чтобы прочитать."
       .. (#items <= 2 and "\nНовые темы появятся по ходу игры." or "")
+    if bfw.help_note then   -- bfw_music.lua: a local note only, the menu items stay the same on every machine
+      local ok, note = pcall(bfw.help_note)
+      if ok and type(note) == "string" then msg = msg .. note end
+    end
     local it = items[gui.get_user_choice({ speaker = "narrator", image = "items/book1.png", caption = "Справка", message = msg }, opts)]
     if not it then return end
     if it.fn then it.fn()
