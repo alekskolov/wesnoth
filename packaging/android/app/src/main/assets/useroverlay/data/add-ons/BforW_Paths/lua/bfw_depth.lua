@@ -1,0 +1,823 @@
+-- BforW depth systems, loaded right after bfw.lua (preload):
+--   «Прошлое»  hidden backgrounds of recruits, revealed by a fitting moment in battle
+--   «Выучка»   cross-class lessons: fighters pick up a lesser skill from comrades of another kind
+--   «Дар»      a rare hidden gift that awakens in a crisis
+-- bfw.lua keeps its helpers file-local; this file has its own small equivalents and only
+-- wraps global bfw.* functions. If bfw.lua exports bfw._h = { HINTS, HINT_BY, GEAR_PREFIX },
+-- the help pages and the gear dialog pick up the new entries directly.
+local T = wml.tag
+if not bfw then return end
+
+-- ===================================================================
+-- small helpers (mirrors of bfw.lua's file-local ones)
+-- ===================================================================
+local function player_side(side)
+  local s = wesnoth.sides[side]
+  return s and s.controller ~= "ai" and s.controller ~= "null"
+end
+
+local function esc(x) return (tostring(x):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")) end
+
+local function uname(u)
+  if bfw_uname then return bfw_uname(u) end
+  if u.name and tostring(u.name) ~= "" then return esc(u.name) end
+  local t = wesnoth.unit_types[u.type]
+  return esc(t and t.name or u.type)
+end
+
+local function sfx(name) pcall(wesnoth.audio.play, name) end
+
+local function label(u, text, color)
+  if not u or u.valid ~= "map" then return end
+  wesnoth.interface.float_label(u.x, u.y, string.format("<span color='%s'>%s</span>", color or "#ffd700", text))
+end
+
+local function flash(u)
+  if u and u.valid == "map" then
+    pcall(wesnoth.wml_actions.animate_unit, { flag = "levelin", T.filter { id = u.id } })
+  end
+end
+
+local function undo_api(name)
+  local x = wesnoth.experimental and wesnoth.experimental.game_events
+  local f = x and rawget(x, name)
+  if f then return f end
+  local ok, g = pcall(function() return wesnoth.game_events[name] end)
+  return ok and g or nil
+end
+-- something irreversible happened inside a handler that an inner function marked undoable
+local function no_undo() local f = undo_api("set_undoable") if f then pcall(f, false) end end
+
+local function hash(s)
+  if roll_hash then return roll_hash(s) end
+  s = s .. ":" .. tostring(wml.variables.bfw_seed or "")
+  local h = 5381
+  for i = 1, #s do h = (h * 33 + s:byte(i)) % 2147483647 end
+  return h
+end
+
+local function rescap(u) if bfw.rescap then pcall(bfw.rescap, u) end end
+local function chron(text) if bfw.chron then bfw.chron(text) end end
+
+local function has_mod(u, kind, id)
+  local mods = wml.get_child(u.__cfg, "modifications")
+  if not mods then return false end
+  for o in wml.child_range(mods, kind) do if o.id == id then return true end end
+  return false
+end
+
+local function idset(u)
+  local s = {}
+  for _, id in ipairs(u.ability_ids or {}) do s[id] = true end
+  return s
+end
+
+local function has_range(u, rng)
+  for _, a in ipairs(u.attacks) do if a.range == rng then return true end end
+  return false
+end
+
+local function on_terrain(u, terr) return u.valid == "map" and u:matches { T.filter_location { terrain = terr } } end
+local function at_night(u) return u.valid == "map" and u:matches { T.filter_location { time_of_day = "chaotic" } } end
+local function alone(u) return u:matches { T["not"] { T.filter_adjacent { is_enemy = false } } } end
+local function enemies_adjacent(u)
+  return #wesnoth.units.find_on_map { T.filter_side { T.enemy_of { side = u.side } }, T.filter_adjacent { id = u.id } }
+end
+
+-- add a modification without touching the unit's remaining moves and attacks
+local function add_mod(u, kind, cfg)
+  local moves, atk = u.moves, u.attacks_left
+  wesnoth.units.add_modification(u, kind, cfg)
+  u.moves = math.min(moves, u.max_moves)
+  u.attacks_left = math.min(atk, u.max_attacks)
+end
+
+local function safe(f, ...)
+  local ok, err = pcall(f, ...)
+  if not ok then pcall(wesnoth.log, "error", "BforW depth: " .. tostring(err), true) end
+end
+
+local function cur_unit(which)
+  local c = wesnoth.current.event_context
+  if which == 2 then return c.x2 and wesnoth.units.get(c.x2, c.y2) end
+  return c.x1 and wesnoth.units.get(c.x1, c.y1)
+end
+
+-- effect builders
+local function sp(tag, cfg, range)
+  return T.effect { apply_to = "attack", range = range, T.set_specials { mode = "append", T[tag](cfg) } }
+end
+local function ab(tag, cfg) return T.effect { apply_to = "new_ability", T.abilities { T[tag](cfg) } } end
+local function with_effects(cfg, effects)
+  for _, e in ipairs(effects) do cfg[#cfg + 1] = e end
+  return cfg
+end
+
+local FOREST = "*^F*,*^Qhhf,*^Qhuf"
+local SWAMP = "S*^*"
+local DEEP = "Wo*^*"
+local SHALLOW = "Ww*^*"
+local CAVE_MTN = "U*^*,M*^*"
+local VILLAGE = "*^V*"
+
+-- ===================================================================
+-- hints and help pages («Штаб → Справка»), gear dialog integration
+-- ===================================================================
+local DEPTH_HINTS = {
+  { id = "bfw_hint_bg", title = "Прошлое",
+    text = "У каждого новобранца есть прошлое, о котором он помалкивает. Иногда оно само даёт о себе знать — в подходящую минуту боя. Открывшееся прошлое остаётся с бойцом: оно видно среди его черт и в «Снаряжении и наградах»." },
+  { id = "bfw_hint_lesson", title = "Выучка",
+    text = "Бойцы присматриваются к товарищам другого рода войск, рядом с которыми стоят в бою, и понемногу перенимают их приёмы — в упрощённом виде. Усвоенное можно освоить при повышении уровня. Выученный приём у бойца может быть только один: новый заменяет старый." },
+  { id = "bfw_hint_gift", title = "Дар",
+    text = "В некоторых бойцах дремлет дар. Никто не знает, в ком именно, — он просыпается сам, в час суровых испытаний." },
+}
+
+local EXP = bfw._h
+if EXP and EXP.HINTS and EXP.HINT_BY then
+  for _, h in ipairs(DEPTH_HINTS) do
+    if not EXP.HINT_BY[h.id] then
+      EXP.HINTS[#EXP.HINTS + 1] = h
+      EXP.HINT_BY[h.id] = h
+    end
+  end
+else
+  -- fallback while bfw.lua does not export its HINTS: a small extra layer in «Справка»
+  local _help = bfw.help
+  function bfw.help()
+    local seen = {}
+    for _, h in ipairs(DEPTH_HINTS) do if wml.variables[h.id] then seen[#seen + 1] = h end end
+    if #seen == 0 or not _help then
+      if _help then _help() end
+      return
+    end
+    while true do
+      local opts = { { label = "Основные темы" } }
+      for _, h in ipairs(seen) do opts[#opts + 1] = { label = h.title } end
+      opts[#opts + 1] = { label = "Закрыть" }
+      local i = gui.get_user_choice({ speaker = "narrator", image = "items/book1.png", caption = "Справка",
+        message = "Нажмите на тему, чтобы прочитать." }, opts)
+      if i == 1 then _help()
+      elseif seen[i - 1] then
+        wesnoth.wml_actions.message { speaker = "narrator", image = "items/book1.png", caption = seen[i - 1].title, message = seen[i - 1].text }
+      else return end
+    end
+  end
+end
+if EXP and EXP.GEAR_PREFIX then
+  local have = {}
+  for _, p in ipairs(EXP.GEAR_PREFIX) do have[p] = true end
+  for _, p in ipairs({ "bfw_skill2", "bfw_gift_" }) do
+    if not have[p] then EXP.GEAR_PREFIX[#EXP.GEAR_PREFIX + 1] = p end
+  end
+end
+
+local HINT_TITLE = {}
+for _, h in ipairs(DEPTH_HINTS) do HINT_TITLE[h.id] = h.title end
+
+local function hint_once(var, u)
+  if wml.variables[var] then return end
+  wml.variables[var] = true
+  local at = u
+  if not (at and at.valid == "map") then at = wesnoth.units.find_on_map { side = 1, canrecruit = true }[1] end
+  if at and HINT_TITLE[var] then
+    wesnoth.interface.float_label(at.x, at.y, "<span color='#a0d0ff'><small>справка: " .. HINT_TITLE[var] .. "</small></span>")
+  end
+end
+
+-- icons for «Снаряжение и награды» (used if bfw.lua's gear_icon asks bfw.gear_icon_ext)
+function bfw.gear_icon_ext(id)
+  if not id then return nil end
+  if id:sub(1, 7) == "bfw_bg_" then return "misc/bfw/icons/background.png" end
+  if id == "bfw_skill2" then return "misc/bfw/icons/lesson.png" end
+  if id:sub(1, 9) == "bfw_gift_" then return "misc/bfw/icons/gift.png" end
+  return nil
+end
+
+-- keep the gear menu entry for fighters whose only notable thing is from this file
+local _mark_gear = bfw.mark_gear
+function bfw.mark_gear(u, deep)
+  if _mark_gear then _mark_gear(u, deep) end
+  if not u or not u.valid then return end
+  local v = u.variables
+  if v.bfw_bg_on or v.bfw_skill2 or (v.bfw_gift and v.bfw_gift ~= "dormant" and v.bfw_gift ~= "none") then
+    v.bfw_gear = true
+  end
+end
+
+-- ===================================================================
+-- «Прошлое»: backgrounds
+-- ===================================================================
+-- on: "fight" (after a fight the unit took part in, x = fight context), "capture", "ally_fell"
+local BG = {
+  poacher = { name = "бывший браконьер", fname = "бывшая браконьерка", story = "когда-то промышлял в чужих лесах",
+    desc = "Когда-то промышлял в чужих лесах: в лесу и на болоте попадает на 10% чаще.",
+    on = "fight", test = function(u, x) return on_terrain(u, FOREST .. "," .. SWAMP) end,
+    lines = { "Эти тропы я знаю с детства.", "Тише... зверь не любит шума." },
+    effects = { sp("chance_to_hit", { id = "bfw_bg_poacher", name = "лесная сноровка",
+      description = "+10% к попаданию, когда боец стоит в лесу или на болоте (не выше 80%).", add = 10, max_value = 80, T.filter_base_value { less_than = 80 },
+      T.filter_self { T.filter_location { terrain = FOREST .. "," .. SWAMP } } }) } },
+  deserter = { name = "дезертир", fname = "дезертирка", story = "однажды уже бежал с поля боя",
+    desc = "Однажды уже бежал с поля боя и умеет уходить: пока у бойца меньше половины здоровья, он не задерживается в зоне контроля врагов.",
+    on = "fight", test = function(u, x) return x.pre * 2 >= u.max_hitpoints and u.hitpoints * 2 < u.max_hitpoints end,
+    lines = { "Не в первый раз уношу ноги.", "Живым я полезнее." },
+    effects = { ab("skirmisher", { id = "bfw_bg_deserter", name = "старая привычка", female_name = "старая привычка",
+      description = "Пока у бойца меньше половины здоровья, он не задерживается в зоне контроля врагов.", affect_self = true,
+      T.filter { formula = "hitpoints * 2 < max_hitpoints" } }) } },
+  smith = { name = "сын кузнеца", fname = "дочь кузнеца", story = "вырос у кузнечного горна",
+    desc = "Вырос у кузнечного горна и к жару привычен: +10% к сопротивлению огню.",
+    on = "fight", test = function(u, x) return x.hit and x.oppw and x.oppw.type == "fire" end,
+    lines = { "У отцовского горна было жарче.", "Огонь? Я с ним вырос." },
+    effects = { T.effect { apply_to = "resistance", replace = false, T.resistance { fire = -10 } } } },
+  novice = { name = "храмовый послушник", fname = "храмовая послушница", story = "в юности служил при храме",
+    desc = "В юности служил при храме и не боится мёртвых: +10% к урону против нежити.",
+    on = "fight", test = function(u, x) return x.opp_race == "undead" end,
+    lines = { "Свет развеет тебя, тварь.", "Я помню слова старого жреца..." },
+    effects = { sp("damage", { id = "bfw_bg_novice", name = "молитва послушника",
+      description = "+10% к урону против нежити.", multiply = 1.1, T.filter_opponent { race = "undead" } }) } },
+  smuggler = { name = "контрабандист", fname = "контрабандистка", story = "водил контрабанду через деревни",
+    desc = "Водил контрабанду через деревни и умеет там затаиться: в деревне враги не видят бойца, пока не подойдут вплотную.",
+    on = "capture",
+    lines = { "Тут у меня когда-то был тайник.", "Местные меня не выдадут." },
+    effects = { ab("hides", { id = "bfw_bg_smuggler", name = "свой человек", female_name = "свой человек",
+      description = "В деревне враги не видят этого бойца, пока не подойдут вплотную.", affect_self = true,
+      T.filter { T.filter_location { terrain = VILLAGE } } }) } },
+  convict = { name = "каторжник", fname = "каторжница", story = "прошёл каторгу",
+    desc = "Прошёл каторгу, где дрался со всеми сразу: +10% к урону, когда рядом два врага и больше (не складывается с похожими бонусами ярости).",
+    on = "fight", test = function(u, x) return enemies_adjacent(u) >= 2 end,
+    lines = { "На каторге было теснее.", "Ну, подходите по одному. Или все сразу." },
+    effects = { sp("damage", { id = "bfw_fury", unique_id = "bfw_bg_convict", name = "каторжная злость",
+      description = "+10% к урону, когда рядом два врага и больше.", multiply = 1.1,
+      T.filter_self { T.filter_adjacent { is_enemy = true, count = "2-6" } } }) } },
+  exile = { name = "изгнанник", fname = "изгнанница", story = "долгие годы скитался в одиночку",
+    desc = "Долгие годы скитался в одиночку: когда рядом нет союзников, попадает на 10% чаще.",
+    on = "fight", test = function(u, x) return alone(u) end,
+    lines = { "Один я привык.", "Никого рядом. Так даже проще." },
+    effects = { sp("chance_to_hit", { id = "bfw_bg_exile", name = "одиночка",
+      description = "+10% к попаданию, когда рядом нет союзников (не выше 80%).", add = 10, max_value = 80, T.filter_base_value { less_than = 80 },
+      T.filter_self { T["not"] { T.filter_adjacent { is_enemy = false } } } }) } },
+  grove = { name = "дитя рощи", fname = "дитя рощи", story = "вырос среди древних деревьев",
+    desc = "Вырос среди древних деревьев: в лесу +10% к сопротивлению режущему и колющему урону (не выше 50%).",
+    on = "fight", test = function(u, x) return on_terrain(u, FOREST) end,
+    lines = { "Деревья помнят меня.", "Здесь я дома." },
+    effects = { ab("resistance", { id = "bfw_bg_grove", name = "защита рощи", female_name = "защита рощи",
+      description = "В лесу +10% к сопротивлению режущему и колющему урону (не выше 50%).",
+      add = 10, max_value = 50, apply_to = "blade,pierce", affect_self = true,
+      T.filter_base_value { less_than = 50 }, T.filter { T.filter_location { terrain = FOREST } } }) } },
+  borderer = { name = "сын пограничья", fname = "дочь пограничья", story = "вырос на границе, в вечных стычках с орками",
+    desc = "Вырос на границе, в вечных стычках с орками: против орков, гоблинов и троллей попадает на 10% чаще.",
+    on = "fight", test = function(u, x) return x.opp_race == "orc" or x.opp_race == "goblin" or x.opp_race == "troll" end,
+    lines = { "Старые знакомые.", "Я помню, как горела наша застава." },
+    effects = { sp("chance_to_hit", { id = "bfw_bg_borderer", name = "пограничная выучка",
+      description = "+10% к попаданию против орков, гоблинов и троллей (не выше 80%).", add = 10, max_value = 80, T.filter_base_value { less_than = 80 },
+      T.filter_opponent { race = "orc,goblin,troll" } }) } },
+  nightwatch = { name = "ночной дозорный", fname = "ночная дозорная", story = "годами стоял в ночных дозорах",
+    desc = "Годами стоял в ночных дозорах: ночью враги попадают по нему на 10% реже.",
+    on = "fight", test = function(u, x) return at_night(u) end,
+    lines = { "Ночь — моё время.", "Я вижу тебя, тень." },
+    effects = { sp("chance_to_hit", { id = "bfw_bg_nightwatch", name = "ночной глаз",
+      description = "Ночью враги попадают по бойцу на 10% реже.", sub = 10, apply_to = "opponent",
+      T.filter_self { T.filter_location { time_of_day = "chaotic" } } }) } },
+  miner = { name = "рудокоп", fname = "рудокопка", story = "полжизни провёл в забоях",
+    desc = "Полжизни провёл в забоях: в пещерах и горах +10% к сопротивлению режущему, колющему и крушащему урону (не выше 50%).",
+    on = "fight", test = function(u, x) return on_terrain(u, CAVE_MTN) end,
+    lines = { "Камень — он свой, родной.", "Под землёй я дома." },
+    effects = { ab("resistance", { id = "bfw_bg_miner", name = "чутьё рудокопа", female_name = "чутьё рудокопа",
+      description = "В пещерах и горах +10% к сопротивлению режущему, колющему и крушащему урону (не выше 50%).",
+      add = 10, max_value = 50, apply_to = "blade,pierce,impact", affect_self = true,
+      T.filter_base_value { less_than = 50 }, T.filter { T.filter_location { terrain = CAVE_MTN } } }) } },
+  brewer = { name = "пивовар", fname = "пивоварка", story = "держал пивоварню и пробовал всё, что варил",
+    desc = "Держал пивоварню и пробовал всё, что варил: яд на него не действует.",
+    on = "fight", test = function(u, x) return u.status.poisoned end,
+    lines = { "Тьфу. Моё пиво было горше.", "Яд? Видал я отраву и похуже." },
+    effects = { T.effect { apply_to = "status", add = "unpoisonable" } } },
+  runes = { name = "ученик рунописца", fname = "ученица рунописца", story = "учился у рунописца",
+    desc = "Учился у рунописца и знает защитные знаки: +10% к сопротивлению тайной магии.",
+    on = "fight", test = function(u, x) return x.hit and x.oppw and (x.oppw.type == "arcane" or x.oppw.type == "fire" or x.oppw.type == "cold") end,
+    lines = { "Старый мастер учил меня этому знаку.", "Руна держит. Пока держит." },
+    effects = { T.effect { apply_to = "resistance", replace = false, T.resistance { arcane = -10 } } } },
+  outcast = { name = "изгнанный из клана", fname = "изгнанная из клана", story = "был изгнан из родного клана",
+    desc = "Был изгнан из родного клана и дерётся, будто ему нечего терять: +15% к урону, пока у него меньше половины здоровья (не складывается с похожими бонусами ярости).",
+    on = "fight", test = function(u, x) return x.pre * 2 >= u.max_hitpoints and u.hitpoints * 2 < u.max_hitpoints end,
+    lines = { "Мне нечего терять.", "Клан отрёкся от меня. Посмотрим, кто прав." },
+    effects = { sp("damage", { id = "bfw_fury", unique_id = "bfw_bg_outcast", name = "нечего терять",
+      description = "+15% к урону, пока у бойца меньше половины здоровья.", multiply = 1.15,
+      T.filter_self { formula = "hitpoints * 2 < max_hitpoints" } }) } },
+  pit = { name = "боец ям", fname = "боец ям", story = "дрался в бойцовых ямах",
+    desc = "Дрался в бойцовых ямах: в обороне бьёт в ближнем бою на 15% сильнее.",
+    on = "fight", test = function(u, x) return x.killed and x.myw and x.myw.range == "melee" end,
+    lines = { "В яме за такое платили золотом.", "Следующий!" },
+    effects = { sp("damage", { id = "bfw_bg_pit", name = "закалка ям",
+      description = "+15% к урону в обороне.", multiply = 1.15, active_on = "defense" }, "melee") } },
+  runaway = { name = "беглый раб", fname = "беглая рабыня", story = "бежал из неволи у людей",
+    desc = "Бежал из неволи у людей и знает их повадки: против людей попадает на 10% чаще.",
+    on = "fight", test = function(u, x) return x.opp_race == "human" end,
+    lines = { "Я помню твои цепи, человек.", "Больше никто не наденет на меня ошейник." },
+    effects = { sp("chance_to_hit", { id = "bfw_bg_runaway", name = "память неволи",
+      description = "+10% к попаданию против людей (не выше 80%).", add = 10, max_value = 80, T.filter_base_value { less_than = 80 },
+      T.filter_opponent { race = "human" } }) } },
+  raider = { name = "разоритель", fname = "разорительница", story = "в былые годы грабил деревни",
+    desc = "В былые годы грабил деревни: +10% к урону, когда стоит в деревне (не складывается с похожими бонусами ярости).",
+    on = "capture",
+    lines = { "Ну, что тут у вас припрятано?", "Знакомое дело." },
+    effects = { sp("damage", { id = "bfw_fury", unique_id = "bfw_bg_raider", name = "хозяин деревни",
+      description = "+10% к урону, когда боец стоит в деревне.", multiply = 1.1,
+      T.filter_self { T.filter_location { terrain = VILLAGE } } }) } },
+  diver = { name = "ловец жемчуга", fname = "ныряльщица за жемчугом", story = "нырял за жемчугом на глубине",
+    desc = "Нырял за жемчугом на глубине: в глубокой воде враги не видят бойца, пока не подойдут вплотную.",
+    on = "fight", test = function(u, x) return on_terrain(u, DEEP) end,
+    lines = { "Глубина — мой дом.", "Здесь меня не найдут." },
+    effects = { ab("hides", { id = "bfw_bg_diver", name = "в глубине", female_name = "в глубине",
+      description = "В глубокой воде враги не видят этого бойца, пока не подойдут вплотную.", affect_self = true,
+      T.filter { T.filter_location { terrain = DEEP } } }) } },
+  coast = { name = "береговой страж", fname = "береговая стражница", story = "нёс службу в береговой страже",
+    desc = "Нёс службу в береговой страже: на мелководье, рифах и бродах +10% к сопротивлению режущему, колющему и крушащему урону (не выше 50%).",
+    on = "fight", test = function(u, x) return on_terrain(u, SHALLOW) end,
+    lines = { "Риф держит — и я держу.", "Этот берег я уже защищал." },
+    effects = { ab("resistance", { id = "bfw_bg_coast", name = "береговая служба", female_name = "береговая служба",
+      description = "На мелководье, рифах и бродах +10% к сопротивлению режущему, колющему и крушащему урону (не выше 50%).",
+      add = 10, max_value = 50, apply_to = "blade,pierce,impact", affect_self = true,
+      T.filter_base_value { less_than = 50 }, T.filter { T.filter_location { terrain = SHALLOW } } }) } },
+  memory = { name = "помнящий прошлое", fname = "помнящая прошлое", story = "вспоминает, кем был при жизни",
+    desc = "Смутно помнит, кем был при жизни: +10% к урону против людей.",
+    on = "fight", test = function(u, x) return x.opp_race == "human" end,
+    lines = { "Я... знал таких, как ты.", "Когда-то и я был живым." },
+    effects = { sp("damage", { id = "bfw_bg_memory", name = "отголосок жизни",
+      description = "+10% к урону против людей.", multiply = 1.1, T.filter_opponent { race = "human" } }) } },
+  crypt = { name = "страж склепа", fname = "стражница склепа", story = "веками сторожил склеп",
+    desc = "Веками сторожил склеп: ночью при защите +10% к сопротивлению режущему, колющему и крушащему урону (не выше 50%).",
+    on = "fight", test = function(u, x) return x.role == "defense" and at_night(u) end,
+    lines = { "Никто не пройдёт.", "Я стоял так сотню лет." },
+    effects = { ab("resistance", { id = "bfw_bg_crypt", name = "ночная стража", female_name = "ночная стража",
+      description = "Ночью при защите +10% к сопротивлению режущему, колющему и крушащему урону (не выше 50%).",
+      add = 10, max_value = 50, apply_to = "blade,pierce,impact", affect_self = true, active_on = "defense",
+      T.filter_base_value { less_than = 50 }, T.filter { T.filter_location { time_of_day = "chaotic" } } }) } },
+  swamp = { name = "болотный охотник", fname = "болотная охотница", story = "охотился на болотах",
+    desc = "Охотился на болотах: на болоте попадает на 10% чаще.",
+    on = "fight", test = function(u, x) return on_terrain(u, SWAMP) end,
+    lines = { "Трясина — лучший союзник.", "Шаг влево — и ты мой." },
+    effects = { sp("chance_to_hit", { id = "bfw_bg_swamp", name = "болотная сноровка",
+      description = "+10% к попаданию, когда боец стоит на болоте (не выше 80%).", add = 10, max_value = 80, T.filter_base_value { less_than = 80 },
+      T.filter_self { T.filter_location { terrain = SWAMP } } }) } },
+  lastman = { name = "последний из отряда", fname = "последняя из отряда", story = "когда-то уже пережил гибель своего отряда",
+    desc = "Когда-то уже пережил гибель своего отряда: когда рядом нет союзников, враги попадают по нему на 10% реже.",
+    on = "ally_fell",
+    lines = { "Опять... Опять я остаюсь один.", "Я выжил тогда. Выживу и сейчас." },
+    effects = { sp("chance_to_hit", { id = "bfw_bg_lastman", name = "выживший",
+      description = "Когда рядом нет союзников, враги попадают по бойцу на 10% реже.", sub = 10, apply_to = "opponent",
+      T.filter_self { T["not"] { T.filter_adjacent { is_enemy = false } } } }) } },
+}
+
+local BG_POOL = {
+  human = { "poacher", "deserter", "smith", "novice", "smuggler", "convict" },
+  elf = { "exile", "grove", "borderer", "nightwatch" },
+  dwarf = { "miner", "brewer", "runes", "outcast" },
+  orc = { "pit", "runaway", "raider", "deserter" },
+  goblin = { "pit", "runaway", "raider", "convict" },
+  merman = { "diver", "coast", "smuggler", "lastman" },
+  undead = { "memory", "crypt", "lastman" },
+  lizard = { "swamp", "exile", "raider", "lastman" },
+  other = { "deserter", "convict", "exile", "lastman" },
+}
+BG_POOL.dunefolk = BG_POOL.human
+BG_POOL.naga = BG_POOL.merman
+
+local function bg_reveal(u)
+  local v = u.variables
+  local id = v.bfw_bg
+  local b = id and BG[id]
+  if not b or v.bfw_bg_on then return false end
+  v.bfw_bg_on = true
+  if has_mod(u, "trait", "bfw_bg_" .. id) then return false end
+  add_mod(u, "trait", with_effects({ id = "bfw_bg_" .. id, name = b.name, female_name = b.fname, description = b.desc }, b.effects))
+  rescap(u)
+  local fem = u.gender == "female"
+  local nm = fem and b.fname or b.name
+  local line = b.lines[hash(u.id .. ":bgline") % #b.lines + 1]
+  if u.valid == "map" then
+    wesnoth.interface.float_label(u.x, u.y, "<span color='#e8c890'>прошлое: " .. nm .. "</span>\n<span color='#ffffff'><i>«" .. line .. "»</i></span>")
+  end
+  chron(uname(u) .. ": открывается прошлое — " .. b.story .. " (" .. nm .. ").")
+  hint_once("bfw_hint_bg", u)
+  v.bfw_gear = true
+  return true
+end
+
+local function bg_check(u, on, x)
+  if not u or not u.valid or u.side ~= 1 then return false end
+  local v = u.variables
+  if v.bfw_bg_on or not v.bfw_bg then return false end
+  local b = BG[v.bfw_bg]
+  if not b or b.on ~= on then return false end
+  if b.test and not b.test(u, x or {}) then return false end
+  return bg_reveal(u)
+end
+
+-- ===================================================================
+-- «Дар»: hidden gifts
+-- ===================================================================
+local GIFTS = {
+  { id = "second_wind", name = "второе дыхание",
+    desc = "Когда у бойца меньше половины здоровья, в начале хода он восстанавливает 6 здоровья.",
+    ok = function(u, ids) return u.race ~= "undead" and u.race ~= "mechanical" end,
+    effects = { ab("regenerate", { id = "bfw_gift_second_wind", name = "второе дыхание", female_name = "второе дыхание",
+      description = "Когда у бойца меньше половины здоровья, в начале хода он восстанавливает 6 здоровья.",
+      value = 6, affect_self = true, T.filter { formula = "hitpoints * 2 < max_hitpoints" } }) } },
+  { id = "elusive", name = "неуловимость",
+    desc = "Боец не задерживается в зоне контроля врагов.",
+    ok = function(u, ids) return not ids.skirmisher end,
+    effects = { ab("skirmisher", { id = "skirmisher", name = "неуловимый", female_name = "неуловимая",
+      description = "Этот боец не задерживается в зоне контроля врагов.", affect_self = true }) } },
+  { id = "blood", name = "кровь древних",
+    desc = "Пока у бойца полное здоровье, его атаки ближнего боя наносят на один удар больше.",
+    ok = function(u, ids) return has_range(u, "melee") end,
+    effects = { sp("attacks", { id = "bfw_gift_blood", name = "кровь древних",
+      description = "+1 удар, пока у бойца полное здоровье.", add = 1,
+      T.filter_self { formula = "hitpoints = max_hitpoints" } }, "melee") } },
+  { id = "seer", name = "провидец",
+    desc = "Боец чувствует ход времени: неблагоприятное время суток не ослабляет его.",
+    ok = function(u, ids) return (u.alignment == "lawful" or u.alignment == "chaotic") and not u:matches { trait = "fearless" } end,
+    effects = { T.effect { apply_to = "fearless", set = true } } },
+  { id = "iron_will", name = "железная воля",
+    desc = "Ни яд, ни замедление не действуют на бойца.",
+    ok = function(u, ids) return u.race ~= "undead" and u.race ~= "mechanical" end,
+    effects = { T.effect { apply_to = "status", add = "unslowable,unpoisonable" } } },
+  { id = "ward", name = "оберег",
+    desc = "Боец и соседние союзники получают +10% к сопротивлению тайной магии (не выше 60%).",
+    ok = function(u, ids) return u:matches { T.has_attack { special_id = "magical" } } end,
+    mage = true,
+    effects = { ab("resistance", { id = "bfw_gift_ward", name = "оберег", female_name = "оберег",
+      description = "Боец и соседние союзники получают +10% к сопротивлению тайной магии (не выше 60%).",
+      add = 10, max_value = 60, apply_to = "arcane", affect_self = true, affect_allies = true,
+      T.filter_base_value { less_than = 60 }, T.affect_adjacent {} }) } },
+  { id = "cold_blood", name = "хладнокровие",
+    desc = "Если рядом нет врагов, дальние атаки бойца в нападении попадают не реже чем в 60% случаев.",
+    ok = function(u, ids) return has_range(u, "ranged") and not u:matches { T.has_attack { range = "ranged", special_id = "marksman" } } end,
+    effects = { sp("chance_to_hit", { id = "bfw_gift_cold_blood", name = "хладнокровие",
+      description = "Если рядом нет врагов, в нападении эта атака попадает не реже чем в 60% случаев.",
+      value = 60, cumulative = true, active_on = "offense",
+      T.filter_self { T["not"] { T.filter_adjacent { is_enemy = true } } } }, "ranged") } },
+  { id = "thirst", name = "жажда жизни",
+    desc = "Пока у бойца меньше половины здоровья, его удары в ближнем бою вытягивают жизнь из врага.",
+    ok = function(u, ids) return has_range(u, "melee") and u.race ~= "undead" and u.race ~= "mechanical" end,
+    effects = { sp("drains", { id = "bfw_gift_thirst", name = "жажда жизни",
+      description = "Пока у бойца меньше половины здоровья, он восстанавливает половину нанесённого урона.", value = 50,
+      T.filter_self { formula = "hitpoints * 2 < max_hitpoints" } }, "melee") } },
+}
+
+local WHY = {
+  scar = "на краю гибели",
+  champion = "сразив вражеского чемпиона",
+  brink = "выстояв на последнем издыхании",
+}
+
+local function gift_awaken(u, why)
+  if not u or not u.valid or u.side ~= 1 or u.variables.bfw_gift ~= "dormant" then return false end
+  local ids = idset(u)
+  local pool, mage = {}, nil
+  for _, g in ipairs(GIFTS) do
+    if g.ok(u, ids) then
+      pool[#pool + 1] = g
+      if g.mage then mage = g end
+    end
+  end
+  if #pool == 0 then u.variables.bfw_gift = "none" return false end
+  local h = hash(u.id .. ":giftkind")
+  -- mages lean towards the ward
+  local g = (mage and h % 2 == 0) and mage or pool[(h // 2) % #pool + 1]
+  u.variables.bfw_gift = g.id
+  add_mod(u, "object", with_effects({ id = "bfw_gift_" .. g.id, name = "Дар: " .. g.name, description = g.desc,
+    duration = "forever", take_only_once = false }, g.effects))
+  rescap(u)
+  flash(u)
+  sfx("bfw/gift.ogg")
+  label(u, "пробуждается дар: " .. g.name, "#d0a0ff")
+  chron(uname(u) .. ", " .. (WHY[why] or "в час испытаний") .. ", открывает в себе дар — «" .. g.name .. "».")
+  hint_once("bfw_hint_gift", u)
+  u.variables.bfw_gear = true
+  return true
+end
+
+-- ===================================================================
+-- secret assignment (recruit, recall, placement, prestart for old saves)
+-- ===================================================================
+local function depth_assign(u)
+  if not u or not u.valid or u.side ~= 1 or not player_side(1) then return end
+  local v = u.variables
+  if v.bfw_depth_rolled then return end
+  if u.canrecruit or (u.role and u.role ~= "") or v.bfw_temp or u.race == "mechanical" or #u.attacks == 0 then return end
+  if not tostring(u.id):match("%-%d+$") then return end   -- named heroes have their own story
+  if not wml.variables.bfw_seed then return end           -- set at prestart; try again later
+  v.bfw_depth_rolled = true
+  local pool = BG_POOL[u.race] or BG_POOL.other
+  v.bfw_bg = pool[hash(u.id .. ":bg") % #pool + 1]
+  if hash(u.id .. ":gift") % 8 == 0 then v.bfw_gift = "dormant" end
+end
+
+-- ===================================================================
+-- «Выучка»: lessons
+-- ===================================================================
+local LESSON_NEED, LESSON_CAP_SCN = 6, 3
+
+local function teaches_healing(n, ids)
+  if not ids.healing then return false end
+  local a = wml.get_child(n.__cfg, "abilities")
+  if not a then return false end
+  for i = 1, #a do
+    local tag = a[i]
+    if tag[1] == "heals" and tag[2].id == "healing" and (tonumber(tag[2].value) or 99) <= 4 then return true end
+  end
+  return false
+end
+
+local function hide_lesson(id, name, where, terrain_or_tod, teach_ids)
+  local filt = { formula = "self.resting" }
+  if terrain_or_tod == "night" then filt[1] = T.filter_location { time_of_day = "chaotic" }
+  else filt[1] = T.filter_location { terrain = terrain_or_tod } end
+  return { id = id, name = name,
+    desc = "Если боец не двигался весь прошлый ход, " .. where .. " враги не видят его, пока не подойдут вплотную.",
+    teach = function(n, ids) for _, t in ipairs(teach_ids) do if ids[t] then return true end end return false end,
+    has = function(u, ids) for _, t in ipairs(teach_ids) do if ids[t] then return true end end return false end,
+    can = function(u, ids) return true end,
+    effects = { ab("hides", { id = "bfw_ls_" .. id, name = name, female_name = name,
+      description = "Если боец не двигался весь прошлый ход, " .. where .. " враги не видят его, пока не подойдут вплотную.",
+      affect_self = true, T.filter(filt) }) } }
+end
+
+local LESSONS = {
+  { id = "step", name = "лёгкий шаг",
+    desc = "Пока боец в этот ход ещё не двигался, он не задерживается в зоне контроля врагов.",
+    teach = function(n, ids) return ids.skirmisher end,
+    has = function(u, ids) return ids.skirmisher end,
+    can = function(u, ids) return true end,
+    effects = { ab("skirmisher", { id = "bfw_ls_step", name = "лёгкий шаг", female_name = "лёгкий шаг",
+      description = "Пока боец в этот ход ещё не двигался, он не задерживается в зоне контроля врагов.",
+      affect_self = true, T.filter { formula = "moves = max_moves" } }) } },
+  hide_lesson("forest", "лесной схрон", "в лесу", FOREST, { "ambush" }),
+  hide_lesson("night", "ночная тень", "ночью", "night", { "nightstalk" }),
+  hide_lesson("village", "свой среди своих", "в деревне", VILLAGE, { "concealment" }),
+  hide_lesson("water", "тихая заводь", "в глубокой воде и на болоте", DEEP .. "," .. SWAMP, { "submerge", "swamp_lurk" }),
+  { id = "steady", name = "выдержка",
+    desc = "При защите сопротивления бойца выше на 10% (не выше 40%). Уязвимости не меняются.",
+    teach = function(n, ids) return ids.steadfast end,
+    has = function(u, ids) return ids.steadfast end,
+    can = function(u, ids) return true end,
+    effects = { ab("resistance", { id = "bfw_ls_steady", name = "выдержка", female_name = "выдержка",
+      description = "При защите сопротивления бойца выше на 10% (не выше 40%). Уязвимости не меняются.",
+      add = 10, max_value = 40, affect_self = true, active_on = "defense",
+      T.filter_base_value { greater_than = 0, less_than = 40 } }) } },
+  { id = "shield", name = "щит товарища",
+    desc = "При защите, если рядом есть союзник: +10% к сопротивлению режущему, колющему и крушащему урону (не выше 50%).",
+    teach = function(n, ids) return ids.bfw_shield_wall end,
+    has = function(u, ids) return ids.bfw_shield_wall end,
+    can = function(u, ids) return true end,
+    effects = { ab("resistance", { id = "bfw_ls_shield", name = "щит товарища", female_name = "щит товарища",
+      description = "При защите, если рядом есть союзник: +10% к сопротивлению режущему, колющему и крушащему урону (не выше 50%).",
+      add = 10, max_value = 50, apply_to = "blade,pierce,impact", affect_self = true, active_on = "defense",
+      T.filter_base_value { less_than = 50 }, T.filter { T.filter_adjacent { is_enemy = false } } }) } },
+  { id = "first", name = "встречный удар",
+    desc = "Пока у бойца не меньше половины здоровья, его атаки ближнего боя бьют первыми, даже в защите.",
+    teach = function(n, ids) return n:matches { T.has_attack { range = "melee", special_id = "firststrike" } } end,
+    has = function(u, ids) return u:matches { T.has_attack { range = "melee", special_id = "firststrike" } } end,
+    can = function(u, ids) return has_range(u, "melee") end,
+    effects = { sp("firststrike", { id = "bfw_ls_first", name = "встречный удар",
+      description = "Пока у бойца не меньше половины здоровья, эта атака бьёт первой, даже в защите.",
+      T.filter_self { formula = "hitpoints * 2 >= max_hitpoints" } }, "melee") } },
+  { id = "bandage", name = "перевязка",
+    desc = "Соседние союзники восстанавливают 2 здоровья в начале хода (лечение от разных лекарей не складывается).",
+    teach = teaches_healing,
+    has = function(u, ids) return ids.healing or ids.curing end,
+    can = function(u, ids) return true end,
+    effects = { ab("heals", { id = "bfw_ls_bandage", name = "перевязка", female_name = "перевязка",
+      description = "Соседние союзники восстанавливают 2 здоровья в начале хода.",
+      value = 2, max_value = 2, affect_allies = true, affect_self = false, T.affect_adjacent {} }) } },
+  { id = "aim", name = "твёрдая рука",
+    desc = "В нападении дальние атаки бойца попадают не реже чем в 50% случаев.",
+    teach = function(n, ids) return n:matches { T.has_attack { range = "ranged", special_id = "marksman" } } end,
+    has = function(u, ids) return u:matches { T.has_attack { range = "ranged", special_id = "marksman" } } end,
+    can = function(u, ids) return has_range(u, "ranged") end,
+    effects = { sp("chance_to_hit", { id = "bfw_ls_aim", name = "твёрдая рука",
+      description = "В нападении эта атака попадает не реже чем в 50% случаев.", value = 50, cumulative = true,
+      active_on = "offense" }, "ranged") } },
+}
+local LESSON_BY = {}
+for i, l in ipairs(LESSONS) do l.order = i LESSON_BY[l.id] = l end
+
+-- side 1 turn start (= positions held through the last turn): neighbours of another kind teach
+local function lessons_accrue()
+  local scn = wesnoth.scenario.id
+  for _, u in ipairs(wesnoth.units.find_on_map { side = 1 }) do
+    local v = u.variables
+    if u.level >= 1 and not v.bfw_temp and not u.status.petrified then
+      local got, any = {}, false
+      for _, n in ipairs(wesnoth.units.find_on_map { T.filter_adjacent { id = u.id } }) do
+        if n.type ~= u.type and not wesnoth.sides.is_enemy(u.side, n.side) and not n.status.petrified then
+          local ids = idset(n)
+          for _, l in ipairs(LESSONS) do
+            if not got[l.id] and l.teach(n, ids) then got[l.id] = true any = true end
+          end
+        end
+      end
+      if any then
+        if v.bfw_lscn ~= scn then
+          for _, l in ipairs(LESSONS) do v["bfw_ln_" .. l.id] = nil end
+          v.bfw_lscn = scn
+        end
+        local uids = idset(u)
+        for _, l in ipairs(LESSONS) do
+          if got[l.id] and v.bfw_skill2 ~= l.id and l.can(u, uids) and not l.has(u, uids) then
+            local n = v["bfw_ln_" .. l.id] or 0
+            if n < LESSON_CAP_SCN then
+              v["bfw_ln_" .. l.id] = n + 1
+              local p = (v["bfw_lp_" .. l.id] or 0) + 1
+              v["bfw_lp_" .. l.id] = p
+              if p == LESSON_NEED then
+                label(u, "кое-чему научился", "#a0e0a0")
+                hint_once("bfw_hint_lesson", u)
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+end
+
+local function learn(u, l, old)
+  local v = u.variables
+  if old then
+    wesnoth.units.remove_modifications(u, { id = "bfw_skill2" })
+    v["bfw_lp_" .. old.id] = 0
+  end
+  v.bfw_skill2 = l.id
+  v["bfw_lp_" .. l.id] = 0
+  add_mod(u, "object", with_effects({ id = "bfw_skill2", name = "Выучка: " .. l.name, description = l.desc,
+    duration = "forever", take_only_once = false }, l.effects))
+  rescap(u)
+  label(u, "выучка: " .. l.name, "#a0e0a0")
+  chron(uname(u) .. " перенимает у товарищей приём «" .. l.name .. "»" .. (old and (" вместо «" .. old.name .. "»") or "") .. ".")
+  hint_once("bfw_hint_lesson", u)
+  v.bfw_gear = true
+end
+
+local function lessons_levelup(u)
+  if not u or not u.valid or u.side ~= 1 or not player_side(1) or u.variables.bfw_temp then return end
+  local v = u.variables
+  local ids = idset(u)
+  local cur = v.bfw_skill2 and LESSON_BY[v.bfw_skill2]
+  -- the new type already has the full ability (or lost the weapon it needed): the lesser one goes
+  if v.bfw_skill2 and (not cur or cur.has(u, ids) or not cur.can(u, ids)) then
+    wesnoth.units.remove_modifications(u, { id = "bfw_skill2" })
+    v.bfw_skill2 = nil
+    cur = nil
+  end
+  local cands = {}
+  for _, l in ipairs(LESSONS) do
+    if l.id ~= v.bfw_skill2 and (v["bfw_lp_" .. l.id] or 0) >= LESSON_NEED and l.can(u, ids) and not l.has(u, ids) then
+      cands[#cands + 1] = l
+    end
+  end
+  if #cands == 0 then return end
+  table.sort(cands, function(a, b)
+    local pa, pb = v["bfw_lp_" .. a.id] or 0, v["bfw_lp_" .. b.id] or 0
+    if pa ~= pb then return pa > pb end
+    return a.order < b.order
+  end)
+  while #cands > 3 do table.remove(cands) end
+  if not cur and #cands == 1 then
+    learn(u, cands[1], nil)
+    return
+  end
+  local lines = {}
+  for _, l in ipairs(cands) do lines[#lines + 1] = "• <b>" .. l.name .. "</b>: " .. l.desc end
+  local msg = uname(u) .. " присматривался к товарищам и может перенять приём.\n\n" .. table.concat(lines, "\n")
+  if cur then msg = msg .. "\n\nСейчас: <b>" .. cur.name .. "</b> — новый приём его заменит." end
+  msg = msg .. "\n\nПриём может быть только один."
+  local opts = {}
+  for _, l in ipairs(cands) do opts[#opts + 1] = { label = l.name } end
+  opts[#opts + 1] = { label = "Оставить как есть" }
+  local i = gui.get_user_choice({ speaker = "narrator", image = u.__cfg.image or "wesnoth-icon.png",
+    caption = "Выучка", message = msg, side_for = 1 }, opts)
+  local pick = cands[i]
+  if pick then learn(u, pick, cur) end
+end
+
+-- ===================================================================
+-- hooks (wrapping bfw.lua's global entry points)
+-- ===================================================================
+local LAST = {}
+
+local _attack = bfw.on_attack
+function bfw.on_attack()
+  if _attack then _attack() end
+  LAST = {}
+  safe(function()
+    local a, d = cur_unit(1), cur_unit(2)
+    LAST = {
+      a_id = a and a.id, d_id = d and d.id,
+      a_race = a and a.race, d_race = d and d.race,
+      a_hp = a and a.hitpoints, d_hp = d and d.hitpoints,
+      a_side = a and a.side, d_side = d and d.side,
+      a_scar = a and a.variables.bfw_scar and true or false,
+      d_scar = d and d.variables.bfw_scar and true or false,
+    }
+  end)
+end
+
+local function fight_after(u, x, had_scar)
+  if not u or not u.valid or u.side ~= 1 or not player_side(1) then return end
+  bg_check(u, "fight", x)
+  if not had_scar and u.variables.bfw_scar then gift_awaken(u, "scar") end
+end
+
+local _attack_end = bfw.on_attack_end
+function bfw.on_attack_end()
+  local L = LAST
+  LAST = {}
+  if _attack_end then _attack_end() end
+  safe(function()
+    if not L.a_id then return end
+    local c = wesnoth.current.event_context
+    local wa, wd = wml.get_child(c, "weapon"), wml.get_child(c, "second_weapon")
+    local a = wesnoth.units.find_on_map { id = L.a_id }[1]
+    local d = L.d_id and wesnoth.units.find_on_map { id = L.d_id }[1]
+    if a and a.side ~= L.a_side then a = nil end
+    if d and d.side ~= L.d_side then d = nil end
+    if a then
+      fight_after(a, { role = "offense", pre = L.a_hp or a.hitpoints, hit = a.hitpoints < (L.a_hp or 0),
+        opp_race = L.d_race, killed = L.d_id ~= nil and not d, myw = wa, oppw = wd }, L.a_scar)
+    end
+    if d then
+      fight_after(d, { role = "defense", pre = L.d_hp or d.hitpoints, hit = d.hitpoints < (L.d_hp or 0),
+        opp_race = L.a_race, killed = not a, myw = wd, oppw = wa }, L.d_scar)
+    end
+  end)
+end
+
+local _any_death = bfw.on_any_death
+function bfw.on_any_death(dead, k)
+  if _any_death then _any_death(dead, k) end
+  safe(function()
+    if not dead or not player_side(1) then return end
+    if k and k.valid and k.side == 1 and dead.variables.bfw_champion then gift_awaken(k, "champion") end
+    if dead.side == 1 and dead.valid == "map" then
+      for _, n in ipairs(wesnoth.units.find_on_map { side = 1, T.filter_adjacent { id = dead.id } }) do
+        if n.id ~= dead.id then bg_check(n, "ally_fell") end
+      end
+    end
+  end)
+end
+
+local _capture = bfw.on_capture
+function bfw.on_capture()
+  if _capture then _capture() end
+  safe(function()
+    local u = cur_unit(1)
+    if u and u.side == 1 and player_side(1) and bg_check(u, "capture") then no_undo() end
+  end)
+end
+
+local _recruit = bfw.on_recruit
+function bfw.on_recruit()
+  if _recruit then _recruit() end
+  safe(function() depth_assign(cur_unit(1)) end)
+end
+
+local _placed = bfw.on_unit_placed
+function bfw.on_unit_placed()
+  if _placed then _placed() end
+  safe(function() depth_assign(cur_unit(1)) end)
+end
+
+local _marks = bfw.prestart_marks
+function bfw.prestart_marks()
+  if _marks then _marks() end
+  safe(function()
+    if not player_side(1) then return end
+    for _, u in ipairs(wesnoth.units.find_on_map { side = 1 }) do depth_assign(u) end
+    for _, u in ipairs(wesnoth.units.find_on_recall { side = 1 }) do depth_assign(u) end
+  end)
+end
+
+local _turn = bfw.side_turn_reset
+function bfw.side_turn_reset()
+  if _turn then _turn() end
+  if wesnoth.current.side ~= 1 or not player_side(1) then return end
+  safe(function()
+    -- survived the enemy turn on the brink (before healing)
+    for _, u in ipairs(wesnoth.units.find_on_map { side = 1 }) do
+      if u.variables.bfw_gift == "dormant" and u.hitpoints > 0 and u.hitpoints * 100 <= u.max_hitpoints * 15 then
+        gift_awaken(u, "brink")
+      end
+    end
+    if wesnoth.current.turn >= 2 then lessons_accrue() end
+  end)
+end
+
+local _levelup = bfw.pers_levelup
+function bfw.pers_levelup()
+  if _levelup then _levelup() end
+  safe(function() lessons_levelup(cur_unit(1)) end)
+end
+
+bfw.depth = { BG = BG, BG_POOL = BG_POOL, GIFTS = GIFTS, LESSONS = LESSONS, assign = depth_assign,
+  reveal = bg_reveal, awaken = gift_awaken, learn = learn }
