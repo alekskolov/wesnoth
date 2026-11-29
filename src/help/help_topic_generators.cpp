@@ -226,13 +226,13 @@ std::string terrain_topic_generator::operator()() const {
 	}
 
 	if(type_.is_combined()) {
-		ss << "Base terrain: ";
+		ss << _("Base terrain:") << " ";
 		const auto base_t = tdata->get_terrain_info(
 			t_translation::terrain_code(type_.number().base, t_translation::NO_LAYER));
 		ss << markup::make_link(base_t.editor_name(),
 			(base_t.hide_help() ? "." : "") + terrain_prefix + base_t.id());
 		ss << ", ";
-		ss << "Overlay terrain: ";
+		ss << _("Overlay terrain:") << " ";
 		const auto overlay_t = tdata->get_terrain_info(
 			t_translation::terrain_code(t_translation::NO_LAYER, type_.number().overlay));
 		ss << markup::make_link(overlay_t.editor_name(),
