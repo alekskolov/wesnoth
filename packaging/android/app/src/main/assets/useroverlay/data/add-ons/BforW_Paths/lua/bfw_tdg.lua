@@ -379,6 +379,13 @@ end
 
 bfw.tdg = { is_tdg = is_tdg, quiet = bfw.tdg_quiet, mark = mark, save = save_carry, load = load_carry, sync = relic_sync }
 
+-- solo scenarios (S00, S04, S10) give no army glory: Delfador fights alone, the army's renown doesn't grow
+local _glory = bfw.glory
+function bfw.glory(n, threat)
+  if is_tdg() and bfw.tdg_quiet() then return end
+  return _glory(n, threat)
+end
+
 -- ===================================================================
 -- 6. enemy strength in TDG (balance review r2) -- self-contained block, keep it LAST in this file
 -- TDG counts as a short campaign (5 glory per victory, BFW_SHORT_CAMPAIGN) but has 14+ battles,

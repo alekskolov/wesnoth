@@ -370,7 +370,7 @@ local function give_trophy(u)
   wesnoth.units.add_modification(u, "object", cfg)
   rescap(u)
   wesnoth.wml_actions.message { speaker = "narrator", image = t.image,
-    caption = t.name, message = "Над телом поверженного врага найден трофей.\n\n" .. t.description .. "\n\nЧто есть у бойца, видно по долгому нажатию на него → «Снаряжение и награды»." }
+    caption = t.name, message = "Над телом поверженного врага найден трофей.\n\n" .. t.description .. "\n\nЧто есть у бойца, видно по долгому нажатию на него → «Боец»." }
 end
 
 function bfw.on_die()
@@ -727,7 +727,7 @@ function bfw.on_capture()
   bfw.glory(1)
   bfw.mark_gear(u)
   wesnoth.wml_actions.message { speaker = "narrator", image = r.image, caption = r.name,
-    message = (promised and "Картограф не обманул: в этой деревне его ждала находка.\n\n" or "В деревне нашлась старинная вещь.\n\n") .. r.description .. "\n\nЧто есть у бойца, видно по долгому нажатию на него → «Снаряжение и награды»." }
+    message = (promised and "Картограф не обманул: в этой деревне его ждала находка.\n\n" or "В деревне нашлась старинная вещь.\n\n") .. r.description .. "\n\nЧто есть у бойца, видно по долгому нажатию на него → «Боец»." }
   hint_once("bfw_hint_relic", u)
 end
 
@@ -2604,7 +2604,7 @@ local function champ_relic_drop(k, rid)
   bfw.chron(bfw_uname(who) .. " забирает у павшего чемпиона реликвию «" .. r.name .. "».")
   wesnoth.wml_actions.message { speaker = "narrator", image = r.image, caption = r.name,
     message = "При вражеском чемпионе была реликвия. Теперь она у бойца по имени " .. bfw_uname(who) .. ".\n\n" .. r.description
-      .. "\n\nЧто есть у бойца, видно по долгому нажатию на него → «Снаряжение и награды»." }
+      .. "\n\nЧто есть у бойца, видно по долгому нажатию на него → «Боец»." }
   hint_once("bfw_hint_relic", who)
 end
 
@@ -3103,7 +3103,7 @@ function bfw.council_turn1()
 end
 
 -- ===================================================================
--- "Снаряжение и награды": what a fighter carries and has earned
+-- gear marks (bfw_gear) and icons; the per-unit dialog «Боец» is below
 -- ===================================================================
 local GEAR_PREFIX = { "bfw_relic_", "bfw_heir", "bfw_trophy_", "bfw_medal_", "bfw_champion", "bfw_rescap" }
 local function gear_object(id)
@@ -3139,49 +3139,550 @@ local function gear_icon(id)
   return nil
 end
 
-function bfw.gear()
-  undoable()
-  local c = wesnoth.current.event_context
-  local u = c.x1 and wesnoth.units.get(c.x1, c.y1)
-  if not u then return end
-  local items = {}
+-- ===================================================================
+-- «Боец»: one per-unit dialog (long press → «Боец»), for every side-1 fighter.
+-- Page 1 «Снаряжение»: a paper doll — the portrait in the centre, item slots around it
+-- (relic, trophy, medal, title, WesMart armor/weapons/potions/artifacts, bond, gift,
+-- scars, signs, lesson, mastery, past, spells); tapping a slot shows what it does on the right.
+-- Page 2 «Характеристики»: the fighter's ACTUAL values (HP/MP/XP, resistances and defense
+-- with the difference from the unit type, attacks as modified, traits, abilities).
+-- The dialog only reads the unit; its one action (pass the relic) goes through bfw.relic_pass.
+-- ===================================================================
+local DT_ORDER = { "blade", "pierce", "impact", "fire", "cold", "arcane" }
+-- names as in the game's ru translation (wesnoth.mo: blade/pierce/impact/fire/cold/arcane, melee/ranged)
+local DT_RU = { blade = "режущий", pierce = "колющий", impact = "крушащий", fire = "огонь", cold = "холод", arcane = "мистический" }
+local RANGE_RU = { melee = "ближний", ranged = "дальний" }
+local DOLL_TERRAINS = { { "Равнина", "Gt" }, { "Деревня", "Gg^Vh" }, { "Замок", "Ch" }, { "Лес", "Gs^Fp" }, { "Холмы", "Hh" },
+  { "Горы", "Mm" }, { "Песок", "Dd" }, { "Болото", "Ss" }, { "Отмель", "Ww" }, { "Пещера", "Uu" }, { "Мерзлота", "Ai" },
+  { "Риф", "Wwr" }, { "Глубокая вода", "Wo" } }
+local C_UP, C_DOWN, C_DIM = "#60e060", "#ff6060", "#a0a0a0"
+local SLOT_IMG, DOLL_IMG = 56, 168
+
+-- slots: 4 on the left, 4 on the right, 8 under the portrait
+local DOLL_SLOTS = {
+  { key = "relic", cap = "Реликвия", empty = "icons/jewelry_ring_prismatic.png", side = "L" },
+  { key = "trophy", cap = "Трофей", empty = "icons/bag.png", side = "L" },
+  { key = "medal", cap = "Медаль", empty = "icons/ankh_necklace.png", side = "L" },
+  { key = "title", cap = "Титул", empty = "icons/circlet_winged.png", side = "L" },
+  { key = "armor", cap = "Броня", empty = "icons/breastplate.png", side = "R" },
+  { key = "weapon", cap = "Оружие", empty = "icons/crossed_sword_and_hammer.png", side = "R" },
+  { key = "potion", cap = "Зелья", empty = "icons/potion_red_small.png", side = "R" },
+  { key = "artifact", cap = "Артефакты", empty = "icons/stone_ring.png", side = "R" },
+  { key = "bond", cap = "Узы", empty = "misc/bfw/icons/bond.png", side = "B" },
+  { key = "gift", cap = "Дар", empty = "misc/bfw/icons/gift.png", side = "B" },
+  { key = "scar", cap = "Шрамы", empty = "attacks/claws-animal.png", side = "B" },
+  { key = "mark", cap = "Знаки", empty = "misc/bfw/icons/mark.png", side = "B" },
+  { key = "lesson", cap = "Выучка", empty = "misc/bfw/icons/lesson.png", side = "B" },
+  { key = "mastery", cap = "Мастерство", empty = "icons/amla-default.png", side = "B" },
+  { key = "past", cap = "Прошлое", empty = "misc/bfw/icons/background.png", side = "B" },
+  { key = "magic", cap = "Чары", empty = "icons/scroll_red.png", side = "B" },
+}
+local SLOT_HELP = {
+  relic = "Реликвии находят в деревнях и передают по наследству. У бойца может быть только одна.",
+  trophy = "Трофеи достаются за победу над вражеским вожаком или чемпионом.",
+  medal = "Медали дают за подвиги в бою.",
+  title = "Титулы бойцы получают, когда сразят много врагов одного народа.",
+  armor = "Броня и её дополнения из лавки WesMart.",
+  weapon = "Оружие из лавки WesMart.",
+  potion = "Зелья и эликсиры из лавки WesMart.",
+  artifact = "Артефакты и прочие покупки из лавки WesMart.",
+  bond = "Побратимы — бойцы, долго сражавшиеся бок о бок.",
+  gift = "Скрытый дар бойца, который раскрывается в бою.",
+  scar = "Шрамы остаются, когда боец едва переживает удар.",
+  mark = "Особые знаки: чемпион, заклятый враг, метка цели, предел стойкости, доктрины армии и благословения.",
+  lesson = "Выучка: приём из чужой школы боя.",
+  mastery = "Мастерство и дополнительные повышения после последнего уровня.",
+  past = "Прошлое, характер и черты ветерана.",
+  magic = "Чары и другие действующие эффекты (Leader Magic Mod и пр.).",
+}
+
+local function has_prefix(id, p) return id:sub(1, #p) == p end
+
+-- keep game markup (WesMart names use <span>), but never let a stray & or < break Pango
+local function mk(s)
+  s = tostring(s or "")
+  s = s:gsub("&(#?%w*;?)", function(e) if e:match("^#?%w+;$") then return "&" .. e end return "&amp;" .. e end)
+  s = s:gsub("<(/?)(%a?)", function(sl, a) if a ~= "" then return "<" .. sl .. a end return "&lt;" .. sl end)
+  return s
+end
+
+local function signed(d) return (d > 0 and "+" or (d < 0 and "−" or "±")) .. math.abs(d) end
+-- coloured difference; better = true when a higher number is good
+local function diff_span(d, unit, better_low)
+  if not d or d == 0 then return "" end
+  local good = (d > 0) ~= (better_low and true or false)
+  return " <span color='" .. (good and C_UP or C_DOWN) .. "'>(" .. signed(d) .. (unit or "") .. ")</span>"
+end
+
+local function slot_of(kind, id)
+  if kind == "advancement" then return "mastery" end
+  if kind == "trait" then
+    if has_prefix(id, "bfw_title_") then return "title" end
+    if id == "bfw_scar" then return "scar" end
+    if has_prefix(id, "bfw_bg_") or has_prefix(id, "bfw_pers_") or has_prefix(id, "bfw_vet_") then return "past" end
+    if has_prefix(id, "bfw_") then return "past" end
+    return nil   -- ordinary traits: «Характеристики»
+  end
+  if has_prefix(id, "bfw_relic_") or has_prefix(id, "bfw_heir") then return "relic" end
+  if has_prefix(id, "bfw_trophy_") then return "trophy" end
+  if has_prefix(id, "bfw_medal_") then return "medal" end
+  if has_prefix(id, "bfw_title_") then return "title" end
+  if has_prefix(id, "bfw_gift_") then return "gift" end
+  if id == "bfw_skill2" then return "lesson" end
+  if has_prefix(id, "bfw_mast_") or has_prefix(id, "bfw_perk_") then return "mastery" end
+  if has_prefix(id, "bfw_") then return "mark" end
+  -- WesMart: object ids cs_* / csar_ / csaw_ / css_ / csw_ / cswo_
+  if has_prefix(id, "cs") then
+    if has_prefix(id, "cs_potion_") or id == "cswo_vampirekiss" then return "potion" end
+    if has_prefix(id, "cs_armor") then return "armor" end
+    if has_prefix(id, "cs_artifact_") or has_prefix(id, "cs_a_") or has_prefix(id, "csar_") or id == "cswo_tarnhelm"
+      or has_prefix(id, "css_") or has_prefix(id, "cs_s_") then return "artifact" end
+    return "weapon"
+  end
+  return "magic"
+end
+
+local function first_line(s, max)
+  s = tostring(s or ""):gsub("<[^>]*>", "")
+  s = s:match("^%s*([^\n]+)") or s
+  local cut = s:match("^(.-[%.!])%s") or s
+  max = max or 90
+  local n = utf8.len(cut)
+  if n and n > max then cut = cut:sub(1, utf8.offset(cut, max + 1) - 1) .. "…" end
+  return cut
+end
+
+-- what the fighter carries, grouped by doll slot
+local function doll_items(u)
+  local slots = {}
+  for _, s in ipairs(DOLL_SLOTS) do slots[s.key] = {} end
+  local female = u.gender == "female"
   local mods = wml.get_child(u.__cfg, "modifications")
+  local seen = {}
   if mods then
-    for t in wml.child_range(mods, "trait") do
-      if t.id and t.id:sub(1, 4) == "bfw_" and t.name then
-        items[#items + 1] = { icon = gear_icon(t.id) or "icons/amla-default.png", name = tostring(t.name), text = tostring(t.description or "") }
-      end
-    end
-    for o in wml.child_range(mods, "object") do
-      if o.id and gear_object(o.id) and o.name then
-        local ic = gear_icon(o.id)
-        if ic and o.id:sub(1, 10) == "bfw_relic_" and u.variables.bfw_relic == o.id and wml.variables["bfw_awake_" .. o.id] then
-          ic = ic .. "~BLIT(misc/bfw/icons/awakened.png~SCALE(18,18),22,0)"
+    for i = 1, #mods do
+      local kind, m = mods[i][1], mods[i][2]
+      local id = tostring(m.id or "")
+      local name = female and m.female_name or m.name
+      if (not name or tostring(name) == "") then name = m.name end
+      name = name and tostring(name) or ""
+      local desc = tostring(m.description or "")
+      if kind == "advancement" and name == "" and desc ~= "" then name = first_line(desc, 70) end
+      local slot = (kind == "trait" or kind == "object" or kind == "advancement") and slot_of(kind, id)
+      if slot and name ~= "" and slots[slot] then
+        local key = slot .. "|" .. id .. "|" .. name
+        if seen[key] then
+          seen[key].count = seen[key].count + 1
+        else
+          local ic = gear_icon(id) or (m.image and tostring(m.image) ~= "" and tostring(m.image)) or nil
+          if ic and has_prefix(id, "bfw_relic_") and u.variables.bfw_relic == id and wml.variables["bfw_awake_" .. id] then
+            ic = ic .. "~BLIT(misc/bfw/icons/awakened.png~SCALE(18,18),22,0)"
+          end
+          local dur = tostring(m.duration or "")
+          local it = { id = id, icon = ic, name = name, text = desc, count = 1,
+            temp = (dur == "turn" or dur == "turn end" or dur == "scenario") and dur or nil }
+          seen[key] = it
+          table.insert(slots[slot], it)
         end
-        items[#items + 1] = { icon = ic or "icons/amla-default.png", name = tostring(o.name), text = tostring(o.description or "") }
       end
     end
   end
   local v = u.variables
   if v.bfw_bond then
-    local p = wesnoth.units.find_on_map { id = v.bfw_bond }[1] or wesnoth.units.find_on_recall { id = v.bfw_bond }[1]
-    items[#items + 1] = { icon = "misc/bfw/icons/bond.png", name = (v.bfw_oath and "Клятва: " or "Побратим: ") .. (p and uname(p) or v.bfw_bond),
-      text = "Рядом с побратимом боец попадает на 10% чаще." .. (v.bfw_oath and " Клятва: ещё и бьёт на 10% сильнее." or "") }
+    local p = find_any(v.bfw_bond)
+    table.insert(slots.bond, { id = "bfw_bond", icon = v.bfw_oath and "misc/bfw/icons/oath.png" or "misc/bfw/icons/bond.png",
+      name = (v.bfw_oath and "Клятва: " or "Побратим: ") .. (p and uname(p) or tostring(v.bfw_bond)),
+      text = "Рядом с побратимом боец попадает на 10% чаще." .. (v.bfw_oath and " Клятва: ещё и бьёт на 10% сильнее." or ""), count = 1 })
   end
-  local head = esc(uname(u)) .. (v.bfw_kills and v.bfw_kills > 0 and (" · побед: " .. v.bfw_kills) or "")
+  return slots
+end
+
+-- a bare copy of the unit's type (same variation and gender): the reference for the differences
+local DOLL_BASE = {}
+local function base_unit(u)
+  local var = tostring(u.variation or "")
+  local key = u.type .. "|" .. var .. "|" .. tostring(u.gender or "")
+  if DOLL_BASE[key] ~= nil then return DOLL_BASE[key] or nil end
+  local ok, p = pcall(wesnoth.units.create, { type = u.type, gender = u.gender, variation = var ~= "" and var or nil,
+    id = "bfw_pristine", underlying_id = 999999937, side = u.side,
+    random_traits = false, random_gender = false, generate_name = false, name = "-" })
+  DOLL_BASE[key] = ok and p or false
+  return ok and p or nil
+end
+
+local function num(f, ...)
+  local ok, r = pcall(f, ...)
+  return ok and tonumber(r) or nil
+end
+
+local function specials_of(a)
+  local out, seen = {}, {}
+  local ok, sp = pcall(function() return a.specials end)
+  if not ok or type(sp) ~= "table" then return out end
+  for i = 1, #sp do
+    local c = sp[i] and sp[i][2]
+    if type(c) == "table" then
+      local n = tostring(c.name or c.name_inactive or "")
+      if n ~= "" and not seen[n] then
+        seen[n] = true
+        out[#out + 1] = { name = n, text = tostring(c.description or c.description_inactive or "") }
+      end
+    end
+  end
+  return out
+end
+
+-- entries of the «Характеристики» page: { head = "section" } or { line = markup, title = ..., text = ... }
+local function doll_stats(u)
+  local b = base_unit(u)
+  local ut = wesnoth.unit_types[u.type]
+  local tname = ut and tostring(ut.name) or u.type
+  local e = {}
+  local function head(s) e[#e + 1] = { head = s } end
+  local function add(line, title, text) e[#e + 1] = { line = line, title = title, text = text } end
+
+  head("Основное")
+  local bhp = b and b.max_hitpoints or (ut and ut.max_hitpoints)
+  local bmv = b and b.max_moves or (ut and ut.max_moves)
+  local xp = u.max_experience and u.max_experience > 0 and (u.experience .. "/" .. u.max_experience) or "—"
+  add("<b>ЗД:</b> " .. u.hitpoints .. "/" .. u.max_hitpoints .. diff_span(bhp and (u.max_hitpoints - bhp))
+    .. "   <b>ЧХ:</b> " .. u.moves .. "/" .. u.max_moves .. diff_span(bmv and (u.max_moves - bmv))
+    .. "   <b>ОП:</b> " .. xp .. "   <b>Ур.:</b> " .. u.level,
+    "Здоровье, ходы, опыт",
+    "Здоровье: " .. u.hitpoints .. " из " .. u.max_hitpoints .. (bhp and (" (у типа «" .. tname .. "» — " .. bhp .. ")") or "") .. ".\n"
+    .. "Очки хода: " .. u.moves .. " из " .. u.max_moves .. (bmv and (" (у типа — " .. bmv .. ")") or "") .. ".\n"
+    .. "Опыт: " .. xp .. ". Уровень: " .. u.level .. ". Атак за ход: " .. tostring(u.attacks_left) .. ".\n\n"
+    .. "В скобках — разница с обычным бойцом этого типа: её дают особенности, вещи, награды и мастерство.")
+
+  head("Сопротивляемость")
+  for _, dt in ipairs(DT_ORDER) do
+    local cur = num(wesnoth.units.resistance_against, u, dt) or 0
+    local att = num(wesnoth.units.resistance_against, u, dt, true) or cur
+    local base = b and num(wesnoth.units.resistance_against, b, dt)
+    local line = DT_RU[dt] .. ": <b>" .. cur .. "%</b>" .. (base and diff_span(cur - base, "") or "")
+    if att ~= cur then line = line .. " <span color='" .. C_DIM .. "'>(в атаке " .. att .. "%)</span>" end
+    add(line, "Сопротивляемость: " .. DT_RU[dt],
+      "Сейчас: " .. cur .. "% в защите" .. (att ~= cur and (", " .. att .. "% в атаке") or "") .. ".\n"
+      .. (base and ("У типа «" .. tname .. "»: " .. base .. "%. Разница: " .. signed(cur - base) .. ".\n") or "")
+      .. "\nПоложительное значение уменьшает получаемый урон, отрицательное — увеличивает. "
+      .. "Учтены особенности, вещи, награды, шрамы и действующие способности (в том числе соседей на этой клетке).")
+  end
+
+  head("Атаки")
+  local battacks = {}
+  if b then for _, a in ipairs(b.attacks) do battacks[a.name] = a end end
+  local na = 0
+  for _, a in ipairs(u.attacks) do
+    na = na + 1
+    local ba = battacks[a.name]
+    local d = ""
+    if ba then
+      if a.damage ~= ba.damage then d = d .. diff_span(a.damage - ba.damage, " урон") end
+      if a.number ~= ba.number then d = d .. diff_span(a.number - ba.number, " удар") end
+    elseif b then
+      d = " <span color='" .. C_UP .. "'>(новая)</span>"
+    end
+    local sps = specials_of(a)
+    local names = {}
+    for _, s in ipairs(sps) do names[#names + 1] = s.name end
+    local adesc = tostring(a.description or a.name)
+    local line = "<b>" .. mk(adesc) .. "</b> — " .. a.damage .. "×" .. a.number .. " " .. (DT_RU[a.type] or a.type) .. ", "
+      .. (RANGE_RU[a.range] or a.range) .. d
+    if #names > 0 then line = line .. "\n<span color='" .. C_DIM .. "'>" .. mk(table.concat(names, ", ")) .. "</span>" end
+    local txt = a.damage .. "×" .. a.number .. ", " .. (DT_RU[a.type] or a.type) .. ", " .. (RANGE_RU[a.range] or a.range) .. " бой.\n"
+    if ba then txt = txt .. "У типа: " .. ba.damage .. "×" .. ba.number .. ".\n"
+    elseif b then txt = txt .. "Этой атаки у типа нет — её дала вещь или награда.\n" end
+    local acc, par = num(function() return a.accuracy end), num(function() return a.parry end)
+    if acc and acc ~= 0 then txt = txt .. "Точность: " .. signed(acc) .. "%.\n" end
+    if par and par ~= 0 then txt = txt .. "Парирование: " .. signed(par) .. "%.\n" end
+    txt = txt .. "Урон без учёта времени суток, лидерства и сопротивления цели.\n"
+    for _, s in ipairs(sps) do txt = txt .. "\n<b>" .. mk(s.name) .. "</b>: " .. mk(s.text) .. "\n" end
+    add(line, adesc, txt)
+  end
+  if na == 0 then add("<span color='" .. C_DIM .. "'>нет атак</span>", "Атаки", "У бойца нет атак.") end
+
+  head("Защита и цена хода")
+  for _, t in ipairs(DOLL_TERRAINS) do
+    local def = num(wesnoth.units.defense_on, u, t[2])
+    local mv = num(wesnoth.units.movement_on, u, t[2])
+    if def and mv then
+      local bdef = b and num(wesnoth.units.defense_on, b, t[2])
+      local bmvc = b and num(wesnoth.units.movement_on, b, t[2])
+      local mvs = mv >= 99 and "—" or tostring(mv)
+      local line = t[1] .. ": <b>" .. def .. "%</b>" .. (bdef and diff_span(def - bdef, "") or "")
+        .. " · ход " .. mvs .. ((bmvc and mv < 99 and bmvc < 99) and diff_span(mv - bmvc, "", true) or "")
+      add(line, "Местность: " .. t[1],
+        "Защита: " .. def .. "% (шанс, что враг промахнётся)" .. (bdef and (", у типа — " .. bdef .. "%") or "") .. ".\n"
+        .. "Цена хода: " .. (mv >= 99 and "непроходимо" or tostring(mv)) .. (bmvc and (bmvc >= 99 and ", у типа — непроходимо" or (", у типа — " .. bmvc)) or "") .. ".")
+    end
+  end
+
+  local female = u.gender == "female"
+  local mods = wml.get_child(u.__cfg, "modifications")
+  local traits, tseen = {}, {}
+  if mods then
+    for t in wml.child_range(mods, "trait") do
+      local n = tostring((female and t.female_name) or t.name or "")
+      if n == "" then n = tostring(t.name or "") end
+      if n ~= "" then
+        local key = n .. "|" .. tostring(t.id or "")
+        if tseen[key] then tseen[key][3] = tseen[key][3] + 1
+        else
+          tseen[key] = { n, tostring(t.description or ""), 1 }
+          traits[#traits + 1] = tseen[key]
+        end
+      end
+    end
+  end
+  if #traits > 0 then
+    head("Особенности")
+    for _, t in ipairs(traits) do
+      add(mk(t[1]) .. (t[3] > 1 and (" ×" .. t[3]) or ""), t[1], t[2] ~= "" and mk(t[2]) or "Описания нет.")
+    end
+  end
+
+  local abs, aseen = {}, {}
+  local ab = wml.get_child(u.__cfg, "abilities")
+  if ab then
+    for i = 1, #ab do
+      local c = ab[i][2]
+      local n = tostring((female and c.female_name) or c.name or "")
+      if n == "" then n = tostring(c.name or "") end
+      if n ~= "" and not aseen[n] then
+        aseen[n] = true
+        abs[#abs + 1] = { n, tostring(c.description or "") }
+      end
+    end
+  end
+  if #abs > 0 then
+    head("Способности")
+    for _, a in ipairs(abs) do add(mk(a[1]), a[1], a[2] ~= "" and mk(a[2]) or "Описания нет.") end
+  end
+  return e
+end
+
+local function slot_details(s, items)
   if #items == 0 then
-    wesnoth.wml_actions.message { speaker = "narrator", image = u.__cfg.image or "wesnoth-icon.png", caption = head, message = "Пока ничего примечательного." }
-    return
+    return s.cap, "<span color='" .. C_DIM .. "'>Пусто.</span>\n\n" .. (SLOT_HELP[s.key] or "")
   end
+  local parts = {}
+  for _, it in ipairs(items) do
+    local p = "<b>" .. mk(it.name) .. "</b>" .. (it.count > 1 and (" ×" .. it.count) or "")
+    if it.temp then p = p .. " <span color='" .. C_DIM .. "'>(" .. (it.temp == "scenario" and "до конца сражения" or "до конца хода") .. ")</span>" end
+    if it.text ~= "" then p = p .. "\n" .. mk(it.text) end
+    parts[#parts + 1] = p
+  end
+  return s.cap, table.concat(parts, "\n\n")
+end
+
+local function slot_image(s, items)
+  local it = items[1]
+  if not it then return s.empty .. "~GS()~O(0.35)~SCALE_INTO(" .. SLOT_IMG .. "," .. SLOT_IMG .. ")" end
+  return (it.icon or s.empty) .. "~SCALE_INTO(" .. SLOT_IMG .. "," .. SLOT_IMG .. ")"
+end
+
+local function slot_caption(s, items)
+  local n = 0
+  for _, it in ipairs(items) do n = n + it.count end
+  if n == 0 then return "<span size='small' color='" .. C_DIM .. "'>" .. s.cap .. "</span>" end
+  return "<span size='small'>" .. s.cap .. (n > 1 and (" ×" .. n) or "") .. "</span>"
+end
+
+-- builds the dialog WML; returns it with the list of stats entries (for the preshow)
+function bfw.doll_wml(u, slots, stats)
+  local function slot_widget(s)
+    local items = slots[s.key]
+    return T.toggle_panel { id = "slot_" .. s.key, definition = "default",
+      T.grid {
+        T.row { T.column { border = "left,right,top", border_size = 4,
+          T.image { id = "slot_" .. s.key .. "_img", definition = "default", label = slot_image(s, items) } } },
+        T.row { T.column { border = "left,right,bottom", border_size = 2,
+          T.label { id = "slot_" .. s.key .. "_cap", definition = "default", use_markup = true, label = slot_caption(s, items) } } } } }
+  end
+  local function column_of(side)
+    local g = T.grid {}
+    for _, s in ipairs(DOLL_SLOTS) do
+      if s.side == side then table.insert(g[2], T.row { T.column { border = "all", border_size = 2, slot_widget(s) } }) end
+    end
+    return g
+  end
+  local bottom = T.grid {}
+  local row
+  local n = 0
+  for _, s in ipairs(DOLL_SLOTS) do
+    if s.side == "B" then
+      if n % 4 == 0 then row = T.row {} table.insert(bottom[2], row) end
+      table.insert(row[2], T.column { border = "all", border_size = 2, slot_widget(s) })
+      n = n + 1
+    end
+  end
+  local portrait = tostring(u.portrait or "")
+  if portrait == "" then portrait = tostring(u.__cfg.image or "wesnoth-icon.png") end
+  portrait = portrait .. "~SCALE_INTO(" .. DOLL_IMG .. "," .. DOLL_IMG .. ")"
+  local centre = T.grid {
+    T.row { T.column { border = "all", border_size = 4, T.image { id = "doll_portrait", definition = "default", label = portrait } } },
+    T.row { T.column { bottom } } }
+  local doll = T.grid { T.row {
+    T.column { vertical_alignment = "top", column_of("L") },
+    T.column { vertical_alignment = "top", centre },
+    T.column { vertical_alignment = "top", column_of("R") } } }
+
+  local sgrid = T.grid {}
+  for i, en in ipairs(stats) do
+    if en.head then
+      table.insert(sgrid[2], T.row { T.column { horizontal_alignment = "left", border = "left,top", border_size = 6,
+        T.label { definition = "default", use_markup = true, label = "<span color='#f5e6c1'><b>" .. en.head .. "</b></span>" } } })
+    else
+      table.insert(sgrid[2], T.row { T.column { horizontal_grow = true, border = "left,right", border_size = 2,
+        T.toggle_panel { id = "st_" .. i, definition = "default",
+          T.grid { T.row { T.column { horizontal_alignment = "left", border = "all", border_size = 6,
+            T.label { definition = "default", use_markup = true, wrap = true, characters_per_line = 44, label = en.line } } } } } } })
+    end
+  end
+
+  local function page(content, id)
+    return T.layer { T.row { grow_factor = 1, T.column { horizontal_grow = true, vertical_grow = true,
+      T.scrollbar_panel { id = id, definition = "default", vertical_scrollbar_mode = "auto", horizontal_scrollbar_mode = "auto",
+        T.definition { T.row { T.column { horizontal_alignment = "left", vertical_alignment = "top", content } } } } } } }
+  end
+
+  local ut = wesnoth.unit_types[u.type]
+  local tname = ut and tostring(ut.name) or u.type
+  local head = "<b>" .. mk(uname(u)) .. "</b>" .. ((tostring(u.name or "") ~= "") and (" — " .. mk(tname)) or "")
+    .. (u.variables.bfw_kills and u.variables.bfw_kills > 0 and ("  <span color='" .. C_DIM .. "'>побед: " .. u.variables.bfw_kills .. "</span>") or "")
+
+  local details = T.grid {
+    T.row { T.column { horizontal_alignment = "left", border = "all", border_size = 6,
+      T.label { id = "det_title", definition = "default", use_markup = true, wrap = true, characters_per_line = 34, label = "<b>Нажмите на ячейку</b>" } } },
+    T.row { T.column { horizontal_alignment = "left", border = "left,right,bottom", border_size = 6,
+      T.label { id = "det_text", definition = "default", use_markup = true, wrap = true, characters_per_line = 34,
+        label = "Нажмите на ячейку вокруг бойца или на строку характеристик, чтобы увидеть, что она даёт." } } },
+    T.row { T.column { horizontal_alignment = "left", border = "all", border_size = 6,
+      T.button { id = "det_action", definition = "default", label = "Передать реликвию" } } } }
+
+  return {
+    definition = "default",
+    T.helptip { id = "tooltip_large" },
+    T.tooltip { id = "tooltip_large" },
+    T.grid {
+      T.row { T.column { horizontal_grow = true, T.grid { T.row {
+        T.column { horizontal_alignment = "left", border = "all", border_size = 6, grow_factor = 1,
+          T.label { id = "doll_head", definition = "default", use_markup = true, wrap = true, label = head } },
+        T.column { border = "all", border_size = 4, T.button { id = "tab_gear", definition = "default", label = "Снаряжение" } },
+        T.column { border = "all", border_size = 4, T.button { id = "tab_stats", definition = "default", label = "Характеристики" } },
+        T.column { border = "all", border_size = 4, T.button { id = "doll_close", definition = "default", label = "Закрыть", return_value = -1 } } } } } },
+      T.row { grow_factor = 1, T.column { horizontal_grow = true, vertical_grow = true, T.grid { T.row { grow_factor = 1,
+        T.column { horizontal_grow = true, vertical_grow = true, grow_factor = 1,
+          T.stacked_widget { id = "doll_pages", definition = "default", page(doll, "doll_scroll"), page(sgrid, "stats_scroll") } },
+        T.column { horizontal_grow = true, vertical_grow = true, vertical_alignment = "top",
+          T.scrollbar_panel { id = "det_scroll", definition = "default", vertical_scrollbar_mode = "auto", horizontal_scrollbar_mode = "never",
+            T.definition { T.row { T.column { horizontal_alignment = "left", vertical_alignment = "top", details } } } } } } } } } }
+  }
+end
+
+-- preshow: slot / stats taps fill the details panel in place; tabs switch the stacked pages
+function bfw.doll_preshow(dialog, u, slots, stats, result)
+  local panels = {}
+  local function select_only(p)
+    for _, q in ipairs(panels) do if q ~= p then q.selected = false end end
+    p.selected = true
+  end
+  local function show(title, text, action)
+    dialog.det_title.label = "<b>" .. mk(title) .. "</b>"
+    dialog.det_text.label = text
+    dialog.det_action.visible = action and true or false
+  end
+  for _, s in ipairs(DOLL_SLOTS) do
+    local p = dialog["slot_" .. s.key]
+    panels[#panels + 1] = p
+    p.on_modified = function()
+      select_only(p)
+      local title, text = slot_details(s, slots[s.key])
+      local can_pass = s.key == "relic" and u.variables.bfw_has_relic and u.valid == "map" and not outsider(u)
+      show(title, text, can_pass)
+    end
+  end
+  for i, en in ipairs(stats) do
+    if not en.head then
+      local p = dialog["st_" .. i]
+      panels[#panels + 1] = p
+      p.on_modified = function()
+        select_only(p)
+        show(en.title or "", en.text or "", false)
+      end
+    end
+  end
+  dialog.det_action.visible = false
+  dialog.det_action.on_button_click = function()
+    result.act = "relic_pass"
+    gui.widget.close(dialog)
+  end
+  local function tab(i)
+    dialog.doll_pages.selected_index = i
+    for _, q in ipairs(panels) do q.selected = false end
+    show(i == 1 and "Снаряжение" or "Характеристики",
+      i == 1 and "Нажмите на ячейку вокруг бойца, чтобы увидеть, что даёт вещь или награда. Тусклая ячейка — пустая."
+        or "Нажмите на строку, чтобы увидеть подробности. Зелёным — лучше, чем у обычного бойца этого типа, красным — хуже.", false)
+    dialog.tab_gear.enabled = i ~= 1
+    dialog.tab_stats.enabled = i ~= 2
+  end
+  dialog.tab_gear.on_button_click = function() tab(1) end
+  dialog.tab_stats.on_button_click = function() tab(2) end
+  tab(1)
+end
+
+-- old message-based view: used only if the gui2 dialog cannot be shown
+local function gear_fallback(u, slots, stats)
+  local items = {}
+  for _, s in ipairs(DOLL_SLOTS) do
+    for _, it in ipairs(slots[s.key]) do items[#items + 1] = { icon = it.icon or s.empty, name = it.name, text = it.text } end
+  end
+  local lines = {}
+  for _, en in ipairs(stats) do
+    lines[#lines + 1] = en.head and ("\n<b>" .. en.head .. "</b>") or en.line
+  end
+  local head = esc(uname(u))
   while true do
-    local opts = {}
-    for _, it in ipairs(items) do opts[#opts + 1] = { image = it.icon, label = esc(it.name) } end
+    local opts = { { image = "icons/book.png", label = "Характеристики" } }
+    for _, it in ipairs(items) do opts[#opts + 1] = { image = it.icon, label = mk(it.name) } end
     opts[#opts + 1] = { label = "Закрыть" }
     local i = gui.get_user_choice({ speaker = "narrator", image = u.__cfg.image or "wesnoth-icon.png", caption = head,
-      message = "Нажмите на вещь, чтобы прочитать, что она даёт." }, opts)
-    local it = items[i]
-    if not it then return end
-    wesnoth.wml_actions.message { speaker = "narrator", image = it.icon, caption = esc(it.name), message = esc(it.text) }
+      message = "Нажмите на строку, чтобы прочитать подробности." }, opts)
+    if i == 1 then
+      wesnoth.wml_actions.message { speaker = "narrator", image = u.__cfg.image or "wesnoth-icon.png", caption = head,
+        message = table.concat(lines, "\n") }
+    else
+      local it = items[i - 1]
+      if not it then return end
+      wesnoth.wml_actions.message { speaker = "narrator", image = it.icon, caption = mk(it.name), message = mk(it.text) }
+    end
+  end
+end
+
+function bfw.gear()
+  undoable()
+  local c = wesnoth.current.event_context
+  local u = c.x1 and wesnoth.units.get(c.x1, c.y1)
+  if not u then return end
+  local slots = doll_items(u)
+  local stats = doll_stats(u)
+  -- the dialog is local to the player; only its outcome is synced (replay/undo safe)
+  local res = wesnoth.sync.evaluate_single(function()
+    local result = {}
+    local ok, err = pcall(gui.show_dialog, bfw.doll_wml(u, slots, stats),
+      function(dialog) bfw.doll_preshow(dialog, u, slots, stats, result) end)
+    if not ok then
+      pcall(wesnoth.log, "error", "BforW «Боец» dialog: " .. tostring(err), true)
+      return { act = "fallback" }
+    end
+    return { act = result.act or "none" }
+  end)
+  local act = res and res.act
+  if act == "relic_pass" then
+    no_undo()
+    bfw.relic_pass()
+  elseif act == "fallback" then
+    gear_fallback(u, slots, stats)
   end
 end
 
@@ -3355,7 +3856,7 @@ function bfw.side_turn_reset()
   clear_marks()
   _str2()
   if wesnoth.current.side == 1 and player_side(1) then
-    -- keeps «Снаряжение и награды» available for items gained before an update / in old saves
+    -- keeps the bfw_gear marks up to date for items gained before an update / in old saves
     for _, u in ipairs(wesnoth.units.find_on_map { side = 1 }) do bfw.mark_gear(u, true) end
     if not no_battle() then
       rivals_start()

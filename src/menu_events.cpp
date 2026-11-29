@@ -649,7 +649,21 @@ void menu_handler::goto_leader(int side_num)
 void menu_handler::unit_description()
 {
 	const unit_map::const_iterator un = current_unit();
-	if(un != pc_.get_units().end()) {
+	if(un == pc_.get_units().end()) {
+		return;
+	}
+
+	// Show this unit's actual stats (HP/MP tooltips with its resistances and movement costs,
+	// traits, abilities, attacks as modified by objects) in the unit list dialog with this one
+	// unit; the type's help page stays one tap away ("Help" button, or "Profile" in the pane).
+	std::vector<unit_const_ptr> one_unit{un.get_shared_ptr()};
+	const auto& dlg = units_dialog::build_unit_list_dialog(one_unit);
+	dlg->set_title(un->name().empty() ? un->type_name().str() : un->name().str())
+		.set_ok_label(translation::dsgettext("wesnoth-lib", "Help"))
+		.set_show_rename(false)
+		.set_show_favorite(false);
+
+	if(dlg->show() && dlg->is_selected()) {
 		help::show_unit_description(*un);
 	}
 }

@@ -237,7 +237,7 @@ local function hint_once(var, u)
   end
 end
 
--- icons for «Снаряжение и награды» (used if bfw.lua's gear_icon asks bfw.gear_icon_ext)
+-- icons for the «Боец» dialog (used if bfw.lua's gear_icon asks bfw.gear_icon_ext)
 function bfw.gear_icon_ext(id)
   if not id then return nil end
   if id:sub(1, 7) == "bfw_bg_" then return "misc/bfw/icons/background.png" end
