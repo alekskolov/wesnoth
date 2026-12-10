@@ -2,10 +2,18 @@
 -- Loaded before bfw.lua; bfw.lua merges it into MOD_EXTRA (AI sides never take these). Do not edit.
 BFW_XLINK = {
   ["Death Squire"] = { "Draug" },
+  ["Drake Arbiter"] = { "Drake Enforcer" },
+  ["Drake Flare"] = { "Inferno Drake" },
+  ["Drake Thrasher"] = { "Drake Warden" },
   ["Dwarvish Miner"] = { "Dwarvish Thunderer" },
+  ["Fire Drake"] = { "Drake Flameheart" },
   ["Goblin Pillager"] = { "Direwolf Rider" },
   ["Javelineer"] = { "Halberdier", "Royal Guard" },
   ["Merman Brawler"] = { "Merman Warrior" },
   ["Ruffian"] = { "Poacher" },
+  ["Saurian Ambusher"] = { "Saurian Javelineer" },
+  ["Saurian Oracle"] = { "Saurian Seer" },
+  ["Saurian Soothsayer"] = { "Saurian Prophet" },
+  ["Saurian Spearthrower"] = { "Saurian Flanker" },
   ["Skeleton Rider"] = { "Chocobone" },
 }

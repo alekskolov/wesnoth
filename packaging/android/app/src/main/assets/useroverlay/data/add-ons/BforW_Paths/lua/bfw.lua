@@ -465,8 +465,23 @@ MOD_EXTRA = {
 function bfw.on_pre_advance()
   local c = wesnoth.current.event_context
   local u = c.x1 and wesnoth.units.get(c.x1, c.y1)
-  if not u or player_side(u.side) then return end
+  if not u then return end
+  if player_side(u.side) then bfw.strip_foreign_hero_types(u) return end
   bfw.strip_mod_options(u)
+end
+
+-- hero types: only the named hero may take them (e.g. Kapou'e's Great Khan, wired for Orcish Ruler under SotBE)
+bfw.HERO_TYPES = { ["BFW Kapoue Great Khan"] = "Kapou'e" }
+function bfw.strip_foreign_hero_types(u)
+  local list = {}
+  for _, t in ipairs(u.advances_to) do
+    if bfw.HERO_TYPES[t] and bfw.HERO_TYPES[t] ~= u.id then list[#list + 1] = t end
+  end
+  -- never strip every option (the unit would fall back to its AMLA)
+  if #list > 0 and #list < #u.advances_to then
+    wesnoth.units.add_modification(u, "object", { silent = true, duration = "scenario",
+      T.effect { apply_to = "remove_advancement", types = table.concat(list, ",") } })
+  end
 end
 
 -- remove every "BFW " option and every mod-enabled mainline option (MOD_EXTRA, incl. the bfw_xlink.lua
@@ -1704,18 +1719,21 @@ local ORDERS = {
       label(e, "подтянут", "#80c0ff")
     end },
   -- grove wardens: roots slow every adjacent enemy until the end of its next turn
+  -- (troll seers carry the same order as «Гул земли»: ability key bfw_view=quake, see order_view below)
   { ability = "bfw_sk_roots", cap = 1, name = "Хватка корней",
     text = "Корни опутывают всех соседних врагов: они замедлены (урон и передвижение вдвое меньше) до конца своего следующего хода. Боец теряет атаку в этот ход.",
     none = "Рядом нет врагов.",
+    views = { quake = { name = "Гул земли", sound = "rumble.ogg", mark = "сбит с ног", color = "#e0b070",
+      text = "Земля уходит из-под ног у всех соседних врагов: они замедлены (урон и передвижение вдвое меньше) до конца своего следующего хода. Боец теряет атаку в этот ход." } },
     targets_any = function(u)
       return #wesnoth.units.find_on_map { T.filter_side { T.enemy_of { side = u.side } }, T.filter_adjacent { id = u.id } } > 0
     end,
-    apply = function(u)
-      sfx("bfw/roots.ogg")
+    apply = function(u, _, o)
+      sfx(o and o.sound or "bfw/roots.ogg")
       for _, e in ipairs(wesnoth.units.find_on_map { T.filter_side { T.enemy_of { side = u.side } }, T.filter_adjacent { id = u.id } }) do
         if not e.status.petrified and not e.status.unslowable then
           e.status.slowed = true
-          label(e, "опутан", "#80ff80")
+          label(e, o and o.mark or "опутан", o and o.color or "#80ff80")
         end
       end
     end },
@@ -1736,6 +1754,13 @@ local ORDERS = {
     end },
 }
 
+-- the order's look for this unit: the bfw_view key of its order ability (e.g. "quake"), or nil
+local function order_view(u, id)
+  for _, ab in ipairs(wml.get_child(u.__cfg, "abilities") or {}) do
+    if type(ab[2]) == "table" and ab[2].id == id and ab[2].bfw_view then return ab[2].bfw_view end
+  end
+end
+
 function bfw.order()
   local c = wesnoth.current.event_context
   local u = c.x1 and wesnoth.units.get(c.x1, c.y1)
@@ -1745,6 +1770,13 @@ function bfw.order()
     if u:matches { ability = cand.ability } then o = cand break end
   end
   if not o then undoable() return end
+  local view = o.views and o.views[order_view(u, o.ability)]
+  if view then
+    local merged = {}
+    for k, v in pairs(o) do merged[k] = v end
+    for k, v in pairs(view) do merged[k] = v end
+    o = merged
+  end
   local used = u.variables.bfw_order_used or 0
   local img = u.__cfg.image or "wesnoth-icon.png"
   local function say_no(text)
@@ -1773,7 +1805,7 @@ function bfw.order()
   end
   u.variables.bfw_order_used = used + 1
   if not o.keep_attack then u.attacks_left = 0 end
-  o.apply(u, target)
+  o.apply(u, target, o)
   hint_once("bfw_hint_orders", u)
 end
 end   -- scope: Orders: shield wall (heavy infantry) and healing burst (drui
