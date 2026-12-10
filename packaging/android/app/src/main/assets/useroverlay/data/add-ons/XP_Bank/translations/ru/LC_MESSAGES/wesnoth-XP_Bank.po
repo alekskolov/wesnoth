@@ -4,7 +4,7 @@ msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: https://bugs.wesnoth.org/\n"
 "POT-Creation-Date: 2021-10-29 09:20 UTC\n"
-"PO-Revision-Date: 2021-10-29 12:23+0300\n"
+"PO-Revision-Date: 2026-12-10 00:00+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "Language: ru\n"
@@ -17,7 +17,7 @@ msgstr ""
 #. [modification]: id=XP_Bank_Mod, type=hybrid
 #: XP_Bank\xpbank_mod.cfg:4
 msgid "XP Bank Mod"
-msgstr "Банк Опыта"
+msgstr "Банк опыта"
 
 #. [modification]: id=XP_Bank_Mod, type=hybrid
 #: XP_Bank\xpbank_mod.cfg:5
@@ -26,175 +26,123 @@ msgid ""
 "\n"
 "made by ForestDragon."
 msgstr ""
-"Дает игрокам возможность вкладывания опыта юнитов в Банк Опыта, и давать этот опыт другим юнитам. Этот мод полезен чтобы быстро продвигать юнитов, забирать опыт с ветеранов (которым он не так нужен как юнитам низкого уровня) и раненых юнитов близких к продвижению.\n"
+"Позволяет вкладывать ОП бойцов в Банк опыта и передавать их другим бойцам. Это помогает быстро повышать уровень бойцов, забирать опыт, который впустую копят бойцы высокого уровня, и спасать опыт бойца, которому грозит гибель.\n"
 "\n"
-"мод сделал ForestDragon."
+"Автор мода — ForestDragon."
 
 #. [checkbox]: id=XP_bank_advance_filter
 #: XP_Bank\xpbank_mod.cfg:35
 msgid "XP bank: is advancement filter enabled by default?"
-msgstr "Включен ли фильтр продвижения по умолчанию?"
+msgstr "Банк опыта: включить фильтр повышения уровня по умолчанию?"
 
 #. [checkbox]: id=XP_bank_advance_filter
 #: XP_Bank\xpbank_mod.cfg:36
-msgid ""
-"whether the option of choosing between advancing a unit and storing all of "
-"his experience is turned on by default."
-msgstr ""
-"если эта опция включена, то по умолчанию если если юнит продвигается, то "
-"весь его опыт переходит в банк (эту опцию можно включать выключать во время "
-"игры)"
+msgid "whether the option of choosing between advancing a unit and storing all of his experience is turned on by default."
+msgstr "Если включено, то при повышении уровня бойца по умолчанию предлагается выбор: повысить его как обычно или перевести весь его опыт в банк (эту настройку можно менять во время игры)."
 
 #. [slider]: id=XP_bank_start
 #: XP_Bank\xpbank_mod.cfg:44
 msgid "XP bank head-start"
-msgstr "Начальный опыт в банке"
+msgstr "Стартовый запас в банке опыта"
 
 #. [slider]: id=XP_bank_start
 #: XP_Bank\xpbank_mod.cfg:45
 msgid "you get some exp in your bank at the beginning."
-msgstr ""
-"вы получаете опыт в банке в начале боя (в кампаниях только на первом "
-"сценарии)"
+msgstr "В начале боя в банке уже есть немного ОП (в кампаниях — только в первом сценарии)."
 
 #. [message]: speaker=narrator
 #. [set_menu_item]: id=xpbank
-#: XP_Bank\xpbank_mod.cfg:166 XP_Bank\xpbank_mod.cfg:297
-#: XP_Bank\xpbank_mod.cfg:147 XP_Bank\xpbank_mod.cfg:99
+#: XP_Bank\xpbank_mod.cfg:166 XP_Bank\xpbank_mod.cfg:297 XP_Bank\xpbank_mod.cfg:147 XP_Bank\xpbank_mod.cfg:99
 msgid "XP bank"
-msgstr "Банк Опыта"
+msgstr "Банк опыта"
 
 #. [message]: speaker=narrator
 #: XP_Bank\xpbank_mod.cfg:148
 msgid "you have currently $exp_stored_$side_number| exp stored in the bank."
-msgstr "У вас сейчас $exp_stored_$side_number| опыта в банке"
+msgstr "Сейчас в банке $exp_stored_$side_number| ОП."
 
 #. [option]
 #: XP_Bank\xpbank_mod.cfg:153
 msgid "Return To Game"
-msgstr "Вернутся к игре"
+msgstr "Вернуться к игре"
 
 #. [option]
 #: XP_Bank\xpbank_mod.cfg:161
 msgid "Deposit from this unit"
-msgstr "Внести опыт этого юнита в банк"
+msgstr "Внести ОП этого бойца"
 
 #. [message]: speaker=narrator
 #: XP_Bank\xpbank_mod.cfg:168
-msgid ""
-"Type in the amount of exp to deposit, type 0 if you dont want to deposit any"
-" exp from this unit. there is currently $exp_stored_$side_number| exp in the"
-" bank. this unit currently has $exp_unit.experience| experience. (note: if "
-"you type in more xp than the unit has, nothing will happen)"
-msgstr ""
-"Напишите количество опыта которое вы хотите вложить, пишите 0 если не хотите"
-" вкладывать опыт. Сейчас в банке $exp_stored_$side_number| опыта, у юнита "
-"$exp_unit.experience| опыта. (если вы напишите больше опыта чем есть у "
-"юнита, ничего не произойдет)"
+msgid "Type in the amount of exp to deposit, type 0 if you dont want to deposit any exp from this unit. there is currently $exp_stored_$side_number| exp in the bank. this unit currently has $exp_unit.experience| experience. (note: if you type in more xp than the unit has, nothing will happen)"
+msgstr "Введите, сколько ОП внести в банк, или 0, если не хотите ничего вносить от этого бойца. Сейчас в банке $exp_stored_$side_number| ОП, у бойца — $exp_unit.experience| ОП. (Если ввести больше, чем есть у бойца, ничего не произойдёт.)"
 
 #. [option]
 #: XP_Bank\xpbank_mod.cfg:224
 msgid "Deposit All"
-msgstr "Внести опыт всех юнитов"
+msgstr "Внести ОП всех бойцов"
 
 #. [option]
 #: XP_Bank\xpbank_mod.cfg:292
 msgid "Withdraw"
-msgstr "Дать юниту опыт с банка"
+msgstr "Снять ОП для бойца"
 
 #. [message]: speaker=narrator
 #: XP_Bank\xpbank_mod.cfg:299
-msgid ""
-"Type in the amount of exp to withdraw, type 0 if you dont want to withdraw "
-"exp to this unit. there is currently $exp_stored_$side_number| exp in the "
-"bank (note: if you type in more xp than there is in the bank, nothing will "
-"happen)"
-msgstr ""
-"Напишите количество опыта которое вы хотите дать юниту, пишите 0 если не "
-"хотите вкладывать опыт. Сейчас в банке $exp_stored_$side_number| опыта (если"
-" вы напишите больше опыта чем есть в банке, ничего не произойдет)"
+msgid "Type in the amount of exp to withdraw, type 0 if you dont want to withdraw exp to this unit. there is currently $exp_stored_$side_number| exp in the bank (note: if you type in more xp than there is in the bank, nothing will happen)"
+msgstr "Введите, сколько ОП снять из банка для этого бойца, или 0, если не хотите ничего снимать. Сейчас в банке $exp_stored_$side_number| ОП. (Если ввести больше, чем есть в банке, ничего не произойдёт.)"
 
 #. [option]
 #: XP_Bank\xpbank_mod.cfg:359
-msgid ""
-"(currently set to <span color='#cccc33'>$advance_filter_$side_number|</span>"
-" for your side) Toggle advancement filtering (whether you want to see the "
-"option to either level up a unit, or deposit it's exp before leveling up)"
-msgstr ""
-"(сейчас эта настройка стоит на <span "
-"color='#cccc33'>$advance_filter_$side_number|</span> для вашей стороны)  "
-"Включить/выключить фильтрирование при продвижении (когда юнит продвигается "
-"то вы можете выбрать между продвижением как обычно и вкладыванием всего его "
-"опыта в банк)"
+msgid "(currently set to <span color='#cccc33'>$advance_filter_$side_number|</span> for your side) Toggle advancement filtering (whether you want to see the option to either level up a unit, or deposit it's exp before leveling up)"
+msgstr "(сейчас для вашей стороны: <span color='#cccc33'>$advance_filter_$side_number|</span>) Включить/выключить фильтр повышения уровня (предлагать ли перед повышением выбор: повысить уровень бойца или внести весь его опыт в банк)"
 
 #. [set_menu_item]: id=send_xp
 #: XP_Bank\xpbank_mod.cfg:385
 msgid "Send some xp to this side"
-msgstr "Отправить опыт этой стороне"
+msgstr "Отправить ОП этой стороне"
 
 #. [message]: speaker=narrator
-#: XP_Bank\xpbank_mod.cfg:419 XP_Bank\xpbank_mod.cfg:459
-#: XP_Bank\xpbank_mod.cfg:466 XP_Bank\xpbank_mod.cfg:494
+#: XP_Bank\xpbank_mod.cfg:419 XP_Bank\xpbank_mod.cfg:459 XP_Bank\xpbank_mod.cfg:466 XP_Bank\xpbank_mod.cfg:494
 msgid "XP Bank"
-msgstr "Банк Опыта"
+msgstr "Банк опыта"
 
 #. [message]: speaker=narrator
 #: XP_Bank\xpbank_mod.cfg:422
-msgid ""
-"Type in the amount of exp to send to side $this_leader.side|, type 0 if you "
-"dont want to send any exp to this side. there is currently "
-"$exp_stored_$side_number| exp in your the bank, and there is currently "
-"$exp_stored_[$thisleader.side]| exp in your ally's bank. (note: if you type "
-"in more xp than there is in your bank, nothing will happen)"
-msgstr ""
-"Напишите количество опыта которое вы хотите отправить, пишите 0 если не "
-"хотите отправлять. Сейчас в вашем банке $exp_stored_$side_number| опыта, и "
-"$exp_stored_[$thisleader.side]| exp опыта в банке союзника (если вы напишите"
-" больше опыта чем есть в банке, ничего не произойдет)"
+msgid "Type in the amount of exp to send to side $this_leader.side|, type 0 if you dont want to send any exp to this side. there is currently $exp_stored_$side_number| exp in your the bank, and there is currently $exp_stored_[$thisleader.side]| exp in your ally's bank. (note: if you type in more xp than there is in your bank, nothing will happen)"
+msgstr "Введите, сколько ОП отправить стороне $this_leader.side|, или 0, если не хотите ничего отправлять. Сейчас в вашем банке $exp_stored_$side_number| ОП, в банке союзника — $exp_stored_[$thisleader.side]| ОП. (Если ввести больше, чем есть в вашем банке, ничего не произойдёт.)"
 
 #. [message]: speaker=narrator
 #: XP_Bank\xpbank_mod.cfg:462
 msgid "You have sent player $thisleader.side| $exp_send| xp."
-msgstr "Вы отправили игроку $thisleader.side| $exp_send| опыта."
+msgstr "Вы отправили игроку $thisleader.side| $exp_send| ОП."
 
 #. [message]: speaker=narrator
 #: XP_Bank\xpbank_mod.cfg:469
 msgid " Player $side_number| has sent you $exp_send| xp."
-msgstr "Игрок $side_number| отправил вам $exp_send| опыта"
+msgstr " Игрок $side_number| отправил вам $exp_send| ОП."
 
 #. [message]: speaker=narrator
 #: XP_Bank\xpbank_mod.cfg:497
-msgid ""
-"Do you want $unit.name| the $unit.type| to level up as usual, or deposit all"
-" his/her exp to prevent him/her from doing so to save the exp for something "
-"else?"
-msgstr ""
-"Вы хотите чтобы $unit.name| ($unit.type|) продвинулся как обычно, или чтобы "
-"весь его опыт был вложен в банк вместо продвижения? (чтобы копить опыт на "
-"потом)"
+msgid "Do you want $unit.name| the $unit.type| to level up as usual, or deposit all his/her exp to prevent him/her from doing so to save the exp for something else?"
+msgstr "Повысить уровень бойца $unit.name| ($unit.type|) как обычно или внести весь его опыт в банк, чтобы отложить повышение и сберечь ОП на другое?"
 
 #. [option]
 #: XP_Bank\xpbank_mod.cfg:500
 msgid "Level up"
-msgstr "Продвинуть Юнита"
+msgstr "Повысить уровень"
 
 #. [option]
 #: XP_Bank\xpbank_mod.cfg:507
 msgid "Deposit all of the unit's exp"
-msgstr "Вложить весь опыт юнита в банк"
+msgstr "Внести в банк все ОП бойца"
 
 #: XP_Bank/xpbank_mod.cfg:0
-msgid ""
-"Whether the option of choosing between advancing a unit and storing all of "
-"his experience is turned on by default."
-msgstr ""
-"Если включено, то при повышении уровня бойца по умолчанию предлагается "
-"выбор: повысить его как обычно или перевести весь его опыт в банк (эту "
-"настройку можно менять во время игры)."
+msgid "Whether the option of choosing between advancing a unit and storing all of his experience is turned on by default."
+msgstr "Если включено, то при повышении уровня бойца по умолчанию предлагается выбор: повысить его как обычно или перевести весь его опыт в банк (эту настройку можно менять во время игры)."
 
 #: XP_Bank/xpbank_mod.cfg:0
 msgid "XP bank: allow sending xp to allies?"
-msgstr "Банк опыта: разрешить отправлять опыт союзникам?"
+msgstr "Банк опыта: разрешить отправлять ОП союзникам?"
 
 #: XP_Bank/xpbank_mod.cfg:0
 msgid ""
@@ -202,12 +150,55 @@ msgid ""
 "\n"
 "NOTE: it is not recommended to enable this in singleplayer since AI sides are not able to use the mod."
 msgstr ""
-"Опыт можно отправлять союзникам через меню на союзном лидере (правая кнопка или долгое нажатие).\n"
+"ОП можно отправлять союзникам через меню на союзном лидере (долгое нажатие или правый щелчок).\n"
 "\n"
 "Внимание: в одиночной игре включать не рекомендуется — стороны под управлением ИИ не умеют пользоваться банком."
 
 #: XP_Bank/xpbank_mod.cfg:0
 msgid "You get some exp in your bank at the beginning."
-msgstr ""
-"В начале боя в банке уже есть немного опыта (в кампаниях — только в первом "
-"сценарии)."
+msgstr "В начале боя в банке уже есть немного ОП (в кампаниях — только в первом сценарии)."
+
+#. commented out in xpbank_mod.cfg; not shown in game
+#: XP_Bank/xpbank_mod.cfg:14
+msgid "XP bank looting enabled"
+msgstr "Банк опыта: включить трофейный опыт"
+
+#. commented out in xpbank_mod.cfg; not shown in game
+#: XP_Bank/xpbank_mod.cfg:15
+msgid "When killing an enemy , the killer's side get a percentage of the defeated unit's exp as stored exp for themselves."
+msgstr "Сторона, чей боец убил врага, получает в свой банк часть ОП побеждённого бойца."
+
+#. commented out in xpbank_mod.cfg; not shown in game
+#: XP_Bank/xpbank_mod.cfg:20
+msgid "XP bank prevent almost defeated side to defy"
+msgstr "Банк опыта: запрет для почти разбитой стороны"
+
+#. commented out in xpbank_mod.cfg; not shown in game
+#: XP_Bank/xpbank_mod.cfg:21
+msgid "players cannot deposit/withdraw exp while there is an enemy unit next to their leader, mostly to prevent players that are about to lose from being able to give it all to their units, thus having the victorious side gain nothing"
+msgstr "Игрок не может вносить и снимать ОП, пока рядом с его лидером стоит вражеский боец. Так проигрывающий не сможет в последний момент раздать весь опыт своим бойцам, оставив победителя ни с чем."
+
+#. commented out in xpbank_mod.cfg; not shown in game
+#: XP_Bank/xpbank_mod.cfg:29
+msgid "XP bank looting"
+msgstr "Трофейный опыт"
+
+#. commented out in xpbank_mod.cfg; not shown in game
+#: XP_Bank/xpbank_mod.cfg:30
+msgid "The percentage of XP stolen."
+msgstr "Доля ОП, которую забирает победитель (в процентах)."
+
+#. commented out in xpbank_mod.cfg; not shown in game
+#: XP_Bank/xpbank_mod.cfg:268
+msgid "sorry, but this unit doesn't have this much exp."
+msgstr "Увы, у этого бойца нет столько ОП."
+
+#. commented out in xpbank_mod.cfg; not shown in game
+#: XP_Bank/xpbank_mod.cfg:433
+msgid "sorry, but you only have $exp_stored_$side_number| exp in your bank."
+msgstr "Увы, в вашем банке всего $exp_stored_$side_number| ОП."
+
+#. commented out in xpbank_mod.cfg; not shown in game
+#: XP_Bank/xpbank_mod.cfg:544
+msgid " Player $side_number| has sent player $exp_stored[$thisleader.side]| $exp_send| xp."
+msgstr " Игрок $side_number| отправил игроку $exp_stored[$thisleader.side]| $exp_send| ОП."

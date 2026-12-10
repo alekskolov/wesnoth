@@ -14,8 +14,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
-"n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 "X-Generator: Poedit 3.4.2\n"
 
 #. [campaign]: id=The_Hammer_of_Thursagan
@@ -33,7 +32,7 @@ msgstr "МТ"
 #. [campaign]: id=The_Hammer_of_Thursagan
 #: data/campaigns/The_Hammer_of_Thursagan/_main.cfg:42
 msgid "1x enemies"
-msgstr ""
+msgstr "1x врагов"
 
 #. [campaign]: id=The_Hammer_of_Thursagan
 #: data/campaigns/The_Hammer_of_Thursagan/_main.cfg:42
@@ -43,7 +42,7 @@ msgstr "Лёгкий"
 #. [campaign]: id=The_Hammer_of_Thursagan
 #: data/campaigns/The_Hammer_of_Thursagan/_main.cfg:43
 msgid "2x enemies"
-msgstr ""
+msgstr "2x врагов"
 
 #. [campaign]: id=The_Hammer_of_Thursagan
 #: data/campaigns/The_Hammer_of_Thursagan/_main.cfg:43
@@ -53,53 +52,36 @@ msgstr "Средний"
 #. [campaign]: id=The_Hammer_of_Thursagan
 #: data/campaigns/The_Hammer_of_Thursagan/_main.cfg:44
 msgid "3x enemies"
-msgstr ""
+msgstr "3x врагов"
 
 #. [campaign]: id=The_Hammer_of_Thursagan
 #: data/campaigns/The_Hammer_of_Thursagan/_main.cfg:44
 msgid "Hard"
-msgstr ""
+msgstr "Сложный"
 
 #. [campaign]: id=The_Hammer_of_Thursagan
 #: data/campaigns/The_Hammer_of_Thursagan/_main.cfg:45
 msgid "4x enemies"
-msgstr ""
+msgstr "4x врагов"
 
 #. [campaign]: id=The_Hammer_of_Thursagan
 #: data/campaigns/The_Hammer_of_Thursagan/_main.cfg:45
 msgid "Deadly"
-msgstr ""
+msgstr "Смертельный"
 
 #. [campaign]: id=The_Hammer_of_Thursagan
 #: data/campaigns/The_Hammer_of_Thursagan/_main.cfg:47
-#, fuzzy
-#| msgid ""
-#| "In the first years of the Northern Alliance, an expedition from Knalga "
-#| "seeks out their kin at Kal Kartha and to learn the fate of the legendary "
-#| "Hammer of Thursagan. The perils of their journey through the wild "
-#| "Northern Lands, though great, pale beside the evil they will face at its "
-#| "end.\n"
-#| "\n"
 msgid ""
-"In the first years of the Northern Alliance, an expedition from Knalga seeks "
-"out their kin at Kal Kartha and to learn the fate of the legendary Hammer of "
-"Thursagan. The perils of their journey through the wild Northlands, though "
-"great, pale beside the evil they will face at its end.\n"
+"In the first years of the Northern Alliance, an expedition from Knalga seeks out their kin at Kal Kartha and to learn the fate of the legendary Hammer of Thursagan. The perils of their journey through the wild Northlands, though great, pale beside the evil they will face at its end.\n"
 "\n"
 msgstr ""
-"В первые годы Северного Альянса экспедиция из Кналга искала своих "
-"родственников в Кал Картха и хотела выяснить судьбу легендарного Молота "
-"Турсагана. Опасности, подстерегавшие во время их путешествия через дикие "
-"Северные Земли были огромными, но незначительными по сравнению с тем злом, с "
-"которым они столкнулись в конце.\n"
+"В первые годы Северного Альянса экспедиция из Кналга отправляется на поиски сородичей в Кал Картха, чтобы узнать судьбу легендарного Молота Турсагана. Опасности их пути через дикие Северные земли велики, но меркнут перед злом, что ждёт их в конце.\n"
 "\n"
 
 #. [campaign]: id=The_Hammer_of_Thursagan
 #: data/campaigns/The_Hammer_of_Thursagan/_main.cfg:49
-#, fuzzy
-#| msgid "(Intermediate level, 8 scenarios.)"
 msgid "(Intermediate level, 9 scenarios.)"
-msgstr "(Средний уровень сложности, 8 сценариев.)"
+msgstr "(Средний уровень сложности, 9 сценариев.)"
 
 #. [about]
 #: data/campaigns/The_Hammer_of_Thursagan/_main.cfg:52
@@ -142,34 +124,34 @@ msgstr "Гном в маске"
 #. [achievement]: id=gryphon_hunter
 #: data/campaigns/The_Hammer_of_Thursagan/achievements.cfg:8
 msgid "Gryphon Hunter"
-msgstr ""
+msgstr "Охотник на грифонов"
 
 #. [achievement]: id=gryphon_hunter
 #: data/campaigns/The_Hammer_of_Thursagan/achievements.cfg:9
 msgid "Capture every gryphon in <i>High Pass</i>."
-msgstr ""
+msgstr "Поймайте всех грифонов в сценарии <i>Высокий Проход</i>."
 
 #. [achievement]: id=conqueror_of_the_forest
 #: data/campaigns/The_Hammer_of_Thursagan/achievements.cfg:16
 msgid "Conqueror of the Forest"
-msgstr ""
+msgstr "Покоритель леса"
 
 #. [achievement]: id=conqueror_of_the_forest
 #: data/campaigns/The_Hammer_of_Thursagan/achievements.cfg:17
 msgid "Defeat an enemy leader in <i>Forbidden Forest</i>."
-msgstr ""
+msgstr "Победите вражеского лидера в сценарии <i>Запретный лес</i>."
 
 #. [achievement]: id=new_thursagan
 #: data/campaigns/The_Hammer_of_Thursagan/achievements.cfg:23
-#, fuzzy
-#| msgid "The Hammer of Thursagan"
 msgid "New Thursagan"
-msgstr "Молот Турсагана"
+msgstr "Новый Турсаган"
 
 #. [achievement]: id=new_thursagan
 #: data/campaigns/The_Hammer_of_Thursagan/achievements.cfg:24
 msgid "Complete <i>The Underlevels</i> on the hardest difficulty."
 msgstr ""
+"Пройдите сценарий <i>Нижние подземелья</i> на самом высоком уровне "
+"сложности."
 
 #. [scenario]: id=01_At_the_East_Gate
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/01_At_the_East_Gate.cfg:5
@@ -184,14 +166,15 @@ msgid ""
 "preoccupied with rebuilding what had been broken by the long orcish "
 "occupation. But soon enough they prospered once again. The dwarves began "
 "mining their past for inspiration to rebuild Knalga even greater than "
-"before, and began also reaching out for contact with their scattered kinfolk."
+"before, and began also reaching out for contact with their scattered "
+"kinfolk."
 msgstr ""
 "В первые годы после основания Северного Альянса гномы Кналга и люди Гномьих "
 "Врат были всецело заняты восстановлением того, что было разрушено за время "
 "длительного владычества орков. Но вскоре они снова стали процветать. Гномы "
-"засучили рукава и принялись изучать свою историю, чтобы перестроить Кналга и "
-"сделать государство ещё крепче, чем раньше. Они стали восстанавливать связи "
-"со своими разбросанными по всему миру родственниками."
+"засучили рукава и принялись изучать свою историю, чтобы перестроить Кналга и"
+" сделать государство ещё крепче, чем раньше. Они стали восстанавливать связи"
+" со своими разбросанными по всему миру родственниками."
 
 #. [part]
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/01_At_the_East_Gate.cfg:28
@@ -208,12 +191,16 @@ msgstr ""
 
 #. [side]: type=Orcish Warrior, id=Bashnark
 #. [side]: id=leader{SIDE}, type={TYPE}
-#. this is the same clan name as the orcs who show up in S08, helping to explain how the cloak-pin made it all the way to Knalga. "Withervein" refers to poison.
-#. this is the same clan name as the orcs who you fought in S01, helping to explain how the cloak-pin made it all the way to Knalga. "Withervein" refers to poison.
+#. this is the same clan name as the orcs who show up in S08, helping to
+#. explain how the cloak-pin made it all the way to Knalga. "Withervein"
+#. refers to poison.
+#. this is the same clan name as the orcs who you fought in S01, helping to
+#. explain how the cloak-pin made it all the way to Knalga. "Withervein"
+#. refers to poison.
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/01_At_the_East_Gate.cfg:52
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/08_The_Siege_of_Kal_Kartha.cfg:41
 msgid "Clan Withervein"
-msgstr ""
+msgstr "Клан Иссохшей Жилы"
 
 #. [side]: type=Orcish Warrior, id=Bashnark
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/01_At_the_East_Gate.cfg:57
@@ -236,17 +223,14 @@ msgstr ""
 
 #. [message]: speaker=Bashnark
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/01_At_the_East_Gate.cfg:106
-#, fuzzy
-#| msgid ""
-#| "We are the true orcs, not the weaklings who ally with human-worms and "
-#| "stinky-midgets like you. You will be meat for our wolves."
 msgid ""
-"We are the true orcs, not the weaklings who ally with human-worms and stinky-"
-"midgets like you. Come out of your hole and fight us or we will burn your "
-"fields to ash!"
+"We are the true orcs, not the weaklings who ally with human-worms and "
+"stinky-midgets like you. Come out of your hole and fight us or we will burn "
+"your fields to ash!"
 msgstr ""
-"Мы — истинные орки, а не слабаки, которые объединяются с земляными червяками "
-"и вонючими карликами вроде вас. Вы будете мясом для наших волков."
+"Мы — истинные орки, а не слабаки, что якшаются с людишками-червяками и "
+"вонючими карликами вроде вас. Вылезайте из своей норы и деритесь, или мы "
+"сожжём ваши поля дотла!"
 
 #. [objective]: condition=win
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/01_At_the_East_Gate.cfg:115
@@ -261,29 +245,22 @@ msgstr "Смерть Айглондура"
 #. [message]: speaker=unit
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/01_At_the_East_Gate.cfg:143
 msgid "Rarrrggh..."
-msgstr ""
+msgstr "Ррррааргх..."
 
 #. [message]: speaker=second_unit
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/01_At_the_East_Gate.cfg:150
-#, fuzzy
-#| msgid ""
-#| "What is this? Their vanquished leader wears a cloak-pin of dwarvish make. "
-#| "And it bears a loremaster’s emblem. Why would an orc be carrying "
-#| "metalwork of dwarvish make?"
 msgid ""
 "What is this? Their vanquished leader wears a cloak-pin of dwarvish make. "
 "And it bears a loremaster’s emblem."
 msgstr ""
-"Что это? На плаще их побежденного вожака булавка гномьей работы. На ней "
-"эмблема хранителя знаний. Почему орк мог бы носить металл, изготовленный "
-"гномом?"
+"Что это? На плаще их поверженного вожака — застёжка гномьей работы. И на ней"
+" знак хранителя знаний."
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/01_At_the_East_Gate.cfg:154
 msgid "The maker’s mark is strange to me. We had best consult the lord Hamel."
 msgstr ""
-"Знак создателя выглядит довольно странным. Самое лучшее, что мы можем "
-"сделать, это посоветоваться с Лордом Хамелем."
+"Знак мастера мне незнаком. Лучше всего посоветоваться с Конунгом Хамелем."
 
 #. [scenario]: id=02_Reclaiming_the_Past
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/02_Reclaiming_the_Past.cfg:9
@@ -292,21 +269,15 @@ msgstr "Возвращаясь к прошлому"
 
 #. [part]
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/02_Reclaiming_the_Past.cfg:27
-#, fuzzy
-#| msgid ""
-#| "Following the victory against the orcs, Aiglondur was summoned to the "
-#| "audience hall of Hamel, lord of Knalga and Lord Companion of the Northern "
-#| "Alliance. Beside the dais stood a stranger in the robes of the Order of "
-#| "Loremasters..."
 msgid ""
 "Following the victory against the orcs, Aiglondur was summoned to the "
 "audience hall of Hamel, Lord of Knalga and Lord Companion of the Northern "
 "Alliance. Beside the dais stood a stranger in the robes of the Order of "
 "Loremasters..."
 msgstr ""
-"После победы над орками Айглондур предстал перед Хамелем, повелителем Кналга "
-"и Лордом-Компаньоном Северного Альянса. За помостом стоял незнакомец в "
-"одежде Ордена Хранителей Знания..."
+"После победы над орками Айглондура призвали в чертог Хамеля, Конунга Кналга "
+"и Лорда-Компаньона Северного Альянса. Возле помоста стоял незнакомец в "
+"одеянии Ордена Хранителей Знаний..."
 
 #. [side]: type=Dwarvish Lord, id=Hamel
 #. [side]: type=Orcish Warrior, id=Marth-Tak
@@ -325,44 +296,35 @@ msgstr "Хамель"
 
 #. [message]: speaker=Hamel
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/02_Reclaiming_the_Past.cfg:96
-#, fuzzy
-#| msgid ""
-#| "Aiglondur, the news ye bring is disturbing, for all it seems a small "
-#| "thing. I make known to ye Angarthing, loremaster in training."
 msgid ""
 "Aiglondur, what ye ha’ found is disturbing, for all it seems a small thing. "
 "I make known to ye Angarthing, loremaster in training, who recognized the "
 "mark on it."
 msgstr ""
-"Айглондур, нас обеспокоило то, что вы нашли, хотя казалось бы, какой пустяк! "
-"Я представляю тебе Ангартинга, соискателя-хранителя знаний."
+"Айглондур, то, что ты нашёл, тревожит, хоть с виду это и сущая безделица. "
+"Представляю тебе Ангартинга, ученика хранителя знаний, — это он узнал знак "
+"на застёжке."
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/02_Reclaiming_the_Past.cfg:101
-#, fuzzy
-#| msgid ""
-#| "As you know, the mark on this cloak-pin is that of our ancient kin at Kal "
-#| "Kartha in the high mountains. That an orc should come to possess this is "
-#| "troubling, for no orc should know even that loremasters exist, let alone "
-#| "come near enough to one to get this."
 msgid ""
 "The mark on this cloak-pin is that of our kin at Kal Kartha in the eastern "
 "hills, from whom we’ve heard nothing since before Tallin broke the orcish "
-"occupation of Knalga. It troubles us that an orc should have come to possess "
-"it; no outsider should know even that loremasters exist, let alone come near "
-"enough one to get this."
+"occupation of Knalga. It troubles us that an orc should have come to possess"
+" it; no outsider should know even that loremasters exist, let alone come "
+"near enough one to get this."
 msgstr ""
-"Как вы все знаете, на этом плаще знак наших древних родственников из Кал "
-"Картха в высоких горах. Нас беспокоит то, что орк смог завладеть этим "
-"плащом, ни один орк не должен знать, что существуют хранители знаний, не "
-"говоря уже о том, чтобы подойти настолько близко, чтобы взять эту вещь."
+"Это знак наших сородичей из Кал Картха, что в восточных холмах. Вестей от "
+"них не было ещё с той поры, когда Кналга томилась под властью орков, — "
+"задолго до того, как Таллин её освободил. Нас тревожит, что эта вещь "
+"оказалась у орка: ни один чужак не должен даже знать о существовании "
+"хранителей знаний, не то что подобраться к одному из них так близко, чтобы "
+"её добыть."
 
 #. [message]: speaker=Hamel
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/02_Reclaiming_the_Past.cfg:106
-#, fuzzy
-#| msgid "Has some grave ill become of Kal Kartha?"
 msgid "I fear some grave ill may have become Kal Kartha."
-msgstr "Какая-то тяжёлая болезнь поразила Кал Картха?"
+msgstr "Боюсь, на Кал Картха обрушилась какая-то тяжкая беда."
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/02_Reclaiming_the_Past.cfg:111
@@ -372,8 +334,8 @@ msgid ""
 "centuries ago."
 msgstr ""
 "И я боюсь за молот Турсагана. Наши сородичи в Кал Картха хранили его с тех "
-"самых пор, как один из героев их племени нашёл его в Огненных Пещерах, много "
-"столетий назад."
+"самых пор, как один из героев их племени нашёл его в Огненных Пещерах, много"
+" столетий назад."
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/02_Reclaiming_the_Past.cfg:116
@@ -382,24 +344,16 @@ msgstr "Молот Турсагана?"
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/02_Reclaiming_the_Past.cfg:121
-#, fuzzy
-#| msgid ""
-#| "Aye. The very tool with which our greatest runesmith made the Sceptre of "
-#| "Fire. But it is ancient, far older than Thursagan; he was but the last to "
-#| "wield it, and our oldest histories hint that this very hammer was used to "
-#| "forge the dwarves themselves in the heart of the deepest forges beneath "
-#| "Kal Kartha."
 msgid ""
 "Aye. The very tool with which our greatest runesmith made the Sceptre of "
 "Fire. But it is ancient, far older than Thursagan; he was but the last to "
 "wield it, and our oldest histories hint that this very hammer was used to "
 "forge the dwarves themselves in the heart of the earth."
 msgstr ""
-"Ага. Это тот самый инструмент, с помощью которого наш великий мастер рун "
-"сделал Огненный Скипетр. Очень древний, намного старше Турсагана; он "
-"последний, кто работал с помощью него, и наши старейшие легенды намекают на "
-"то, что этот самый молот использовался для ковки самих гномов в сердце "
-"глубочайших кузниц под Кал Картха."
+"Да. Тот самый инструмент, которым наш величайший мастер рун сотворил "
+"Огненный Скипетр. Но Молот древний, куда древнее Турсагана; тот лишь "
+"последним держал его в руках. А наши старейшие летописи намекают, что именно"
+" этим молотом были выкованы сами гномы в сердце земли."
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/02_Reclaiming_the_Past.cfg:126
@@ -412,38 +366,30 @@ msgstr ""
 
 #. [message]: speaker=Hamel
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/02_Reclaiming_the_Past.cfg:131
-#, fuzzy
-#| msgid ""
-#| "When Thursagan burned to death with his hand on the Hammer, all the "
-#| "runemasters and arcanisters then living — all those who had sworn to the "
-#| "craft and bound themselves to the power o’ the Hammer — dropped dead "
-#| "without a mark on them, all struck down at the same moment. Their craft "
-#| "secrets died with them. That is why there are nae runesmiths among the "
-#| "dwarves today, and sorely we miss them."
 msgid ""
 "Because when Thursagan burned to death with his hand on the Hammer, all the "
 "runemasters and arcanisters then living — all those who had sworn to the "
-"craft and bound themselves to the power o’ the Hammer — dropped dead without "
-"a mark on them, all struck down at the same moment. Their craft secrets died "
-"with them. That is why there are nae runesmiths among the Dwarves today, and "
-"sorely we miss them."
+"craft and bound themselves to the power o’ the Hammer — dropped dead without"
+" a mark on them, all struck down at the same moment. Their craft secrets "
+"died with them. That is why there are nae runesmiths among the Dwarves "
+"today, and sorely we miss them."
 msgstr ""
-"Когда Турсаган сгорел заживо с Молотом в руках, все жившие тогда мастера рун "
-"и чародеи — все, кто принёс клятву своему ремеслу и связал себя с силой "
-"Молота — без единой царапины упали замертво в одно мгновение. Таинства их "
-"ремесла погибли вместе с ними. Поэтому сейчас и нет никаких мастеров рун "
-"среди гномов, и нам очень их недостаёт."
+"Потому что, когда Турсаган сгорел заживо, держа руку на Молоте, все жившие "
+"тогда мастера рун и чародеи — все, кто принёс клятву ремеслу и связал себя с"
+" силой Молота, — разом пали замертво, без единой отметины на теле. Тайны их "
+"ремесла умерли вместе с ними. Вот почему средь гномов нынче нет мастеров "
+"рун, и горько нам их недостаёт."
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/02_Reclaiming_the_Past.cfg:136
 msgid ""
 "That is what is said, my lord Hamel, and it is true. Except this; the Order "
-"of Loremasters has given me leave to reveal that the craft secrets were not, "
-"actually, quite as lost as we believed."
+"of Loremasters has given me leave to reveal that the craft secrets were not,"
+" actually, quite as lost as we believed."
 msgstr ""
 "Всё, что вы сказали, милорд Хамель, верно. Кроме одного. Орден Хранителей "
-"Знания отправил меня открыть вам, что, как мы полагаем, ремесленные секреты "
-"оказались на самом деле не настолько потеряны, как считалось ранее."
+"Знаний дозволил мне открыть вам, что ремесленные секреты на самом деле были "
+"утрачены не столь безвозвратно, как мы полагали."
 
 #. [message]: speaker=Hamel
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/02_Reclaiming_the_Past.cfg:141
@@ -453,9 +399,9 @@ msgstr "О чём эт' ты?! Не потеряны?"
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/02_Reclaiming_the_Past.cfg:146
 msgid ""
-"Aye. Ye’ll recall that in repairing the western galleries we cleared a small "
-"cave-in hard by where Thursagan himself once had a workshop here, before he "
-"left to study in solitude in the further North."
+"Aye. Ye’ll recall that in repairing the western galleries we cleared a small"
+" cave-in hard by where Thursagan himself once had a workshop here, before he"
+" left to study in solitude in the further North."
 msgstr ""
 "Ага. Во время ремонта западных галерей мы очистили небольшой завал, где у "
 "самого Турсагана была мастерская, до того как он ушёл на далёкий Север "
@@ -489,9 +435,9 @@ msgstr "И почему я об этом ничего до сих пор не з
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/02_Reclaiming_the_Past.cfg:166
 msgid ""
 "My lord, the find was very recent. We are still deciphering the book. And "
-"there is this: with the Hammer at Kal Kartha and the book here, the question "
-"of which holding shall have the training of the new runesmiths in its hands "
-"would be... delicate."
+"there is this: with the Hammer at Kal Kartha and the book here, the question"
+" of which holding shall have the training of the new runesmiths in its hands"
+" would be... delicate."
 msgstr ""
 "Милорд, находка была недавней. Мы всё ещё расшифровываем книгу. Поскольку "
 "Молот находится в Кал Картха, а книга — у нас, вопрос о том, какое "
@@ -513,26 +459,22 @@ msgid ""
 "what it will be."
 msgstr ""
 "Я согласен, что вы хорошо всё продумали, хотя я не очень рад, что ничего не "
-"знал об этом. Но вы пришли ко мне с просьбой, и я думаю, что я знаю, с какой."
+"знал об этом. Но вы пришли ко мне с просьбой, и я думаю, что я знаю, с "
+"какой."
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/02_Reclaiming_the_Past.cfg:181
-#, fuzzy
-#| msgid ""
-#| "That is obvious; the Order of Loremasters wants to send an expedition to "
-#| "Kal Kartha to examine the possibility of restoring the order of "
-#| "Runemasters."
 msgid ""
-"That is obvious; the Order of Loremasters wants to send an expedition to Kal "
-"Kartha to find what has become of our kindred and the Hammer."
+"That is obvious; the Order of Loremasters wants to send an expedition to Kal"
+" Kartha to find what has become of our kindred and the Hammer."
 msgstr ""
-"Это очевидно. Орден Хранителей Знаний хочет послать экспедицию в Кал Картха, "
-"чтобы оценить, насколько возможно восстановить орден Мастеров Рун."
+"Это очевидно: Орден Хранителей Знаний хочет послать экспедицию в Кал Картха,"
+" чтобы узнать, что сталось с нашими сородичами и с Молотом."
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/02_Reclaiming_the_Past.cfg:186
 msgid "Indeed, Lord Hamel, that is what we came to ask."
-msgstr "В самом деле, Лорд Хамель, это то, о чём мы пришли просить."
+msgstr "В самом деле, Конунг Хамель, именно об этом мы и пришли просить."
 
 #. [message]: speaker=Hamel
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/02_Reclaiming_the_Past.cfg:191
@@ -546,17 +488,14 @@ msgstr "Ваш внучатый племянник, милорд."
 
 #. [message]: speaker=Hamel
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/02_Reclaiming_the_Past.cfg:201
-#, fuzzy
-#| msgid ""
-#| "Then I have decided. Aiglondur, you and Angarthing will fare to Kal "
-#| "Kartha together, as soon as may be, with the best men of your guard."
 msgid ""
-"Ye’re young and not tested... but ye have the rank, and ye’ve shown the wits "
-"to use it well. I have decided. You and Angarthing will fare to Kal Kartha "
+"Ye’re young and not tested... but ye have the rank, and ye’ve shown the wits"
+" to use it well. I have decided. You and Angarthing will fare to Kal Kartha "
 "together, as soon as may be, with the best men of your guard."
 msgstr ""
-"Я решил. Айглондур, ты и Ангартинг выступите в Кал Картха, так скоро, как "
-"только это будет возможно, с лучшими людьми из твоего войска."
+"Ты молод и не испытан в деле... но чин у тебя есть, и ты показал, что тебе "
+"хватит ума им распорядиться. Я решил. Ты и Ангартинг вместе отправитесь в "
+"Кал Картха, как только сможете, с лучшими бойцами твоей дружины."
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/02_Reclaiming_the_Past.cfg:218
@@ -566,7 +505,7 @@ msgstr "Да, милорд Хамель."
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/02_Reclaiming_the_Past.cfg:223
 msgid "The Order thanks you, Lord Hamel."
-msgstr "Орден благодарит вас, Лорд Хамель"
+msgstr "Орден благодарит вас, Конунг Хамель."
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/02_Reclaiming_the_Past.cfg:228
@@ -574,8 +513,8 @@ msgid ""
 "We must make haste; winter approaches, and travel over the mountains will "
 "soon grow dangerous."
 msgstr ""
-"Нам следует поторопиться; наступает зима, и скоро движение через горы станет "
-"опасным."
+"Нам следует поторопиться; наступает зима, и скоро движение через горы станет"
+" опасным."
 
 #. [scenario]: id=03_Strange_Allies
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/03_Strange_Allies.cfg:5
@@ -583,32 +522,25 @@ msgid "Strange Allies"
 msgstr "Странные союзники"
 
 #. [part]
-#. 'march' is *not* a typo for 'marsh' here. In archaic English, 'march' means 'border'.
-#. The same word, as '-mark', is in the name of 'the Estmarks': the hills of the eastern border.
+#. 'march' is *not* a typo for 'marsh' here. In archaic English, 'march' means
+#. 'border'.
+#. The same word, as '-mark', is in the name of 'the Estmarks': the hills of
+#. the eastern border.
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/03_Strange_Allies.cfg:23
-#, fuzzy
-#| msgid ""
-#| "Angarthing, Aiglondur, Movrur, and the dwarvish troop traveled swiftly to "
-#| "the east through the settled lands of the Northern Alliance. Soon enough "
-#| "they came to the wilder march country, where raids by large bands of "
-#| "hostile orcs and men were all too common."
 msgid ""
 "Angarthing, Aiglondur, and the dwarvish troop traveled swiftly to the east "
-"through the settled lands of the Northern Alliance. Soon enough they came to "
-"the wilder march country, where raids by large bands of hostile orcs and men "
-"were all too common."
+"through the settled lands of the Northern Alliance. Soon enough they came to"
+" the wilder march country, where raids by large bands of hostile orcs and "
+"men were all too common."
 msgstr ""
-"Ангартинг, Айглондур, Моврур и войско гномов без промедления шли на восток "
-"через заселённые земли Северного Альянса. Достаточно скоро они подошли к "
-"дикой болотистой стране, где набеги больших групп враждебных орков и людей "
-"происходили слишком часто."
+"Ангартинг, Айглондур и отряд гномов быстро шли на восток через обжитые земли"
+" Северного Альянса. Вскоре они достигли диких пограничных краёв, где набеги "
+"больших шаек враждебных орков и людей были делом слишком уж обычным."
 
 #. [side]: type={ON_DIFFICULTY4 Outlaw Outlaw Fugitive Fugitive}, id=Gorthas
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/03_Strange_Allies.cfg:46
-#, fuzzy
-#| msgid "Gorthas"
 msgid "Gorthas’s Gang"
-msgstr "Гортас"
+msgstr "Шайка Гортаса"
 
 #. [side]: type={ON_DIFFICULTY4 Outlaw Outlaw Fugitive Fugitive}, id=Gorthas
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/03_Strange_Allies.cfg:51
@@ -627,17 +559,14 @@ msgstr "Во имя Альянса покиньте эти земли немед
 
 #. [message]: speaker=Gorthas
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/03_Strange_Allies.cfg:128
-#, fuzzy
-#| msgid ""
-#| "We will fare where we will and take what we will, dog of an orc. To the "
-#| "Dark Gods with you and your precious ‘Alliance’."
 msgid ""
-"We will fare where we will and take what we will, dog of an orc. To the dark "
-"gods with you and your precious ‘Alliance’. Even your own kind are fed up "
+"We will fare where we will and take what we will, dog of an orc. To the dark"
+" gods with you and your precious ‘Alliance’. Even your own kind are fed up "
 "with your peacemaking!"
 msgstr ""
-"Мы будем жить там, где захотим, и будем брать то, что мы захотим, орочий "
-"пёс. К Чёрным Богам с вами и вашим драгоценным «Альянсом»."
+"Мы будем ходить, где хотим, и брать, что хотим, орочья псина. К тёмным богам"
+" тебя и твой драгоценный «Альянс»! Даже твоим сородичам опротивело твоё "
+"миротворчество!"
 
 #. [message]
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/03_Strange_Allies.cfg:132
@@ -645,8 +574,8 @@ msgid ""
 "Stinkin’ weakling! No true orc would fight for somethin’ as stupid as the "
 "Alliance."
 msgstr ""
-"Вонючие слабаки! Ни один истинный орк не будет сражаться за что-то настолько "
-"бестолковое, как Альянс."
+"Вонючие слабаки! Ни один истинный орк не будет сражаться за что-то настолько"
+" бестолковое, как Альянс."
 
 #. [message]: speaker=Marth-Tak
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/03_Strange_Allies.cfg:136
@@ -667,14 +596,12 @@ msgstr ""
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/03_Strange_Allies.cfg:145
-#, fuzzy
-#| msgid ""
-#| "I’m surprised myself that so many of the orcish tribes came over to the "
-#| "Alliance."
 msgid ""
 "I’m surprised myself that so many of the orcish tribes came over to the "
 "Alliance. Not so strange to see humans raiding us, worse luck."
-msgstr "Я удивлён, что столь многие племена орков присоединились к Альянсу."
+msgstr ""
+"Я и сам удивлён, что столько орочьих племён перешло на сторону Альянса. А "
+"вот люди, что нападают на нас, — дело, увы, привычное."
 
 #. [message]: speaker=Marth-Tak
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/03_Strange_Allies.cfg:150
@@ -688,10 +615,10 @@ msgstr "Из него."
 
 #. [message]: speaker=Marth-Tak
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/03_Strange_Allies.cfg:158
-#, fuzzy
-#| msgid "Well, then, honor the treaty as I have."
 msgid "Well, then, honor the treaty as I have. Fight to repel these invaders."
-msgstr "Отлично, тогда выполняйте договор, как и я."
+msgstr ""
+"Что ж, тогда чтите договор, как чту его я. Сражайтесь, чтобы отбросить этих "
+"захватчиков."
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/03_Strange_Allies.cfg:162
@@ -718,15 +645,13 @@ msgstr "Помогите Мартх-Таку победить Гортаса"
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:216
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:908
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:1159
-#, fuzzy
-#| msgid "Death of Angarthing"
 msgid "Death of Aiglondur or Angarthing"
-msgstr "Смерть Ангартинга"
+msgstr "Смерть Айглондура или Ангартинга"
 
 #. [objective]: condition=lose
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/03_Strange_Allies.cfg:182
 msgid "Death of Marth-Tak"
-msgstr "Смерть Мартх Така"
+msgstr "Смерть Мартх-Така"
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/03_Strange_Allies.cfg:206
@@ -744,30 +669,23 @@ msgstr ""
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/03_Strange_Allies.cfg:228
-#, fuzzy
-#| msgid ""
-#| "What matters is that these raiders are defeated now. My thanks to you, "
-#| "Marth-Tak, for proving there are orcs I can fight alongside rather than "
-#| "against. But we cannot linger here to celebrate; we are journeying east."
 msgid ""
 "My thanks to you, for proving there are orcs I can fight alongside rather "
-"than against. But we cannot linger here to celebrate; we are journeying east."
+"than against. But we cannot linger here to celebrate; we are journeying "
+"east."
 msgstr ""
-"Налётчики побеждены, а это — главное. Спасибо тебе, Мартх-Так, ведь ты "
-"доказал, что есть орки, с которыми можно биться бок о бок. Но у нас нет "
-"времени праздновать; мы идём на восток."
+"И тебе спасибо: ты доказал, что есть орки, с которыми можно биться бок о "
+"бок, а не друг против друга. Но задерживаться здесь ради празднеств мы не "
+"можем — наш путь лежит на восток."
 
 #. [message]: speaker=Marth-Tak
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/03_Strange_Allies.cfg:232
-#, fuzzy
-#| msgid ""
-#| "East, eh? You won’t find many friends in that direction. Travel safely."
 msgid ""
 "East, eh? You won’t find many friends in that direction. There’s talk of "
 "wolves, and worse. Travel safely."
 msgstr ""
-"Восток, э? Вы не найдёте много друзей в этом направлении. Безопасного "
-"путешествия."
+"На восток, а? Друзей вы в той стороне найдёте немного. Говорят, там бродят "
+"волки — и кое-что похуже. Доброго пути."
 
 #. [scenario]: id=04_High_Pass
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/04_High_Pass.cfg:5
@@ -776,31 +694,23 @@ msgstr "Высокий Проход"
 
 #. [part]
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/04_High_Pass.cfg:21
-#, fuzzy
-#| msgid ""
-#| "Aiglondur and his troop, some still shaking their heads dubiously at the "
-#| "very notion of fighting alongside orcs rather than against them, "
-#| "continued east to the easternmost edge of the Northern Alliance’s lands."
 msgid ""
 "Aiglondur and his troop, some still shaking their heads dubiously at the "
 "very notion of fighting alongside orcs rather than against them, continued "
 "north into the snow-covered peaks of the Heart Mountains."
 msgstr ""
-"Айглондур со своим войском двинулись дальше на восток к самой восточной "
-"границе земель Северного Альянса. Некоторые гномы ещё долго продолжали "
-"удивляться схватке не против орков, а плечом к плечу с ними."
+"Айглондур и его отряд — иные гномы всё ещё недоверчиво качали головами при "
+"одной мысли о том, чтобы сражаться бок о бок с орками, а не против них, — "
+"двинулись дальше на север, к заснеженным вершинам Гор Сердца."
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/04_High_Pass.cfg:118
-#, fuzzy
-#| msgid ""
-#| "Behold, the High Pass. By the old maps, we are halfway to Kal Kartha here."
 msgid ""
 "Behold, the High Pass. By the old maps, we are two months’ journey from Kal "
 "Kartha here."
 msgstr ""
-"Смотрите, Высокий Проход. Судя по старым картам, мы на половине пути до Кал "
-"Картха."
+"Узрите — Высокий Проход. Если верить старым картам, отсюда до Кал Картха два"
+" месяца пути."
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/04_High_Pass.cfg:122
@@ -808,6 +718,8 @@ msgid ""
 "I hear the howling of wolves, and the shrill cries of gryphons. Traveling "
 "here may prove dangerous."
 msgstr ""
+"Я слышу вой волков и пронзительные крики грифонов. Путь здесь может "
+"оказаться опасным."
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/04_High_Pass.cfg:126
@@ -815,6 +727,8 @@ msgid ""
 "It may also prove useful. The dwarves of yesteryear rode armies of gryphons "
 "into battle, but few remain in Knalga today."
 msgstr ""
+"А может оказаться и полезным. Гномы былых времён водили в бой целые армии на"
+" грифонах, но ныне в Кналга их осталось немного."
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/04_High_Pass.cfg:130
@@ -822,23 +736,25 @@ msgid ""
 "Gryphons here will be wild; unaccustomed to our kind. But perhaps we can "
 "train them to accept riders, if we capture them first."
 msgstr ""
+"Здешние грифоны дикие, к нашему брату непривычные. Но, быть может, если "
+"сперва их изловить, мы сумеем приучить их к всадникам."
 
 #. [objective]: condition=win
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/04_High_Pass.cfg:139
 msgid "Capture as many gryphons as you can"
-msgstr ""
+msgstr "Поймайте как можно больше грифонов"
 
 #. [objective]: condition=lose
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/04_High_Pass.cfg:144
-#, fuzzy
-#| msgid "Death of Angarthing"
 msgid "Death of Aiglondur, Angarthing"
-msgstr "Смерть Ангартинга"
+msgstr "Смерть Айглондура или Ангартинга"
 
 #. [note]
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/04_High_Pass.cfg:152
 msgid "To capture a gryphon, injure it below 10 hitpoints without killing it."
 msgstr ""
+"Чтобы поймать грифона, раньте его так, чтобы у него осталось меньше 10 ЗД, "
+"но не убейте."
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/04_High_Pass.cfg:164
@@ -846,57 +762,65 @@ msgid ""
 "It is an honor to travel alongside a loremaster, Angarthing. One cannot "
 "begin to fathom the secrets of your order."
 msgstr ""
+"Для меня честь путешествовать вместе с хранителем знаний, Ангартинг. Тайны "
+"твоего ордена простому гному и не постичь."
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/04_High_Pass.cfg:168
 msgid "I keep the Law. I witness the Deeds. Act with honor, Aiglondur."
-msgstr ""
+msgstr "Я храню Закон. Я — свидетель Деяний. Поступай по чести, Айглондур."
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/04_High_Pass.cfg:312
 msgid "Well done! We have captured one gryphon."
-msgstr ""
+msgstr "Отлично! Мы поймали грифона."
 
 #. [message]: speaker=second_unit
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/04_High_Pass.cfg:326
 msgid ""
-"This gryphon has perished! I did not mean to draw blood, only to exhaust and "
-"stun it, but I missed my mark."
+"This gryphon has perished! I did not mean to draw blood, only to exhaust and"
+" stun it, but I missed my mark."
 msgstr ""
+"Грифон погиб! Я не хотел проливать кровь — лишь измотать и оглушить его, но "
+"не рассчитал удар."
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/04_High_Pass.cfg:377
 msgid "Do you hear that, Angarthing? There is shouting from the north."
-msgstr ""
+msgstr "Слышишь, Ангартинг? С севера доносятся крики."
 
 #. [message]: speaker=Ratheln
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/04_High_Pass.cfg:395
 msgid "Hail!"
-msgstr ""
+msgstr "Эй, там!"
 
 #. [message]: speaker=Ratheln
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/04_High_Pass.cfg:399
 msgid "Hail, dwarves! I am Ratheln. Are you friends or foes?"
-msgstr ""
+msgstr "Приветствую вас, гномы! Я Рателн. Вы друзья или враги?"
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/04_High_Pass.cfg:403
 msgid ""
 "I do not know you, and you have done my kin no harm. I wish no ill upon you."
-msgstr ""
+msgstr "Я вас не знаю, и моему роду вы зла не чинили. Я не желаю вам дурного."
 
 #. [message]: speaker=Ratheln
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/04_High_Pass.cfg:407
 msgid ""
-"Then please, help us! My colleagues and I are assailed by a flight of drakes!"
+"Then please, help us! My colleagues and I are assailed by a flight of "
+"drakes!"
 msgstr ""
+"Тогда, прошу, помогите нам! На меня и моих товарищей напала стая дрейков!"
 
 #. [message]: speaker=Ratheln
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/04_High_Pass.cfg:411
 msgid ""
-"Our fire magic is useless against those fire-breathing monsters. Our camp is "
-"not far from here, to the northeast."
+"Our fire magic is useless against those fire-breathing monsters. Our camp is"
+" not far from here, to the northeast."
 msgstr ""
+"Наша огненная магия бессильна против этих огнедышащих чудовищ. Наш лагерь "
+"недалеко отсюда, к северо-востоку."
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/04_High_Pass.cfg:415
@@ -904,6 +828,8 @@ msgid ""
 "Northeast is the way we are traveling. And I’d not leave anyone who needs "
 "our help stranded to burn. Lead the way."
 msgstr ""
+"Наш путь как раз лежит на северо-восток. Да и не в моих правилах бросать в "
+"огне того, кому нужна наша помощь. Ведите."
 
 #. [scenario]: id=05_Mages_and_Drakes
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/05_Mages_and_Drakes.cfg:5
@@ -923,7 +849,7 @@ msgstr "Глашал"
 #. [side]: type=Arch Mage, id=Master Perrin
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/05_Mages_and_Drakes.cfg:61
 msgid "Isle of Alduin"
-msgstr ""
+msgstr "Остров Алдуин"
 
 #. [side]: type=Arch Mage, id=Master Perrin
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/05_Mages_and_Drakes.cfg:65
@@ -937,46 +863,36 @@ msgstr "Учитель"
 
 #. [message]: speaker=Preceptor
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/05_Mages_and_Drakes.cfg:123
-#, fuzzy
-#| msgid ""
-#| "Master Perrin! A mage comes down from the High Pass, with a company of "
-#| "dwarves. They are well-armed, but not in battle array."
 msgid ""
 "Master Perrin! Ratheln returns from the High Pass, with a company of "
 "dwarves. They look well-armed, and march in battle array."
 msgstr ""
-"Мастер Перрин! Маг спускается с Высокого Прохода с войском гномов. Они "
-"хорошо вооружены, но не в боевом построении."
+"Мастер Перрин! Рателн возвращается с Высокого Прохода с отрядом гномов. Они "
+"хорошо вооружены и идут боевым строем."
 
 #. [message]: speaker=Master Perrin
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/05_Mages_and_Drakes.cfg:127
-#, fuzzy
-#| msgid ""
-#| "That will be Ratheln, I expect. Hail! You on the road! Who comes bearing "
-#| "arms into our valley?"
 msgid ""
 "Help, if we are fortunate. Hail! You on the road! Who comes bearing arms "
 "into our valley?"
 msgstr ""
-"Это, наверное, Рателн. Здравствуй! Эй, на дороге! Кто входит в нашу долину с "
-"оружием?"
+"Хорошо, если с помощью. Эй! Вы, на дороге! Кто с оружием входит в нашу "
+"долину?"
 
 #. [message]: speaker=Glashal
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/05_Mages_and_Drakes.cfg:131
-#, fuzzy
-#| msgid ""
-#| "‘Our’ valley, says Master Perrin. The arrogance of these mages is "
-#| "intolerable!"
 msgid ""
 "‘Our’ valley, says Master Perrin.\n"
 "The arrogance of these mages is intolerable."
-msgstr "«Наша» долина, говорит Мастер Перрин. Надменность этих магов несносна!"
+msgstr ""
+"«Наша» долина, говорит Мастер Перрин.\n"
+"Спесь этих магов невыносима."
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/05_Mages_and_Drakes.cfg:136
 msgid ""
-"A delegation of the Northern Alliance, traveling east. I believe we’ve found "
-"a friend of yours in the High Pass."
+"A delegation of the Northern Alliance, traveling east. I believe we’ve found"
+" a friend of yours in the High Pass."
 msgstr ""
 "Делегация Северного Альянса, путешествующая на восток. Кажется, в Высоком "
 "Проходе мы нашли вашего друга."
@@ -984,14 +900,16 @@ msgstr ""
 #. [message]: speaker=Ratheln
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/05_Mages_and_Drakes.cfg:140
 msgid "They can help us, Master Perrin."
-msgstr ""
+msgstr "Они могут нам помочь, Мастер Перрин."
 
 #. [message]: speaker=Master Perrin
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/05_Mages_and_Drakes.cfg:144
 msgid ""
-"Well met, then. My students and I journeyed here to study the nest of drakes "
-"in the cliffs near the valley’s end."
+"Well met, then. My students and I journeyed here to study the nest of drakes"
+" in the cliffs near the valley’s end."
 msgstr ""
+"Что ж, рад встрече. Мы с учениками пришли сюда изучать гнездовье дрейков в "
+"скалах у дальнего конца долины."
 
 #. [message]: speaker=Master Perrin
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/05_Mages_and_Drakes.cfg:148
@@ -999,6 +917,9 @@ msgid ""
 "Unfortunately, they’ve proven uncooperative. The brutes attacked us several "
 "times, and show no sign of stopping. I fear that they mean to kill us all!"
 msgstr ""
+"К несчастью, сотрудничать они не пожелали. Эти твари уже несколько раз "
+"нападали на нас и не думают останавливаться. Боюсь, они намерены перебить "
+"нас всех!"
 
 #. [message]: speaker=Glashal
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/05_Mages_and_Drakes.cfg:152
@@ -1008,16 +929,20 @@ msgid ""
 "I call a Hunt upon your kind, men and dwarves alike.\n"
 "None will leave this valley alive."
 msgstr ""
+"Довольно терпеть мне ваши надрезы и иглы.\n"
+"Долго вы, Добыча, изводили нас.\n"
+"Объявляю Охоту на ваш род — и на людей, и на гномов.\n"
+"Никто не покинет эту долину живым."
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/05_Mages_and_Drakes.cfg:159
 msgid "Harrumph. I wonder who is truly at fault here."
-msgstr ""
+msgstr "Кхм. Любопытно, кто же здесь на самом деле виноват."
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/05_Mages_and_Drakes.cfg:163
 msgid "We must fight or we will all be slain. Axes up!"
-msgstr ""
+msgstr "Придётся драться, иначе нас всех перебьют. Топоры к бою!"
 
 #. [objective]: condition=win
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/05_Mages_and_Drakes.cfg:171
@@ -1026,23 +951,24 @@ msgstr "Победить Глашала"
 
 #. [objective]: condition=lose
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/05_Mages_and_Drakes.cfg:179
-#, fuzzy
-#| msgid "Death of Ratheln"
 msgid "Death of Master Perrin or Ratheln"
-msgstr "Смерть Рателна"
+msgstr "Смерть Мастера Перрина или Рателна"
 
 #. [message]: speaker=Master Perrin
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/05_Mages_and_Drakes.cfg:213
 msgid "Aaarrgh! This expedition was a terrible idea..."
-msgstr ""
+msgstr "Ааарргх! Эта экспедиция была ужасной затеей..."
 
 #. [message]: speaker=Master Perrin
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/05_Mages_and_Drakes.cfg:234
 msgid ""
-"We’re grateful for your assistance, dwarves. Although I am sorry things came "
-"to blows — there is little left for us to study. The drakes are dead, and "
+"We’re grateful for your assistance, dwarves. Although I am sorry things came"
+" to blows — there is little left for us to study. The drakes are dead, and "
 "their castle is even more decrepit than it was before."
 msgstr ""
+"Благодарим за помощь, гномы. Хоть мне и жаль, что дошло до драки: изучать "
+"здесь нам почти нечего. Дрейки мертвы, а их замок обветшал ещё сильнее, чем "
+"прежде."
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/05_Mages_and_Drakes.cfg:239
@@ -1051,13 +977,18 @@ msgid ""
 "disrepair... by the decay, since even before the drakes came. There are orc-"
 "arrows embedded in the walls..."
 msgstr ""
+"Хм. Эта кладка — гномьей работы. Но давно заброшена и пришла в упадок... "
+"судя по разрушениям, ещё до того, как сюда явились дрейки. В стенах торчат "
+"орочьи стрелы..."
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/05_Mages_and_Drakes.cfg:243
 msgid ""
-"I’ve a grim feeling about this. Knalga once suffered greatly at the hands of "
-"orcs. Kal Kartha is smaller by half, and not nigh as war-like."
+"I’ve a grim feeling about this. Knalga once suffered greatly at the hands of"
+" orcs. Kal Kartha is smaller by half, and not nigh as war-like."
 msgstr ""
+"Не нравится мне это. Когда-то Кналга жестоко пострадала от орков. А Кал "
+"Картха вдвое меньше, да и далеко не так воинственна."
 
 #. [message]: speaker=Master Perrin
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/05_Mages_and_Drakes.cfg:248
@@ -1066,16 +997,19 @@ msgid ""
 "thinking that brought Aiglondur here. If the dwarves allow it, will you "
 "accompany them in their journey east?"
 msgstr ""
+"Вы помогли нам, и наш долг — помочь вам. Рателн, это твоя сообразительность "
+"привела сюда Айглондура. Если гномы позволят, отправишься ли ты с ними на "
+"восток?"
 
 #. [message]: speaker=Ratheln
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/05_Mages_and_Drakes.cfg:252
 msgid "I will."
-msgstr ""
+msgstr "Отправлюсь."
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/05_Mages_and_Drakes.cfg:257
 msgid "I am grateful."
-msgstr ""
+msgstr "Благодарю."
 
 #. [message]: speaker=Master Perrin
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/05_Mages_and_Drakes.cfg:261
@@ -1083,6 +1017,8 @@ msgid ""
 "Then go safely and return swiftly. The rest of us shall make our retreat "
 "back to Alduin."
 msgstr ""
+"Тогда доброго пути, и возвращайтесь поскорее. А мы, остальные, вернёмся на "
+"Алдуин."
 
 #. [scenario]: id=06_Fear
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/06_Fear.cfg:5
@@ -1108,25 +1044,21 @@ msgstr "Крестьяне"
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/06_Fear.cfg:131
-#, fuzzy
-#| msgid ""
-#| "We should be on the outskirts of the settled country around Kal Kartha, "
-#| "but something doesn’t feel right here."
 msgid ""
 "The maps show a village nearby. Their keep should be just ahead, but "
 "something doesn’t feel right."
 msgstr ""
-"Мы должны быть на краю заселённой части Кал Картха, но я чувствую, что здесь "
-"что-то не так."
+"Судя по картам, неподалёку есть деревня, и её крепость прямо впереди. Но "
+"что-то здесь не так."
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/06_Fear.cfg:135
-#, fuzzy
-#| msgid "It’s too quiet... and I think I smell traces of smoke on the wind."
 msgid ""
-"It’s too quiet... and I think I smell traces of smoke on the wind. There has "
-"been fire near here recently, and not a clean one."
-msgstr "Слишком тихо здесь... И я чувствую запах дыма по ветру."
+"It’s too quiet... and I think I smell traces of smoke on the wind. There has"
+" been fire near here recently, and not a clean one."
+msgstr ""
+"Слишком тихо... и, кажется, ветер доносит запах дыма. Недавно здесь бушевал "
+"огонь, и огонь нечистый."
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/06_Fear.cfg:139
@@ -1137,10 +1069,8 @@ msgstr ""
 
 #. [objective]: condition=win
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/06_Fear.cfg:147
-#, fuzzy
-#| msgid "Defeat the orcish leaders"
 msgid "Defeat the enemy leader"
-msgstr "Победите предводителей орков"
+msgstr "Победите вражеского лидера"
 
 #. [event]
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/06_Fear.cfg:218
@@ -1175,16 +1105,12 @@ msgstr "Гномы в масках. Убивают, сжигают, похища
 
 #. [message]: role=masked_speaker
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/06_Fear.cfg:249
-#, fuzzy
-#| msgid ""
-#| "Fellow dwarves, hail! We’re looking for a human refugee, one named Ollin. "
-#| "Have you seen him? Our master demands his life."
 msgid ""
 "Fellow dwarves, hail! We’re looking for a human refugee, a male with a "
 "broken arm. Have you seen him? Our master demands his life."
 msgstr ""
-"Привет, гномы! Мы ищем сбежавших людей, одного из них зовут Оллин. Не видели "
-"его? Наш господин требует его жизни."
+"Привет вам, братья-гномы! Мы ищем беглого человека, мужчину со сломанной "
+"рукой. Не видали его? Наш господин требует его жизни."
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/06_Fear.cfg:253
@@ -1196,8 +1122,8 @@ msgstr ""
 #. [message]: role=masked_speaker
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/06_Fear.cfg:257
 msgid ""
-"Does it matter? He is only a dirtgrubbing human, not fit to polish the boots "
-"of the true people."
+"Does it matter? He is only a dirtgrubbing human, not fit to polish the boots"
+" of the true people."
 msgstr ""
 "Какая разница? Он всего лишь жалкий человечишка, не годный даже чистить "
 "ботинки истинной расы."
@@ -1223,7 +1149,8 @@ msgstr ""
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/06_Fear.cfg:269
 msgid ""
 "You speak without honor. Mine is the power of our ancient Law; speak your "
-"name and give up your murder, or the Law will cast you forth. I am a witness!"
+"name and give up your murder, or the Law will cast you forth. I am a "
+"witness!"
 msgstr ""
 "Твои речи бесчестны. За мной сила нашего древнего Закона; назови себя и "
 "оставь свои убийства, или Закон покарает тебя. Я свидетель!"
@@ -1259,43 +1186,34 @@ msgstr ""
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/06_Fear.cfg:309
-#, fuzzy
-#| msgid ""
-#| "It is not something we do often. The last such was in my grandsire’s "
-#| "time. But look at what these filth were carrying if you have any doubt it "
-#| "was merited."
 msgid ""
 "It is not something we do often. The last such was in my grandsire’s time. "
 "But look upon the human’s wrists if you have any doubt it was merited."
 msgstr ""
-"Мы редко прибегаем к этой мере. Последний раз так было ещё во времена моих "
-"дедов. Но посмотри, какую мерзость они несли с собой, если ты сомневаешься, "
-"что это было заслуженно."
+"Мы прибегаем к этому нечасто. Последний раз такое случилось ещё во времена "
+"моего деда. Но взгляни на запястья этого человека, если сомневаешься, что "
+"изгнание было заслуженным."
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/06_Fear.cfg:313
-#, fuzzy
-#| msgid ""
-#| "Whips. Shackles. No, Angarthing, I would not doubt you, even if it were "
-#| "my place to doubt a loremaster."
 msgid ""
 "Shackles. Scars. No, Angarthing, I would not doubt you, even if it were my "
 "place to doubt a loremaster."
 msgstr ""
-"Плётки. Кандалы. Нет, Ангартинг, я бы не стал сомневаться в тебе, даже если "
-"бы я мог сомневаться в хранителе знаний."
+"Кандалы. Шрамы. Нет, Ангартинг, я бы не усомнился в тебе, даже будь мне по "
+"чину сомневаться в хранителе знаний."
 
 #. [message]: speaker=unit
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/06_Fear.cfg:334
 msgid "Argh!"
-msgstr ""
+msgstr "Аргх!"
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/06_Fear.cfg:340
 msgid ""
 "Our castle is small, and these masked dwarves are many. This will be a "
 "bloody fight."
-msgstr ""
+msgstr "Замок у нас маленький, а гномов в масках много. Бой будет кровавым."
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/06_Fear.cfg:344
@@ -1303,20 +1221,20 @@ msgid ""
 "The masked ones must have raided this place before. Damaging the castle "
 "would have made it harder for the peasants to rally a defense."
 msgstr ""
+"Видно, замаскированные уже нападали на это место. Повредив замок, они не "
+"дали крестьянам собраться для обороны."
 
 #. [message]: role=masked_speaker
 #. [message]: speaker=Karrag
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/06_Fear.cfg:362
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/09_The_Court_of_Karrag.cfg:252
 msgid "..."
-msgstr ""
+msgstr "..."
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/06_Fear.cfg:369
-#, fuzzy
-#| msgid "They are too powerful! Retreat!"
 msgid "They are defeated!"
-msgstr "Они слишком сильны! Отступаем!"
+msgstr "Они разбиты!"
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/06_Fear.cfg:373
@@ -1329,26 +1247,33 @@ msgid ""
 "I do not wish to imagine what could drive dwarves to such depravity. These "
 "outlaws must have been desperate; consumed by fear or madness."
 msgstr ""
+"Не хочу и думать, что могло толкнуть гномов на такую мерзость. Эти "
+"отступники, верно, дошли до отчаяния — их пожирал страх или безумие."
 
 #. [message]: speaker=Ollin
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/06_Fear.cfg:385
 msgid "Thank you for your help, and for saving us!"
-msgstr ""
+msgstr "Спасибо вам за помощь — вы спасли нас!"
 
 #. [message]: speaker=Ollin
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/06_Fear.cfg:389
 msgid ""
-"I do not mean to sound ungrateful, but — the masked ones... they always come "
-"back..."
+"I do not mean to sound ungrateful, but — the masked ones... they always come"
+" back..."
 msgstr ""
+"Не сочтите за неблагодарность, но... замаскированные... они всегда "
+"возвращаются..."
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/06_Fear.cfg:393
 msgid ""
 "There is a camp of mages not far upriver. If they have not yet departed, "
-"they can help you. Travel westways, to lands of the Northern Alliance. There "
-"you will be safe, and welcomed."
+"they can help you. Travel westways, to lands of the Northern Alliance. There"
+" you will be safe, and welcomed."
 msgstr ""
+"Неподалёку, выше по реке, стоит лагерь магов. Если они ещё не ушли, то "
+"помогут вам. Ступайте на запад, в земли Северного Альянса. Там вы будете в "
+"безопасности, и там вас примут радушно."
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/06_Fear.cfg:397
@@ -1356,6 +1281,9 @@ msgid ""
 "We dwarves travel east. We must reach Kal Kartha, more urgently now than "
 "ever. Before anything terrible happens, if we are lucky..."
 msgstr ""
+"А мы, гномы, идём на восток. Нам нужно добраться до Кал Картха — теперь ещё "
+"скорее, чем прежде. Если повезёт, мы успеем раньше, чем случится что-то "
+"страшное..."
 
 #. [scenario]: id=07_Forbidden_Forest
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/07_Forbidden_Forest.cfg:5
@@ -1398,29 +1326,20 @@ msgstr "Кто тревожит наши леса?"
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/07_Forbidden_Forest.cfg:211
-#, fuzzy
-#| msgid ""
-#| "A delegation of the Northern Alliance, seeking the road through to Kal "
-#| "Kartha."
 msgid ""
 "A delegation of the Northern Alliance, urgently seeking the road through to "
 "Kal Kartha."
-msgstr "Делегация Северного Альянса, мы ищем дорогу к Кал Картха."
+msgstr "Делегация Северного Альянса. Мы спешно ищем дорогу к Кал Картха."
 
 #. [message]: speaker=Elurin
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/07_Forbidden_Forest.cfg:216
-#, fuzzy
-#| msgid ""
-#| "We allow few outsiders in our forest paths, and no dwarves since the "
-#| "masked ones began to trouble our eastern margins. No axe-bearers shall "
-#| "come near our trees. Return whence you came!"
 msgid ""
 "We allow few outsiders in our forest paths, and no dwarves since the war in "
 "the east. No axe-bearers shall come near our trees. Return whence you came!"
 msgstr ""
-"Мы мало кого пускаем по нашим лесным тропам, и - никаких гномов, после того "
-"как замаскированные стали беспокоить наши восточные границы. Несущие топоры "
-"да не приблизятся к нашим деревьям. Возвращайтесь туда, откуда пришли!"
+"Мы мало кого пускаем на наши лесные тропы, а гномов — ни одного с тех пор, "
+"как на востоке началась война. Несущим топоры не подойти к нашим деревьям. "
+"Возвращайтесь туда, откуда пришли!"
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/07_Forbidden_Forest.cfg:221
@@ -1430,12 +1349,18 @@ msgid ""
 "you say, then that is all the more reason for us to make haste. Please tell "
 "me what you know of our kin, elf."
 msgstr ""
+"Зима идёт за нами по пятам, а ваш лес перекрывает единственный проход между "
+"заснеженными горами и рекой. Если в Кал Картха, как ты говоришь, идёт война,"
+" то нам тем более нужно спешить. Прошу, расскажи, что ты знаешь о нашей "
+"родне, эльф."
 
 #. [message]: speaker=Elurin
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/07_Forbidden_Forest.cfg:226
 msgid ""
 "I will say no more. I have already given our answer. Return whence you came."
 msgstr ""
+"Больше я ничего не скажу. Я уже дал вам наш ответ. Возвращайтесь туда, "
+"откуда пришли."
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/07_Forbidden_Forest.cfg:231
@@ -1449,16 +1374,12 @@ msgstr "Здесь вы не пройдёте."
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/07_Forbidden_Forest.cfg:241
-#, fuzzy
-#| msgid ""
-#| "Winter comes on our heels, and your forest straddles the only gap in "
-#| "these mountains. You leave us no choice but to fight you."
 msgid ""
-"We must aid our kin. If you will not let us through peacefully, you leave us "
-"no choice but to fight."
+"We must aid our kin. If you will not let us through peacefully, you leave us"
+" no choice but to fight."
 msgstr ""
-"Зима идёт за нами по пятам, ваш лес остался единственным проходом между "
-"горами. Вы не оставляете нам другого выбора, кроме как драться с вами."
+"Мы должны помочь сородичам. Если вы не пропустите нас миром, нам не "
+"останется ничего другого, кроме как сражаться."
 
 #. [message]: speaker=Elurin
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/07_Forbidden_Forest.cfg:246
@@ -1471,15 +1392,13 @@ msgstr ""
 
 #. [objective]: condition=win
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/07_Forbidden_Forest.cfg:269
-#, fuzzy
-#| msgid "Move both Aiglondur and Angarthing to the eastern signpost"
 msgid "Move both Aiglondur and Angarthing to the eastern edge of the map"
-msgstr "Приведите Айглондура и Ангартинга к восточному знаку"
+msgstr "Приведите Айглондура и Ангартинга к восточному краю карты"
 
 #. [message]: speaker=second_unit
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/07_Forbidden_Forest.cfg:300
 msgid "We shall pass!"
-msgstr ""
+msgstr "Мы пройдём!"
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/07_Forbidden_Forest.cfg:340
@@ -1489,10 +1408,8 @@ msgstr "Все за мной! У нас есть дела поважнее, че
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/07_Forbidden_Forest.cfg:350
-#, fuzzy
-#| msgid "Kal Kartha should be only another day’s march north of here."
 msgid "Kal Kartha should be only another week’s march east of here."
-msgstr "До Кал Картха осталось идти всего один день на север."
+msgstr "До Кал Картха отсюда всего неделя пути на восток."
 
 #. [scenario]: id=08_The_Siege_of_Kal_Kartha
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/08_The_Siege_of_Kal_Kartha.cfg:5
@@ -1501,8 +1418,6 @@ msgstr "Осада Кал Картха"
 
 #. [side]
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/08_The_Siege_of_Kal_Kartha.cfg:103
-#, fuzzy
-#| msgid "Kal Karthans"
 msgid "Kal Kartha"
 msgstr "Кал Картха"
 
@@ -1512,12 +1427,12 @@ msgid "West Gate"
 msgstr "Западные Врата"
 
 #. [message]: speaker=Angarthing
-#. Angarthing specifies that Kal Kartha has many entrances. This helps explain how the Fear dwarves managed to leave while the West Gate was under siege.
+#. Angarthing specifies that Kal Kartha has many entrances. This helps explain
+#. how the Fear dwarves managed to leave while the West Gate was under siege.
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/08_The_Siege_of_Kal_Kartha.cfg:187
-#, fuzzy
-#| msgid "Behold! The West Gate of Kal Kartha!"
 msgid "Behold! The West Gate of Kal Kartha! The largest of their many doors."
-msgstr "Узрите! Западные Врата Кал Картха!"
+msgstr ""
+"Узрите! Западные Врата Кал Картха! Самые большие из множества их ворот."
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/08_The_Siege_of_Kal_Kartha.cfg:193
@@ -1525,6 +1440,8 @@ msgid ""
 "And under siege, as we feared — by orcs. But we are not too late! The "
 "defenders yet hold."
 msgstr ""
+"И они в осаде, как мы и боялись, — в осаде орков. Но мы не опоздали! "
+"Защитники ещё держатся."
 
 #. [message]: speaker=leader3
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/08_The_Siege_of_Kal_Kartha.cfg:197
@@ -1537,20 +1454,17 @@ msgstr ""
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/08_The_Siege_of_Kal_Kartha.cfg:201
-#, fuzzy
-#| msgid "Let us bring our kin that orc’s head as a guesting-gift."
 msgid ""
 "There is a mighty host between us and our kin. Let us bring them that orc’s "
 "head as a guesting-gift!"
 msgstr ""
-"Давайте принесём нашим родственникам голову этого орка как подарок от гостей."
+"Между нами и нашими сородичами стоит могучее войско. Принесём же им голову "
+"того орка в гостевой дар!"
 
 #. [objective]: condition=win
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/08_The_Siege_of_Kal_Kartha.cfg:208
-#, fuzzy
-#| msgid "Defeat the orcish leaders"
 msgid "Defeat any three orcish leaders"
-msgstr "Победите предводителей орков"
+msgstr "Победите любых трёх предводителей орков"
 
 #. [objective]: condition=lose
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/08_The_Siege_of_Kal_Kartha.cfg:216
@@ -1572,11 +1486,13 @@ msgstr "Кал Картха взята. Наша миссия провалена
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/08_The_Siege_of_Kal_Kartha.cfg:295
 msgid "Useless grunts! We should have taken the gate weeks ago! Fight harder!"
 msgstr ""
+"Никчёмные олухи! Мы должны были взять ворота ещё несколько недель назад! "
+"Деритесь злее!"
 
 #. [message]: speaker=Ratheln
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/08_The_Siege_of_Kal_Kartha.cfg:307
 msgid "I think they’ve been reinforced. I really don’t like orcs."
-msgstr ""
+msgstr "Похоже, к ним подошло подкрепление. Ох, не люблю я орков."
 
 #. [message]
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/08_The_Siege_of_Kal_Kartha.cfg:337
@@ -1584,17 +1500,16 @@ msgid ""
 "Grr... nasty stinky-midgets. We know what you’re up to in there. We’ll be "
 "back."
 msgstr ""
+"Гр-р... мерзкие вонючие карлики. Мы знаем, что вы там затеваете. Мы ещё "
+"вернёмся."
 
 #. [message]: speaker=Dulcatulos
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/08_The_Siege_of_Kal_Kartha.cfg:351
-#, fuzzy
-#| msgid ""
-#| "Hail, fellow dwarves. All Kal Kartha thanks you for your timely rescue."
 msgid ""
 "Hail, fellow dwarves! Well fought, and our thanks; we were sorely pressed."
 msgstr ""
-"Здравствуйте, собратья-гномы! Вся Кал Картха благодарит вас за своевременное "
-"спасение."
+"Приветствую, братья-гномы! Вы славно сражались, благодарим вас — нам "
+"пришлось туго."
 
 #. [message]: speaker=Dulcatulos
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/08_The_Siege_of_Kal_Kartha.cfg:355
@@ -1602,6 +1517,7 @@ msgid ""
 "I had not expected to find allies so far from peopled lands. From whence do "
 "you hail?"
 msgstr ""
+"Не ждал я встретить союзников так далеко от обжитых земель. Откуда вы родом?"
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/08_The_Siege_of_Kal_Kartha.cfg:359
@@ -1609,23 +1525,19 @@ msgid ""
 "We come at the behest of Hamel, Lord of Knalga and Lord Companion of the "
 "Northern Alliance. We seek audience with your lord."
 msgstr ""
+"Мы пришли по велению Хамеля, Конунга Кналга и Лорда-Компаньона Северного "
+"Альянса. Мы просим аудиенции у вашего Конунга."
 
 #. [message]: speaker=Dulcatulos
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/08_The_Siege_of_Kal_Kartha.cfg:363
-#, fuzzy
-#| msgid ""
-#| "Well fought, and our thanks; we were sore pressed. You are our honored "
-#| "guests, and I will show you to the best quarters we have myself. Our "
-#| "lord, the runemaster Karrag, will want to have speech with you on the "
-#| "morrow."
 msgid ""
-"You are our honored guests, and I will show you to the best quarters we have "
-"myself. Then I must see to my troop’s care. Lord Karrag will have speech "
+"You are our honored guests, and I will show you to the best quarters we have"
+" myself. Then I must see to my troop’s care. Lord Karrag will have speech "
 "with you on the morrow."
 msgstr ""
-"Вы прекрасно сражались, благодарим вас; на нас здорово наступали. Вы наши "
-"почётные гости, и я лично предоставлю вам самые прекрасные покои, какие у "
-"нас есть. Наш господин, мастер рун Карраг, хочет поговорить с вами завтра."
+"Вы наши почётные гости, и я сам провожу вас в лучшие покои, какие у нас "
+"есть. А потом мне нужно позаботиться о своём отряде. Конунг Карраг примет "
+"вас завтра."
 
 #. [scenario]: id=09_The_Court_of_Karrag
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/09_The_Court_of_Karrag.cfg:5
@@ -1645,6 +1557,9 @@ msgid ""
 "to our humble hold. Our throne room lies just ahead — the runemaster Karrag "
 "will surely be eager to see you."
 msgstr ""
+"Сюда, кналганцы. Давненько никто из ваших не находил дорогу в нашу скромную "
+"твердыню. Тронный зал прямо впереди — мастер рун Карраг наверняка с "
+"нетерпением ждёт встречи с вами."
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/09_The_Court_of_Karrag.cfg:135
@@ -1657,30 +1572,24 @@ msgstr ""
 
 #. [message]: speaker=Dulcatulos
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/09_The_Court_of_Karrag.cfg:139
-#, fuzzy
-#| msgid ""
-#| "Aye? Well, you’d know such things better than I, loremaster. Lord Karrag "
-#| "toiled for long years to recover the craft lore. He was elevated when our "
-#| "old lord fell in battle against the besieging orcs. Karrag himself was "
-#| "wounded near to death; none thought he would recover."
 msgid ""
 "Aye? Well, you’d know such things better than I, loremaster. Our Karrag "
 "toiled for long years to recover the craft lore. He was elevated when our "
 "old lord fell in battle against the besieging orcs. Karrag himself was "
-"wounded near to death; none thought he would recover. But he leads us today, "
-"and his runelore has oft been the only shield between us and the orcs."
+"wounded near to death; none thought he would recover. But he leads us today,"
+" and his runelore has oft been the only shield between us and the orcs."
 msgstr ""
-"Разве? Впрочем, вам подобные вещи известны лучше, чем мне, хранитель знаний. "
-"Наш Карраг усиленно работал многие годы, чтобы вновь обрести искусство. Его "
-"избрали, когда наш старый правитель погиб в битве с орками, что осадили нас. "
-"Карраг и сам был тяжело ранен, никто и не думал, что он выкарабкается."
+"Разве? Что ж, вам, хранитель знаний, такие вещи виднее. Наш Карраг долгие "
+"годы трудился, чтобы вернуть утраченное знание ремесла. Его возвысили, когда"
+" наш прежний Конунг пал в битве с осаждавшими нас орками. Сам Карраг был "
+"ранен едва не насмерть; никто не думал, что он оправится. Но сегодня он "
+"ведёт нас, и его знание рун не раз было единственным щитом между нами и "
+"орками."
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/09_The_Court_of_Karrag.cfg:143
-#, fuzzy
-#| msgid "The Hammer of Thursagan?"
 msgid "He has grasped the Hammer of Thursagan, then?"
-msgstr "Молот Турсагана?"
+msgstr "Значит, Молот Турсагана теперь в его руках?"
 
 #. [message]: speaker=Dulcatulos
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/09_The_Court_of_Karrag.cfg:147
@@ -1695,24 +1604,22 @@ msgstr ""
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/09_The_Court_of_Karrag.cfg:151
-#, fuzzy
-#| msgid "The Hammer is a tool of crafting and making, not a weapon."
 msgid ""
 "That is strange. The Hammer is a tool of crafting and making, not a weapon. "
 "What can he mean to do with it?"
-msgstr "Молот — инструмент созидания и ручной работы, а не оружие."
+msgstr ""
+"Странно. Молот — орудие ремесла и созидания, а не оружие. Что он задумал с "
+"ним делать?"
 
 #. [message]: speaker=Dulcatulos
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/09_The_Court_of_Karrag.cfg:171
-#, fuzzy
-#| msgid "We are."
 msgid "We are here."
-msgstr "Из него."
+msgstr "Мы на месте."
 
 #. [message]: speaker=Karrag
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/09_The_Court_of_Karrag.cfg:188
 msgid "Greetings, Knalgans!"
-msgstr ""
+msgstr "Приветствую вас, кналганцы!"
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/09_The_Court_of_Karrag.cfg:192
@@ -1724,22 +1631,17 @@ msgstr ""
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/09_The_Court_of_Karrag.cfg:196
-#, fuzzy
-#| msgid "Indeed. There is something very wrong here."
 msgid "I see it. There is something very wrong here."
-msgstr "Действительно. Что-то здесь очень не ладно."
+msgstr "Вижу. Здесь что-то очень неладно."
 
 #. [message]: speaker=Karrag
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/09_The_Court_of_Karrag.cfg:200
-#, fuzzy
-#| msgid ""
-#| "Hail, fellow dwarves. All Kal Kartha thanks you for your timely rescue."
 msgid ""
 "It is good to once more host Knalgans in these halls. All Kal Kartha thanks "
 "you for your timely rescue."
 msgstr ""
-"Здравствуйте, собратья-гномы! Вся Кал Картха благодарит вас за своевременное "
-"спасение."
+"Как славно вновь принимать кналганцев в этих чертогах. Вся Кал Картха "
+"благодарит вас за своевременную помощь."
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/09_The_Court_of_Karrag.cfg:204
@@ -1752,18 +1654,12 @@ msgstr ""
 
 #. [message]: speaker=Karrag
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/09_The_Court_of_Karrag.cfg:208
-#, fuzzy
-#| msgid ""
-#| "All dwarves are kin, and must prevail against orcs and humans and other "
-#| "dirtgrubbers. You can be part of the fist that smites them through the "
-#| "power of our ancient heirloom, the Hammer of Thursagan."
 msgid ""
 "All dwarves are kin, and must prevail against orcs and humans and other "
 "dirtgrubbers. You can be part of the fist that smites them."
 msgstr ""
-"Все гномы - родственники и должны господствовать над орками, людьми и прочей "
-"падалью. Вы можете стать частью кулака, что покарает их силой нашей древней "
-"реликвии, Молота Турсагана."
+"Все гномы — родня, и все они должны восторжествовать над орками, людьми и "
+"прочими земляными червями. Вы можете стать частью кулака, что их сокрушит."
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/09_The_Court_of_Karrag.cfg:212
@@ -1808,16 +1704,12 @@ msgstr ""
 
 #. [message]: speaker=Karrag
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/09_The_Court_of_Karrag.cfg:236
-#, fuzzy
-#| msgid ""
-#| "Quiet, Movrur. Loremaster, you... do not wish to see what is beneath this "
-#| "mask. I was terribly wounded in an orcish attack. Disfigured."
 msgid ""
 "You... do not wish to see what is beneath this mask. I was terribly wounded "
 "in an orcish attack. Disfigured."
 msgstr ""
-"Тишина, Моврур. Хранитель Знаний, вы... не захотите видеть то, что под "
-"маской. Меня ужасно ранили при атаке орков. Моё лицо обезображено."
+"Вы... не захотите увидеть, что скрыто под этой маской. Меня страшно "
+"изувечили во время нападения орков. Моё лицо обезображено."
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/09_The_Court_of_Karrag.cfg:240
@@ -1825,23 +1717,17 @@ msgid ""
 "But the Law must see. A dwarf must put his name and his face behind his "
 "deeds. I am a witness."
 msgstr ""
-"Но Закон должен видеть. Гном должен отвечать за свои поступки своим именем и "
-"своим лицом. Я свидетель."
+"Но Закон должен видеть. Гном должен отвечать за свои поступки своим именем и"
+" своим лицом. Я свидетель."
 
 #. [message]: speaker=Karrag
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/09_The_Court_of_Karrag.cfg:244
-#, fuzzy
-#| msgid ""
-#| "Master, you need not answer to this fool. Even for a loremaster, to "
-#| "dictate to a lord in his own holding... and one who holds the very soul "
-#| "of the dwarves in his hand. It is unthinkable!"
 msgid ""
-"Impertinent fool! It is not for you to dictate to a lord in his own holding, "
-"much less one who holds the very soul of the dwarves in his hand."
+"Impertinent fool! It is not for you to dictate to a lord in his own holding,"
+" much less one who holds the very soul of the dwarves in his hand."
 msgstr ""
-"Владыка, Вам не нужно отвечать этому болвану. Даже хранителю знаний "
-"диктовать условия хозяину в его собственном владении... особенно тому, кто "
-"держит в руках самые души гномов... Это просто немыслимо!"
+"Дерзкий глупец! Не тебе диктовать условия Конунгу в его собственных "
+"владениях, тем более тому, кто держит в руке саму душу гномов."
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/09_The_Court_of_Karrag.cfg:248
@@ -1853,19 +1739,17 @@ msgstr ""
 
 #. [message]: speaker=Karrag
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/09_The_Court_of_Karrag.cfg:256
-#, fuzzy
-#| msgid "So you say."
 msgid "As you wish."
-msgstr "Как скажешь."
+msgstr "Как пожелаешь."
 
 #. [message]: speaker=Dulcatulos
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/09_The_Court_of_Karrag.cfg:287
-#, fuzzy
-#| msgid "No... no... it is horrible! My lord, how did you come to this?"
 msgid ""
 "An empty skull?! A lich?! No... no... it is horrible! My lord, how did you "
 "come to this?"
-msgstr "Нет... Нет... Это ужасно! Повелитель, как вы дошли до этого?"
+msgstr ""
+"Пустой череп?! Лич?! Нет... нет... это ужасно! Мой Конунг, как вы дошли до "
+"такого?"
 
 #. [message]: speaker=Karrag
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/09_The_Court_of_Karrag.cfg:291
@@ -1880,23 +1764,17 @@ msgstr ""
 
 #. [message]: speaker=Karrag
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/09_The_Court_of_Karrag.cfg:300
-#, fuzzy
-#| msgid ""
-#| "And you have sealed your doom. Hundreds of dirtgrubbers have already died "
-#| "to weave a web of blood around the Hammer and the soul of the dwarves. "
-#| "You and your new friends will be the last sacrifices I require to bind "
-#| "the entire dwarvish race to my purpose. TAKE THEM!"
 msgid ""
-"And you have sealed your doom. Hundreds of dirtgrubbers have already died to "
-"weave a web of blood around the Hammer and the soul of the dwarves. You and "
-"your new friends will be the last sacrifices I require to bind the entire "
+"And you have sealed your doom. Hundreds of dirtgrubbers have already died to"
+" weave a web of blood around the Hammer and the soul of the dwarves. You and"
+" your new friends will be the last sacrifices I require to bind the entire "
 "dwarvish race to my purpose. Take the Knalgans, and Dulcatulos too! TAKE "
 "THEM!"
 msgstr ""
-"А вы сами выбрали свою участь. Сотни земляных червей уже умерли, чтобы "
-"сплести кровавую паутину вокруг Молота и душ гномов. Ты и твои друзья будут "
-"последними жертвами, которые мне требуются, чтобы подчинить всех гномов моим "
-"целям. ВЗЯТЬ ИХ!"
+"А ты сам решил свою участь. Сотни земляных червей уже умерли, чтобы сплести "
+"кровавую паутину вокруг Молота и души гномов. Ты и твои новые друзья станете"
+" последними жертвами, что нужны мне, чтобы подчинить моей воле весь гномий "
+"род. Хватайте кналганцев, и Дулкатулоса тоже! ВЗЯТЬ ИХ!"
 
 #. [message]: speaker=narrator
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/09_The_Court_of_Karrag.cfg:346
@@ -1915,7 +1793,7 @@ msgstr "Победить Каррага"
 #. [message]: speaker=Dulcatulos
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/09_The_Court_of_Karrag.cfg:386
 msgid "A lich is no lord of mine!"
-msgstr ""
+msgstr "Лич мне не Конунг!"
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/09_The_Court_of_Karrag.cfg:438
@@ -1923,46 +1801,39 @@ msgid ""
 "Wait... something is not right. Karrag is not fighting back. He is nothing "
 "but an illusion!"
 msgstr ""
+"Постойте... что-то не так. Карраг не отбивается. Это всего лишь иллюзия!"
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/09_The_Court_of_Karrag.cfg:472
-msgid "What is this? Karrag did not fight back. He is nothing but an illusion!"
-msgstr ""
+msgid ""
+"What is this? Karrag did not fight back. He is nothing but an illusion!"
+msgstr "Что это? Карраг не отбивался. Это всего лишь иллюзия!"
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/09_The_Court_of_Karrag.cfg:483
 msgid ""
 "Look — there is a stairway behind the throne! I hear receding footsteps."
-msgstr ""
+msgstr "Смотрите — за троном лестница! Я слышу удаляющиеся шаги."
 
 #. [message]: speaker=Dulcatulos
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/09_The_Court_of_Karrag.cfg:487
-#, fuzzy
-#| msgid ""
-#| "Then Karrag has fled to the underlevels. None but his masked ones go "
-#| "there any more."
 msgid ""
 "Then Karrag has fled to the underlevels. None but the masked ones — his "
 "inner circle — go there any more."
 msgstr ""
-"Значит, Карраг сбежал в нижние подземелья. Никто не бывал там, кроме "
-"замаскированных."
+"Значит, Карраг бежал в нижние подземелья. Туда давно уже никто не "
+"спускается, кроме замаскированных — его ближнего круга."
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/09_The_Court_of_Karrag.cfg:491
-#, fuzzy
-#| msgid ""
-#| "We must follow. Quickly! It may be his talk of perverting the Hammer was "
-#| "merely mad raving, but we cannot allow the risk that his foul spell might "
-#| "succeed."
 msgid ""
-"We must follow. Quickly, and seal the entrance behind us! It may be his talk "
-"of perverting the Hammer was merely mad raving, but we cannot allow the risk "
-"that his foul spell might succeed."
+"We must follow. Quickly, and seal the entrance behind us! It may be his talk"
+" of perverting the Hammer was merely mad raving, but we cannot allow the "
+"risk that his foul spell might succeed."
 msgstr ""
-"Следуем за ним. Быстрее! Возможно, его речь о том, как он осквернит Молот, "
-"была бредом, но мы не можем рисковать: его мерзкое колдовство не должно "
-"сработать."
+"Нужно идти за ним. Скорее, и запечатаем за собой вход! Может, его речи об "
+"осквернении Молота — лишь безумный бред, но мы не вправе рисковать: его "
+"мерзкое колдовство не должно свершиться."
 
 #. [scenario]: id=10_The_Underlevels
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:5
@@ -1971,10 +1842,8 @@ msgstr "Нижние подземелья"
 
 #. [objective]: condition=win
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:212
-#, fuzzy
-#| msgid "Karrag"
 msgid "Find Karrag"
-msgstr "Карраг"
+msgstr "Найдите Каррага"
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:262
@@ -1983,19 +1852,14 @@ msgstr "Это место пахнет смертью."
 
 #. [message]: speaker=Dulcatulos
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:266
-#, fuzzy
-#| msgid ""
-#| "It has been... so many years since I’ve been down here. Only Karrag and "
-#| "his personal followers used this level. I can’t believe I never wondered "
-#| "about that before."
 msgid ""
 "It has been... so many years since I’ve been down here. Only Karrag and his "
 "personal followers — the masked ones — used this level. I can't believe I "
 "never wondered about that before."
 msgstr ""
-"Я не был здесь... я не был здесь годами. Только Карраг и его последователи "
-"пользовались глубокими подземельями. Поверить не могу, почему я об этом "
-"раньше не задумывался?"
+"Я не спускался сюда... уже столько лет. Этим уровнем пользовались только "
+"Карраг и его приближённые — гномы в масках. Не могу поверить, что раньше я "
+"ни разу об этом не задумался."
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:270
@@ -2013,6 +1877,8 @@ msgid ""
 "Dulcatulos fought with us to the death. How did he not wonder about Karrag "
 "before?"
 msgstr ""
+"Дулкатулос бился с нами до последнего вздоха. Как же он прежде не усомнился "
+"в Карраге?"
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:287
@@ -2026,8 +1892,8 @@ msgstr ""
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:292
 msgid ""
 "Most likely he has cloaked himself, thinking to run ahead to gather his "
-"followers. He could be within a spear-cast of us now and we wouldn’t know it "
-"in this gloom."
+"followers. He could be within a spear-cast of us now and we wouldn’t know it"
+" in this gloom."
 msgstr ""
 "Скорее всего, он убежал, чтобы собрать своих приспешников. Он может быть на "
 "расстоянии броска копья от нас, а мы не узнаем этого во мраке."
@@ -2060,21 +1926,17 @@ msgstr "Он не пережил мучений, бедняжка."
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:404
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:405
 msgid "This chest contains 50 gold pieces."
-msgstr ""
+msgstr "В этом сундуке 50 золотых монет."
 
 #. [scenario]: id=10_The_Underlevels
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:406
-#, fuzzy
-#| msgid "There’s some gold in here!"
 msgid "There’s 150 gold in this chest!"
-msgstr "Здесь лежит немного золота!"
+msgstr "В этом сундуке 150 золота!"
 
 #. [scenario]: id=10_The_Underlevels
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:407
-#, fuzzy
-#| msgid "There’s some gold in here!"
 msgid "There’s 200 gold in this chest!"
-msgstr "Здесь лежит немного золота!"
+msgstr "В этом сундуке 200 золота!"
 
 #. [message]: speaker=unit
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:434
@@ -2151,22 +2013,26 @@ msgid ""
 "This must be a transport rune. Now that it is active, we can use to it to "
 "travel back and forth between here and the central gate."
 msgstr ""
+"Должно быть, это руна переноса. Теперь, когда она пробуждена, с её помощью "
+"можно переходить отсюда к центральным вратам и обратно."
 
 #. [message]: speaker=unit
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:674
 msgid "We have activated another transport rune."
-msgstr ""
+msgstr "Мы пробудили ещё одну руну переноса."
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:761
 msgid ""
-"Dark magic swirls in the air. Karrag grows stronger with each passing minute."
+"Dark magic swirls in the air. Karrag grows stronger with each passing "
+"minute."
 msgstr ""
+"В воздухе клубится тёмная магия. С каждой минутой Карраг становится сильнее."
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:874
 msgid "It is done."
-msgstr ""
+msgstr "Готово."
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:879
@@ -2194,8 +2060,8 @@ msgid ""
 "We are not the usurpers but the liberators of Kal Kartha! We are here to "
 "free our kin from your dark sorcery!"
 msgstr ""
-"Мы не захватчики, мы — освободители Кал Картха! Мы здесь, чтобы избавить наш "
-"род от твоего тёмного колдовства!"
+"Мы не захватчики, мы — освободители Кал Картха! Мы здесь, чтобы избавить наш"
+" род от твоего тёмного колдовства!"
 
 #. [message]: speaker=Karrag
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:958
@@ -2220,11 +2086,11 @@ msgstr ""
 #. [message]: speaker=Karrag
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:968
 msgid ""
-"Any enemy of my rule is no better than the filthiest of dirtgrubbers. You no "
-"longer belong to the true people. You will become my slaves!"
+"Any enemy of my rule is no better than the filthiest of dirtgrubbers. You no"
+" longer belong to the true people. You will become my slaves!"
 msgstr ""
-"Любой противник моего правления не лучше грязнейшего земляного червя. Отныне "
-"вы не принадлежите к истинному народу. Вы станете моими холопами!"
+"Любой противник моего правления не лучше грязнейшего земляного червя. Отныне"
+" вы не принадлежите к истинному народу. Вы станете моими холопами!"
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:973
@@ -2260,25 +2126,19 @@ msgid ""
 "ago when his lust for power consumed him. It is now time to put the past "
 "behind and right the wrongs that have been wrought here."
 msgstr ""
-"Не оплакивай его уход, Дулкатос. Карраг, которого ты знал, умер много лет "
+"Не оплакивай его уход, Дулкатулос. Карраг, которого ты знал, умер много лет "
 "назад — жажда могущества поглотила его душу. Пора оставить прошлое позади и "
 "исправить ошибки, что были здесь совершены."
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:1030
-#, fuzzy
-#| msgid ""
-#| "Do not mourn his passing, Dulcatulos. The Karrag you knew died many years "
-#| "ago when his lust for power consumed him. It is now time to put the past "
-#| "behind and right the wrongs that have been wrought here."
 msgid ""
-"And your rule is at an end, Karrag, once the brave lord of Kal Kartha. It is "
-"now time to put the past behind and right the wrongs that have been wrought "
-"here."
+"And your rule is at an end, Karrag, once the brave lord of Kal Kartha. It is"
+" now time to put the past behind and right the wrongs that have been wrought"
+" here."
 msgstr ""
-"Не оплакивай его уход, Дулкатос. Карраг, которого ты знал, умер много лет "
-"назад — жажда могущества поглотила его душу. Пора оставить прошлое позади и "
-"исправить ошибки, что были здесь совершены."
+"Конец твоему правлению, Карраг, некогда доблестный Конунг Кал Картха. Пора "
+"оставить прошлое позади и исправить зло, что было здесь сотворено."
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:1037
@@ -2308,8 +2168,8 @@ msgstr "Что ж, пойдём."
 #. [message]: speaker=Dufon
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:1072
 msgid ""
-"You shall never pass through here! The doors I guard are sealed by the power "
-"of the Hammer itself."
+"You shall never pass through here! The doors I guard are sealed by the power"
+" of the Hammer itself."
 msgstr ""
 "Вы не пройдёте, болваны! Двери, которые я защищаю, запечатаны магией самого "
 "Молота."
@@ -2325,8 +2185,8 @@ msgid ""
 "Fools! Even should you defeat me, the master’s ritual will soon be complete "
 "and you shall all become his slaves!"
 msgstr ""
-"Дурачьё! Даже если вы меня победите, уже скоро повелитель завершит ритуал, и "
-"вы все станете его рабами!"
+"Дурачьё! Даже если вы меня победите, уже скоро повелитель завершит ритуал, и"
+" вы все станете его рабами!"
 
 #. [message]: speaker=Dufon
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:1093
@@ -2335,54 +2195,47 @@ msgstr "Ритуал господина... не должен быть... пре�
 
 #. [message]: speaker=second_unit
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:1107
-#, fuzzy
-#| msgid ""
-#| "It seems that the guard spoke the truth. These doors will not open to us!"
 msgid ""
-"It seems that the guard spoke the truth. The eastern way is shut fast! There "
-"are two curious runes on the ground."
+"It seems that the guard spoke the truth. The eastern way is shut fast! There"
+" are two curious runes on the ground."
 msgstr ""
-"Кажется, охранник говорил правду. Эти двери никак не открыть тем, что у нас "
-"есть!"
+"Похоже, стражник говорил правду. Путь на восток накрепко закрыт! А на земле "
+"— две странные руны."
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:1112
-#, fuzzy
-#| msgid ""
-#| "They are sealed by the ancient runelore of the Hammer. No amount of force "
-#| "can open these doors — we will need to find the keys to the seals here."
 msgid ""
 "The way is sealed by the ancient runelore of the Hammer. No amount of force "
 "can open these doors."
 msgstr ""
-"Они запечатаны древними рунами Молота. Силой эти врата не открыть — придётся "
-"отыскать ключи к наложенным печатям."
+"Путь запечатан древними рунами Молота. Никакой силой эти врата не открыть."
 
 #. [message]: speaker=Ratheln
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:1117
 msgid "Most curious. I’ve never encountered magic of this sort before."
-msgstr ""
+msgstr "Весьма любопытно. Никогда прежде не встречал подобной магии."
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:1122
 msgid ""
 "You know something of runes, Angarthing. You have read Thursagan’s notebook."
 msgstr ""
+"Ты кое-что смыслишь в рунах, Ангартинг. Ты ведь читал записи Турсагана."
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:1127
 msgid "Aye."
-msgstr ""
+msgstr "Да."
 
 #. [message]: speaker=Aiglondur
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:1132
 msgid "Can you open the doors?"
-msgstr ""
+msgstr "Сможешь открыть врата?"
 
 #. [message]: speaker=Angarthing
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:1137
 msgid "Perhaps. We must be prepared for what lies beyond."
-msgstr ""
+msgstr "Возможно. Но надо быть готовыми к тому, что ждёт за ними."
 
 #. [message]: speaker=narrator
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:1145
@@ -2391,23 +2244,28 @@ msgid ""
 "confront him, the more gold he’ll have had time to stockpile. Open the "
 "Status Table (<i>Alt+S</i>) to check your opponents’ gold and income."
 msgstr ""
+"Карраг пока не нанимает войска, так что чем дольше вы будете добираться до "
+"него, тем больше золота он успеет накопить. Откройте Панель состояния "
+"(<i>Alt+S</i>), чтобы узнать золото и доход противников."
 
 #. [message]: speaker=narrator
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:1147
 msgid ""
-"Of course, the longer you wait to confront Karrag, the more gold you’ll have "
-"time to stockpile too."
+"Of course, the longer you wait to confront Karrag, the more gold you’ll have"
+" time to stockpile too."
 msgstr ""
+"Впрочем, чем дольше вы медлите со схваткой, тем больше золота успеете "
+"накопить и вы."
 
 #. [objective]: condition=win
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:1151
 msgid "Prepare to face Karrag"
-msgstr ""
+msgstr "Приготовьтесь к битве с Каррагом"
 
 #. [objective]: condition=win
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:1155
 msgid "When you are ready, move Angarthing to the marked hex"
-msgstr ""
+msgstr "Когда будете готовы, приведите Ангартинга на отмеченный гекс"
 
 #. [message]: speaker=Dranath
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:1176
@@ -2455,7 +2313,8 @@ msgstr ""
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/10_The_Underlevels.cfg:1238
 msgid ""
 "HAHAHAHA! Yes, yes, YES! The rite of death is complete at last! Die, you "
-"filthy dirtgrubbers, die so that I may raise you again as my mindless slaves!"
+"filthy dirtgrubbers, die so that I may raise you again as my mindless "
+"slaves!"
 msgstr ""
 "ХАХАХАХА! Да, да, ДА! Наконец-то ритуал смерти завершён! Умрите, грязные "
 "земляные черви, умрите, и я призову вас вновь и сделаю безропотными рабами!"
@@ -2577,22 +2436,30 @@ msgid ""
 "I have been on your track for weeks. Some time ago the Alliance received a "
 "ragged band of refugees, hailing from a small village west of here."
 msgstr ""
+"Я шёл по вашему следу несколько недель. Некоторое время назад к Альянсу "
+"пришла оборванная толпа беженцев из маленькой деревни к западу отсюда."
 
 #. [message]: speaker=Pelias
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/11_Epilogue.cfg:196
 msgid ""
 "They told a tale of terror and torment; of masked dwarves and axes in the "
-"night. As Lord Protector of the Alliance and an ally to all free men, Tallin "
-"bids you vanquish this evil."
+"night. As Lord Protector of the Alliance and an ally to all free men, Tallin"
+" bids you vanquish this evil."
 msgstr ""
+"Они поведали историю ужаса и мук — о гномах в масках и топорах в ночи. Как "
+"Лорд-Протектор Альянса и союзник всех свободных людей, Таллин повелевает вам"
+" искоренить это зло."
 
 #. [message]: speaker=Pelias
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/11_Epilogue.cfg:201
 msgid ""
-"To emphasize the grave importance of the matter, the Protector would dub you "
-"a Lord Companion of the Alliance should you succeed. ...although by the "
+"To emphasize the grave importance of the matter, the Protector would dub you"
+" a Lord Companion of the Alliance should you succeed. ...although by the "
 "scene now before me, perhaps you have already?"
 msgstr ""
+"Чтобы подчеркнуть всю важность дела, в случае успеха Протектор готов "
+"произвести вас в Лорды-Компаньоны Альянса. ...хотя, судя по тому, что я "
+"вижу, вы, возможно, уже преуспели?"
 
 #. [message]: speaker=Dulcatulos
 #: data/campaigns/The_Hammer_of_Thursagan/scenarios/11_Epilogue.cfg:211
@@ -2633,21 +2500,24 @@ msgstr ""
 #. [dummy]: id=smoke
 #: data/campaigns/The_Hammer_of_Thursagan/units/Dwarvish_Grenadier.cfg:274
 msgid "smoke"
-msgstr ""
+msgstr "дым"
 
 #. [dummy]: id=smoke
 #: data/campaigns/The_Hammer_of_Thursagan/units/Dwarvish_Grenadier.cfg:275
 msgid ""
 "Hit or miss, this attack creates a cloud of cloying, caustic smoke on the "
-"targeted hex. Any unit inside suffers halved chance-to-hit and can no longer "
-"enforce a zone of control. The cloud lasts until the start of this unit’s "
+"targeted hex. Any unit inside suffers halved chance-to-hit and can no longer"
+" enforce a zone of control. The cloud lasts until the start of this unit’s "
 "next turn."
 msgstr ""
+"Попала атака или нет, она окутывает целевую клетку облаком едкого удушливого"
+" дыма. У любого бойца внутри шанс попасть уменьшается вдвое, и он теряет "
+"зону контроля. Облако держится до начала следующего хода этого бойца."
 
 #. [dummy]: id=smoke
 #: data/campaigns/The_Hammer_of_Thursagan/units/Dwarvish_Grenadier.cfg:277
 msgid "<i>Magical</i> attacks are unaffected by smoke."
-msgstr ""
+msgstr "На <i>магические</i> атаки дым не действует."
 
 #. [dummy]: id=smoke
 #: data/campaigns/The_Hammer_of_Thursagan/units/Dwarvish_Grenadier.cfg:278
@@ -2655,47 +2525,56 @@ msgid ""
 "This unit’s attacks create clouds of caustic smoke, halving chance-to-hit "
 "and nullifying zone of control for any unit caught inside."
 msgstr ""
+"Атаки этого бойца создают облака едкого дыма: у попавших в них шанс попасть "
+"уменьшается вдвое, а зона контроля пропадает."
 
 #. [unit_type]: id=Dwarvish Grenadier, race=dwarf
 #: data/campaigns/The_Hammer_of_Thursagan/units/Dwarvish_Grenadier.cfg:284
-#, fuzzy
-#| msgid "Dwarvish Loremaster"
 msgid "Dwarvish Grenadier"
-msgstr "Хранитель Знаний"
+msgstr "Гренадер"
 
 #. [unit_type]: id=Dwarvish Grenadier, race=dwarf
-#. The "fine black dust" is a pouch of gunpowder, which a dead Dwarvish Thunderer (or Grenadier) has used for his weapon.
-#. When Ravan mutters his "arcane word of opening", magic causes sparks to leap from his fingers, which detonates the pouch.
-#. The actual detonation is cut off, letting the reader imagine exactly what might or might not have happened.
+#. The "fine black dust" is a pouch of gunpowder, which a dead Dwarvish
+#. Thunderer (or Grenadier) has used for his weapon.
+#. When Ravan mutters his "arcane word of opening", magic causes sparks to
+#. leap from his fingers, which detonates the pouch.
+#. The actual detonation is cut off, letting the reader imagine exactly what
+#. might or might not have happened.
 #: data/campaigns/The_Hammer_of_Thursagan/units/Dwarvish_Grenadier.cfg:301
 msgid ""
 "Upon the person of a fallen dwarf, the arch-mage Ravan (before his fall to "
 "evil) once espied a pouch, carefully sealed and filled — unbeknownst to him "
 "— of a fine black dust."
 msgstr ""
+"Однажды на теле погибшего гнома архимаг Раван (ещё до того, как он пал во "
+"зло) приметил мешочек — тщательно запечатанный и, о чём маг не подозревал, "
+"наполненный мелкой чёрной пылью."
 
 #. [unit_type]: id=Dwarvish Grenadier, race=dwarf
 #: data/campaigns/The_Hammer_of_Thursagan/units/Dwarvish_Grenadier.cfg:303
 msgid ""
 "Arthritic fingers unable to loose the knot that held tight its mouth, Ravan "
-"leaned forward, muttering under his breath an arcane word of opening. Sparks "
-"leapt from his fingers—"
+"leaned forward, muttering under his breath an arcane word of opening. Sparks"
+" leapt from his fingers—"
 msgstr ""
+"Скрюченные артритом пальцы не могли распутать узел, туго стягивавший "
+"горловину, и Раван склонился над мешочком, бормоча себе под нос тайное слово"
+" отпирания. С его пальцев сорвались искры—"
 
 #. [attack]: type=blade
 #: data/campaigns/The_Hammer_of_Thursagan/units/Dwarvish_Grenadier.cfg:309
 msgid "dagger"
-msgstr ""
+msgstr "кинжал"
 
 #. [attack]: type=fire
 #: data/campaigns/The_Hammer_of_Thursagan/units/Dwarvish_Grenadier.cfg:318
 msgid "torch"
-msgstr ""
+msgstr "факел"
 
 #. [attack]: type=fire
 #: data/campaigns/The_Hammer_of_Thursagan/units/Dwarvish_Grenadier.cfg:327
 msgid "flashpowder"
-msgstr ""
+msgstr "вспышка"
 
 #. [unit_type]: id=Dwarvish Masked Berserker, race=dwarf
 #: data/campaigns/The_Hammer_of_Thursagan/units/Dwarvish_Masked_Berserker.cfg:4
@@ -2736,8 +2615,8 @@ msgstr ""
 "Конунги, что скрывают своё лицо — ужас гномьих легенд, ведь они используют "
 "грозную силу своего народа, но не отвечают перед своими собратьями и "
 "Хранителями гномьих знаний за те тёмные и кровавые дела, что они совершат "
-"своим оружием. Как и их честные собратья, они в совершенстве владеют топором "
-"и мечом, и могут поразить свою жертву метательными топорами с нескольких "
+"своим оружием. Как и их честные собратья, они в совершенстве владеют топором"
+" и мечом, и могут поразить свою жертву метательными топорами с нескольких "
 "шагов. Хотя они и медлительны, эти гномы — свидетельство мощи их народа."
 
 #. [unit_type]: id=Dwarvish Masked Sentinel, race=dwarf
@@ -2764,6 +2643,11 @@ msgid ""
 "make them imposing foes indeed. In the dark dreams of dwarvenkind, some "
 "conceal their faces behind riveted masks."
 msgstr ""
+"Облачённые в прочнейшие латы и кольчуги из кузниц Кналга, дружинники идут в "
+"авангарде гномьих армий. Они славятся стойкостью в пылу битвы, а мастерское "
+"владение и боевым топором, и боевым молотом делает их поистине грозными "
+"противниками. В тёмных снах гномьего народа некоторые из них прячут лица за "
+"клёпаными масками."
 
 #. [unit_type]: id=Dwarvish Masked Thunderer, race=dwarf
 #: data/campaigns/The_Hammer_of_Thursagan/units/Dwarvish_Masked_Thunderer.cfg:4
@@ -2783,7 +2667,7 @@ msgstr "Ульфсерк в маске"
 #. [unit_type]: id=Grounded Gryphon, race=gryphon
 #: data/campaigns/The_Hammer_of_Thursagan/units/Sleeping_Gryphon.cfg:4
 msgid "Grounded Gryphon"
-msgstr ""
+msgstr "Пойманный грифон"
 
 #: data/campaigns/The_Hammer_of_Thursagan/utils/characters.cfg:33
 msgid "Aiglondur"
@@ -2819,15 +2703,13 @@ msgstr "О нет! Без хранителя знаний мы не сможем
 
 #. [message]: speaker=Ratheln
 #: data/campaigns/The_Hammer_of_Thursagan/utils/herodeaths.cfg:47
-#, fuzzy
-#| msgid "Aaarrgh! My students... What will become of them?"
 msgid "Aaarrgh! What will become of my students back home..."
-msgstr "Ааарргх! Мои ученики... Что с ними будет?"
+msgstr "Ааарргх! Что же станет с моими учениками там, дома..."
 
 #. [message]: speaker=Dulcatulos
 #: data/campaigns/The_Hammer_of_Thursagan/utils/herodeaths.cfg:60
 msgid "At least I die with my axe in my hand..."
-msgstr ""
+msgstr "По крайней мере, я умираю с топором в руке..."
 
 #. [unit_type]: id=Dwarvish Annalist, race=dwarf
 #: data/internal/Dwarvish_Witness/units/Dwarvish_Annalist.cfg:4
@@ -2836,13 +2718,6 @@ msgstr "Летописец"
 
 #. [unit_type]: id=Dwarvish Annalist, race=dwarf
 #: data/internal/Dwarvish_Witness/units/Dwarvish_Annalist.cfg:22
-#, fuzzy
-#| msgid ""
-#| "Dwarvish Annalists are the historians of this ancient and proud race. "
-#| "They are few in number, and their very existence is not generally known "
-#| "to the other peoples of the Great Continent. To the abilities of the "
-#| "Witness they add, through the study of herb and mineral lore, the ability "
-#| "to cure poison."
 msgid ""
 "Dwarvish Annalists are the historians of this ancient and proud race. They "
 "are few in number, and their very existence is not generally known to the "
@@ -2851,9 +2726,9 @@ msgid ""
 "strength of the dwarves against itself."
 msgstr ""
 "Гномьи летописцы — историки этого древнего и гордого народа. Их очень мало, "
-"а другие народы Большого Континента обычно ничего не знают об их "
-"существовании. Помимо способностей Свидетелей они умеют излечивать "
-"отравления, так как изучали травы и минералы."
+"и другие народы Великого континента обычно даже не подозревают об их "
+"существовании. Летописцы осваивают особый стиль боя, намеренно непохожий на "
+"манеру собратьев: он обращает хвалёную силу гномов против неё самой."
 
 #. [attack]: type=impact
 #: data/internal/Dwarvish_Witness/units/Dwarvish_Annalist.cfg:57
@@ -2868,14 +2743,6 @@ msgstr "Хранитель Знаний"
 
 #. [unit_type]: id=Dwarvish Loremaster, race=dwarf
 #: data/internal/Dwarvish_Witness/units/Dwarvish_Loremaster.cfg:23
-#, fuzzy
-#| msgid ""
-#| "Loremasters are the sages of the dwarvish race. Their counsel is greatly "
-#| "valued by war-leaders and chieftains, and they are viewed with awe by "
-#| "ordinary dwarves, for they alone have plumbed the deepest and most "
-#| "closely-held secrets of dwarven knowledge. It is said that where a "
-#| "loremaster stands, there is the soul of the dwarves. To the abilities of "
-#| "the Annalist they add a limited ability to heal."
 msgid ""
 "Loremasters are the sages of the dwarvish race. Their counsel is greatly "
 "valued by war-leaders and chieftains, and they are viewed with awe by "
@@ -2883,11 +2750,10 @@ msgid ""
 "held secrets of dwarven knowledge. It is said that where a Loremaster "
 "stands, there is the soul of the dwarves."
 msgstr ""
-"Хранители знаний — это мудрецы гномов. Их советы высоко ценятся вождями и "
-"военачальниками, а обычные гномы смотрят на них с благоговением. Они "
-"проникают в самые глубокие и малоизвестные тайны знаний гномов. Говорят, что "
-"там, где стоит хранитель знаний, находится душа гномов. К возможностям "
-"Летописца они добавляют ограниченную возможность лечить."
+"Хранители знаний — мудрецы гномьего народа. Их советы высоко ценят "
+"военачальники и вожди, а простые гномы взирают на них с благоговением, ведь "
+"лишь хранители знаний проникли в самые глубокие и сокровенные тайны гномьей "
+"мудрости. Говорят, где стоит хранитель знаний, там и душа гномов."
 
 #. [unit_type]: id=Dwarvish Witness, race=dwarf
 #: data/internal/Dwarvish_Witness/units/Dwarvish_Witness.cfg:5
@@ -2896,15 +2762,6 @@ msgstr "Свидетель"
 
 #. [unit_type]: id=Dwarvish Witness, race=dwarf
 #: data/internal/Dwarvish_Witness/units/Dwarvish_Witness.cfg:18
-#, fuzzy
-#| msgid ""
-#| "A Witness functions as the eyes of the dwarves’ history, a deep lore that "
-#| "they never share with outsiders. The presence of a Witness inspires "
-#| "dwarvish warriors with the knowledge that their deeds (and their deaths) "
-#| "will not go unrecorded. They learn a fighting style deliberately unlike "
-#| "that of their fellows, one designed to turn the vaunted strength of the "
-#| "dwarves against itself. The person of a Witness is considered sacred, and "
-#| "Witnesses are often used as envoys between dwarvish clans."
 msgid ""
 "A Witness functions as the eyes of the dwarves’ history, a deep lore that "
 "they never share with outsiders. The presence of a Witness instils dwarvish "
@@ -2913,26 +2770,22 @@ msgid ""
 "of a Witness is considered sacred, and Witnesses are often used as envoys "
 "between dwarvish clans."
 msgstr ""
-"Свидетели — глаза истории гномов, их тайными знаниями никогда не делятся с "
-"чужестранцами. Благодаря Свидетелям гномы знают: их дела (и их смерть) не "
-"останутся незамеченными. Они специально изучили стиль боя не такой, как у "
-"обычных гномов, чтобы обратить хвалёную силу гномов против неё самой. "
-"Свидетелей почитают святыми, их часто используют в качестве посланников "
-"между разными гномьими кланами."
+"Свидетель — глаза гномьей истории, глубокого знания, которым гномы никогда "
+"не делятся с чужаками. Присутствие Свидетеля вселяет в гномьих воинов "
+"уверенность, что их дела (и их гибель) не останутся неучтёнными, и "
+"вдохновляет их на грозные деяния и великие подвиги. Особа Свидетеля "
+"считается священной, и Свидетелей часто отправляют послами между гномьими "
+"кланами."
 
 #. [leadership]: id=witness
 #: data/internal/Dwarvish_Witness/utils/abilities.cfg:10
-#, fuzzy
-#| msgid "Dwarvish Witness"
 msgid "witness"
-msgstr "Свидетель"
+msgstr "свидетель"
 
 #. [leadership]: id=witness
 #: data/internal/Dwarvish_Witness/utils/abilities.cfg:11
-#, fuzzy
-#| msgid "female^inspire"
 msgid "female^witness"
-msgstr "вдохновляет"
+msgstr "свидетельница"
 
 #. [leadership]: id=witness
 #: data/internal/Dwarvish_Witness/utils/abilities.cfg:12
@@ -2940,6 +2793,8 @@ msgid ""
 "Adjacent allied dwarves gain +25% damage, or +100% damage when they fight "
 "higher-level opponents."
 msgstr ""
+"Соседние союзные гномы наносят на 25% больше урона, а в бою с противником "
+"более высокого уровня — на 100% больше."
 
 #. [leadership]: id=witness
 #: data/internal/Dwarvish_Witness/utils/abilities.cfg:13
@@ -2947,6 +2802,8 @@ msgid ""
 "This unit inspires adjacent allied dwarves, increasing their damage — "
 "particularly when they fight higher-level opponents."
 msgstr ""
+"Этот боец вдохновляет соседних союзных гномов, увеличивая их урон — особенно"
+" в бою с противниками более высокого уровня."
 
 #~ msgid "I found some gold!"
 #~ msgstr "Смотрите, кучка золота!"
@@ -2964,8 +2821,8 @@ msgstr ""
 #~ "You may teleport units between matching runes (the destination must be "
 #~ "clear)"
 #~ msgstr ""
-#~ "Вы можете телепортировать бойцов между совпадающими рунами (точка "
-#~ "назначения должна быть свободна)"
+#~ "Вы можете телепортировать бойцов между совпадающими рунами (точка назначения"
+#~ " должна быть свободна)"
 
 #~ msgid "We’ve found a runic key!"
 #~ msgstr "Мы нашли рунический ключ!"
@@ -2977,12 +2834,9 @@ msgstr ""
 #~ msgstr "Найдите и активируйте рунические ключи к запечатанным вратам"
 
 #, fuzzy
-#~| msgid ""
-#~| "It is Karrag’s doing—his will, and his dark magic. I think he has been "
-#~| "casting glamours on all of you ever since he passed over."
 #~ msgid ""
-#~ "It is Karrag’s doing—his will, and his dark magic. I think Karrag has "
-#~ "been casting glamours on all of you ever since he passed over."
+#~ "It is Karrag’s doing—his will, and his dark magic. I think Karrag has been "
+#~ "casting glamours on all of you ever since he passed over."
 #~ msgstr ""
 #~ "Дело рук Каррага: его воля и тёмная магия. Думаю, он обволок вас всех в "
 #~ "иллюзии, когда умирал."
@@ -3006,13 +2860,13 @@ msgstr ""
 #~ msgstr "Орки"
 
 #~ msgid ""
-#~ "Hail, kinsmen of Knalga. I have been tracking that orc for several days. "
-#~ "He be part of a band of raiders that attacked us a few weeks ago and "
-#~ "stole many arms from our forges."
+#~ "Hail, kinsmen of Knalga. I have been tracking that orc for several days. He "
+#~ "be part of a band of raiders that attacked us a few weeks ago and stole many"
+#~ " arms from our forges."
 #~ msgstr ""
-#~ "Здравствуйте, собратья из Кналга. Я несколько дней выслеживал того орка. "
-#~ "Он — часть банды налётчиков, которые напали на нас несколько недель назад "
-#~ "и украли много оружия из наших кузниц."
+#~ "Здравствуйте, собратья из Кналга. Я несколько дней выслеживал того орка. Он "
+#~ "— часть банды налётчиков, которые напали на нас несколько недель назад и "
+#~ "украли много оружия из наших кузниц."
 
 #~ msgid "Yes, this cloak-pin be of our work."
 #~ msgstr "Да, эта булавка наших рук дела."
@@ -3033,18 +2887,18 @@ msgstr ""
 #~ "крепость давным-давно взяли орки."
 
 #~ msgid ""
-#~ "Aye, our hold was once overrun by orcs, but in recent times, we have "
-#~ "begun to clear them out and reclaim the lands that were once ours. "
-#~ "However, as you saw here, our troubles with the orcs are far from over."
+#~ "Aye, our hold was once overrun by orcs, but in recent times, we have begun "
+#~ "to clear them out and reclaim the lands that were once ours. However, as you"
+#~ " saw here, our troubles with the orcs are far from over."
 #~ msgstr ""
-#~ "Ага, орки однажды заполонили нашу крепость, но в последние времена мы "
-#~ "начали их вычищать и освобождать земли, которые когда-то были нашими. Тем "
-#~ "не менее, как ты сейчас увидел, наши передряги с орками ещё далеки от "
+#~ "Ага, орки однажды заполонили нашу крепость, но в последние времена мы начали"
+#~ " их вычищать и освобождать земли, которые когда-то были нашими. Тем не "
+#~ "менее, как ты сейчас увидел, наши передряги с орками ещё далеки от "
 #~ "завершения."
 
 #~ msgid ""
-#~ "In that case, we had best consult Lord Hamel. We may yet be able to send "
-#~ "you some aid against these orcish marauders."
+#~ "In that case, we had best consult Lord Hamel. We may yet be able to send you"
+#~ " some aid against these orcish marauders."
 #~ msgstr ""
 #~ "В таком случае нам стоит посоветоваться с лордом Хамелем. Вероятно, мы "
 #~ "сможем послать вам кого-нибудь на помощь против орков-мародёров."
@@ -3053,20 +2907,20 @@ msgstr ""
 #~ msgstr "Как пожелаете. Посмотрим, что вы можете нам предложить."
 
 #~ msgid ""
-#~ "Nay, it was merely... bad luck. We had just uncovered a magma bed for a "
-#~ "new forge, one hot enough to reforge the ruined Hammer of Thursagan. We "
-#~ "brought a loremaster to survey the site, but orcs ambushed us not long "
-#~ "after he arrived."
+#~ "Nay, it was merely... bad luck. We had just uncovered a magma bed for a new "
+#~ "forge, one hot enough to reforge the ruined Hammer of Thursagan. We brought "
+#~ "a loremaster to survey the site, but orcs ambushed us not long after he "
+#~ "arrived."
 #~ msgstr ""
 #~ "Нет, нам просто... не повезло. Мы только что открыли прослойку магмы для "
 #~ "новой кузницы, достаточно жаркую, чтобы воссоединить разрушенный Молот "
-#~ "Турсагана. Мы привели хранителя знаний обследовать участок, но орки "
-#~ "напали на нас из засады вскоре после того, как он прибыл."
+#~ "Турсагана. Мы привели хранителя знаний обследовать участок, но орки напали "
+#~ "на нас из засады вскоре после того, как он прибыл."
 
 #~ msgid ""
-#~ "We recovered the pieces from the Caverns of Flame long ago, but were "
-#~ "unable to repair the artifact. The consequences of the Hammer’s ruination "
-#~ "have thus been irreparable."
+#~ "We recovered the pieces from the Caverns of Flame long ago, but were unable "
+#~ "to repair the artifact. The consequences of the Hammer’s ruination have thus"
+#~ " been irreparable."
 #~ msgstr ""
 #~ "Мы уже давно извлекли осколки из Огненных Пещер, но не могли починить "
 #~ "артефакт. Последствия разрушения Молота до сих пор были необратимы."
@@ -3075,18 +2929,18 @@ msgstr ""
 #~ msgstr "Какие последствия?"
 
 #~ msgid ""
-#~ "Ye’re young and not tested... but ye have the rank, and ye’ve shown the "
-#~ "wits to use it well. Movrur? What think ye?"
+#~ "Ye’re young and not tested... but ye have the rank, and ye’ve shown the wits"
+#~ " to use it well. Movrur? What think ye?"
 #~ msgstr ""
-#~ "Ты молод и не закалён в боях... но у тебя есть звание и ум, который, как "
-#~ "ты показал, ему соответствует. Моврур? Что думаешь ты?"
+#~ "Ты молод и не закалён в боях... но у тебя есть звание и ум, который, как ты "
+#~ "показал, ему соответствует. Моврур? Что думаешь ты?"
 
 #~ msgid ""
 #~ "As the orcs recently slew one of our invaluable loremasters, we would "
 #~ "welcome the wisdom of one of our kin from Knalga."
 #~ msgstr ""
-#~ "Поскольку орки недавно убили одного из наших бесценных хранителей знаний, "
-#~ "мы радушно примем мудрость своего собрата из Кналга."
+#~ "Поскольку орки недавно убили одного из наших бесценных хранителей знаний, мы"
+#~ " радушно примем мудрость своего собрата из Кналга."
 
 #~ msgid "Invaders"
 #~ msgstr "Захватчики"
@@ -3099,24 +2953,24 @@ msgstr ""
 #~ msgstr "Моврур, мне стоило спросить тебя раньше, зачем ты носишь маску?"
 
 #~ msgid ""
-#~ "Kal Kartha is the stronghold of numerous, ancient forges. We are at home "
-#~ "in deep firepits, as smiths and craftsmen. The mask is a sign of our "
-#~ "mastery of the forge."
+#~ "Kal Kartha is the stronghold of numerous, ancient forges. We are at home in "
+#~ "deep firepits, as smiths and craftsmen. The mask is a sign of our mastery of"
+#~ " the forge."
 #~ msgstr ""
-#~ "Кал Картха — твердыня многочисленных, древних кузниц. Наш дом среди "
-#~ "глубоких пламенных котлованов, мы кузнецы и ремесленники. Маска — знак "
-#~ "нашего мастерства металлургии."
+#~ "Кал Картха — твердыня многочисленных, древних кузниц. Наш дом среди глубоких"
+#~ " пламенных котлованов, мы кузнецы и ремесленники. Маска — знак нашего "
+#~ "мастерства металлургии."
 
 #~ msgid ""
 #~ "And more practically, it shields the face from flying sparks and molten "
-#~ "steel. Even the forgemasters of Knalga don the mask, though perhaps not "
-#~ "as continuously as our friend Movrur does. But we have no time to discuss "
-#~ "this further right now; I see trouble brewing down the road!"
+#~ "steel. Even the forgemasters of Knalga don the mask, though perhaps not as "
+#~ "continuously as our friend Movrur does. But we have no time to discuss this "
+#~ "further right now; I see trouble brewing down the road!"
 #~ msgstr ""
 #~ "А что более полезно, она защищает лицо от летящих искр и плавленой стали. "
-#~ "Даже мастера из Кналга надевают маску, хотя, наверное, не так "
-#~ "беспрерывно, как наш друг Моврур. Но сейчас у нас нет времени обсуждать "
-#~ "это дальше: вдали дороги назревают неприятности!"
+#~ "Даже мастера из Кналга надевают маску, хотя, наверное, не так беспрерывно, "
+#~ "как наш друг Моврур. Но сейчас у нас нет времени обсуждать это дальше: вдали"
+#~ " дороги назревают неприятности!"
 
 #~ msgid "That is our duty. For the Alliance!"
 #~ msgstr "Это — наш долг. За Альянс!"
@@ -3126,42 +2980,41 @@ msgstr ""
 #~ "late, and though we have repelled them thus far, the assaults have gotten "
 #~ "only more fierce with each passing day."
 #~ msgstr ""
-#~ "Моё почтение, гномы. В последнее время произошло много атак на "
-#~ "пограничные племена, и пускай до нынешних пор мы от них отбивались, "
-#~ "наступления становились лишь только яростнее с каждым днём."
+#~ "Моё почтение, гномы. В последнее время произошло много атак на пограничные "
+#~ "племена, и пускай до нынешних пор мы от них отбивались, наступления "
+#~ "становились лишь только яростнее с каждым днём."
 
 #~ msgid ""
-#~ "Indeed? What disturbs me is that these orcs bear arms and coins of "
-#~ "dwarvish make. It intimates that this war-band was hired for this purpose."
+#~ "Indeed? What disturbs me is that these orcs bear arms and coins of dwarvish "
+#~ "make. It intimates that this war-band was hired for this purpose."
 #~ msgstr ""
-#~ "В самом деле? Меня беспокоит то, что эти орки несли оружие и монеты "
-#~ "гномьего изготовления. Есть подозрения, что их отряд наняли именно для "
-#~ "этой цели."
+#~ "В самом деле? Меня беспокоит то, что эти орки несли оружие и монеты гномьего"
+#~ " изготовления. Есть подозрения, что их отряд наняли именно для этой цели."
 
 #~ msgid ""
-#~ "Nonsense. It may very well be that these orcs defeated a garrison of "
-#~ "dwarves and raided their supplies. You need not draw such drastic "
-#~ "conclusions from such an insignificant encounter."
+#~ "Nonsense. It may very well be that these orcs defeated a garrison of dwarves"
+#~ " and raided their supplies. You need not draw such drastic conclusions from "
+#~ "such an insignificant encounter."
 #~ msgstr ""
-#~ "Бредни. Вероятнее, они напали на гномий гарнизон и поживились их "
-#~ "припасами. Не стоит делать настолько опрометчивые выводы из такого "
-#~ "незначительного столкновения."
+#~ "Бредни. Вероятнее, они напали на гномий гарнизон и поживились их припасами. "
+#~ "Не стоит делать настолько опрометчивые выводы из такого незначительного "
+#~ "столкновения."
 
 #~ msgid ""
-#~ "And what of the orcs that Aiglondur fended off at the East Gate of "
-#~ "Knalga? Their leader’s cloak-pin bore the emblem of Kal Kartha—"
+#~ "And what of the orcs that Aiglondur fended off at the East Gate of Knalga? "
+#~ "Their leader’s cloak-pin bore the emblem of Kal Kartha—"
 #~ msgstr ""
-#~ "А что насчёт орков, от которых отбивался Айглондур у Восточных Врат "
-#~ "Кналга? Булавка их предводителя несла эмблему Кал Картха—"
+#~ "А что насчёт орков, от которых отбивался Айглондур у Восточных Врат Кналга? "
+#~ "Булавка их предводителя несла эмблему Кал Картха—"
 
 #~ msgid ""
-#~ "Several of our scouting bands were ambushed recently. These orcs must "
-#~ "have been among those who slew our kinsmen. It is all the better we "
-#~ "slaughtered them here!"
+#~ "Several of our scouting bands were ambushed recently. These orcs must have "
+#~ "been among those who slew our kinsmen. It is all the better we slaughtered "
+#~ "them here!"
 #~ msgstr ""
 #~ "Недавно несколько отрядов наших разведчиков попали в засаду. Должно быть, "
-#~ "эти орки были среди тех, кто погубил наших собратьев. Хорошо, что здесь "
-#~ "мы их перебили!"
+#~ "эти орки были среди тех, кто погубил наших собратьев. Хорошо, что здесь мы "
+#~ "их перебили!"
 
 #~ msgid "Indeed..."
 #~ msgstr "Действительно..."
@@ -3176,9 +3029,8 @@ msgstr ""
 #~ msgstr "Приведите Айглондура к знаку на восточном краю прохода"
 
 #~ msgid ""
-#~ "We must push through quickly; there is a vicious storm coming in behind "
-#~ "us. Being caught in a blizzard on those heights would be no laughing "
-#~ "matter."
+#~ "We must push through quickly; there is a vicious storm coming in behind us. "
+#~ "Being caught in a blizzard on those heights would be no laughing matter."
 #~ msgstr ""
 #~ "Мы должны быстро идти вперёд, позади нас ужасная буря. Будет уже не до "
 #~ "смеха, если нас поймает метель на вершинах."
@@ -3196,45 +3048,45 @@ msgstr ""
 #~ msgstr "Мы миновали проход!"
 
 #~ msgid ""
-#~ "That may not be a blessing. Something has been driving these orcish "
-#~ "raiders to push into Alliance territory. Don’t you wonder what it is?"
+#~ "That may not be a blessing. Something has been driving these orcish raiders "
+#~ "to push into Alliance territory. Don’t you wonder what it is?"
 #~ msgstr ""
 #~ "Не к добру всё это. Те набеги орков, с которыми мы дрались — должно быть, "
-#~ "была веская причина, по какой они пошли в земли Альянса. Интересно только "
-#~ "— что же?"
+#~ "была веская причина, по какой они пошли в земли Альянса. Интересно только — "
+#~ "что же?"
 
 #~ msgid ""
 #~ "The same that has been driving them to attack us at Kal Kartha. But, no "
 #~ "matter the reason for their aggression, we shall slaughter them all the "
 #~ "same."
 #~ msgstr ""
-#~ "То же, что побудило их напасть на Кал Картха. Но, каким бы ни был повод "
-#~ "их агрессии, мы перебьём их всё так же."
+#~ "То же, что побудило их напасть на Кал Картха. Но, каким бы ни был повод их "
+#~ "агрессии, мы перебьём их всё так же."
 
 #~ msgid ""
-#~ "We are coming to Kal Kartha to study the Hammer of Thursagan, not "
-#~ "mindlessly slay orcs."
+#~ "We are coming to Kal Kartha to study the Hammer of Thursagan, not mindlessly"
+#~ " slay orcs."
 #~ msgstr ""
 #~ "Мы направляемся в Кал Картха исследовать Молот Турсагана, а не бездумно "
 #~ "крошить орков."
 
 #~ msgid ""
 #~ "Indeed, you are, but you musn’t lose sight of the end goal. Restoring the "
-#~ "Hammer will revive the ancient art of runecraft and bring dwarven-kind "
-#~ "back to glory. With the Hammer restored, no orc shall ever be a threat to "
-#~ "us ever again."
+#~ "Hammer will revive the ancient art of runecraft and bring dwarven-kind back "
+#~ "to glory. With the Hammer restored, no orc shall ever be a threat to us ever"
+#~ " again."
 #~ msgstr ""
 #~ "В самом деле, ради этого, но не теряйте из виду окончательную цель. "
-#~ "Восстановив Молот, мы возродим древнее искусство рун и вернём гномьему "
-#~ "роду его славу. Когда Молот будет готов, ни один орк больше никогда не "
-#~ "будет нам угрозой."
+#~ "Восстановив Молот, мы возродим древнее искусство рун и вернём гномьему роду "
+#~ "его славу. Когда Молот будет готов, ни один орк больше никогда не будет нам "
+#~ "угрозой."
 
 #~ msgid ""
 #~ "I hope so, for the sake of peace and the safety of our people. For now, "
 #~ "however, we must content ourselves with pressing onward toward Kal Kartha."
 #~ msgstr ""
-#~ "Надеюсь на это — ради мира и безопасности нашего народа. Теперь, однако, "
-#~ "нам стоит поторопиться, чтобы дойти до Кал Картха."
+#~ "Надеюсь на это — ради мира и безопасности нашего народа. Теперь, однако, нам"
+#~ " стоит поторопиться, чтобы дойти до Кал Картха."
 
 #~ msgid "Raiders"
 #~ msgstr "Налётчики"
@@ -3274,34 +3126,33 @@ msgstr ""
 #~ msgstr "Что здесь, чёрт возьми, происходит?"
 
 #~ msgid ""
-#~ "Fellow dwarves, hail! Kinsman Movrur, are ye back so soon from your "
-#~ "journey to Knalga?"
+#~ "Fellow dwarves, hail! Kinsman Movrur, are ye back so soon from your journey "
+#~ "to Knalga?"
 #~ msgstr ""
 #~ "Здравствуйте, собратья-гномы! Брат-Моврур, ты так скоро вернулся из "
 #~ "путешествия в Кналга?"
 
 #~ msgid ""
-#~ "Aye. I’ve brought some of our brethren from the Dwarven Doors; we make "
-#~ "for the forges of Kal Kartha to examine the Hammer."
+#~ "Aye. I’ve brought some of our brethren from the Dwarven Doors; we make for "
+#~ "the forges of Kal Kartha to examine the Hammer."
 #~ msgstr ""
-#~ "Ага. Я привёл нескольких наших братьев из Гномьих Врат: мы идёт к "
-#~ "кузницам Кал Картха, чтобы обследовать Молот."
+#~ "Ага. Я привёл нескольких наших братьев из Гномьих Врат: мы идёт к кузницам "
+#~ "Кал Картха, чтобы обследовать Молот."
 
 #~ msgid "Excellent. As for the current project, we—"
 #~ msgstr "Превосходно. Что касается текущего задания, мы—"
 
 #~ msgid ""
-#~ "You two haven’t answered my question. Burnt homes? The peasants in a "
-#~ "panic? Something is very wrong here."
+#~ "You two haven’t answered my question. Burnt homes? The peasants in a panic? "
+#~ "Something is very wrong here."
 #~ msgstr ""
-#~ "Вы двое не ответили на мой вопрос. Горелые дома? Крестьяне в смятении? "
-#~ "Что-то здесь крайне неладно."
+#~ "Вы двое не ответили на мой вопрос. Горелые дома? Крестьяне в смятении? Что-"
+#~ "то здесь крайне неладно."
 
 #~ msgid ""
-#~ "... aye. We’ve been under attack by some marauding orcs, who’re hidin’ "
-#~ "out in some of the villages. I put some guards out in the fields to... "
-#~ "protect the peasants, but we haven’t the forces to root out all of them "
-#~ "orcs."
+#~ "... aye. We’ve been under attack by some marauding orcs, who’re hidin’ out "
+#~ "in some of the villages. I put some guards out in the fields to... protect "
+#~ "the peasants, but we haven’t the forces to root out all of them orcs."
 #~ msgstr ""
 #~ "... ага. На нас произошло нападение орков-грабителей, они скрывались в "
 #~ "некоторых из деревень. Я поставил стражников в поля, чтобы... защитить "
@@ -3329,9 +3180,8 @@ msgstr ""
 #~ "Well, then. Since we are already here, why don’t we... help you root out "
 #~ "these orcs? It will help the peasants get back to their lives."
 #~ msgstr ""
-#~ "Ладно, допустим. Раз уж мы здесь, почему бы нам... не помочь вам "
-#~ "избавиться от этих орков? Так крестьяне смогут скорее вернуться к прежней "
-#~ "жизни."
+#~ "Ладно, допустим. Раз уж мы здесь, почему бы нам... не помочь вам избавиться "
+#~ "от этих орков? Так крестьяне смогут скорее вернуться к прежней жизни."
 
 #~ msgid "Certainly..."
 #~ msgstr "Уж это точно..."
@@ -3343,8 +3193,8 @@ msgstr ""
 #~ "<i>Something is suspicious here. Stay alert and keep an eye on what those "
 #~ "masked dwarves do. Movrur, too.</i>"
 #~ msgstr ""
-#~ "<i>Есть здесь нечто подозрительное. Оставайтесь начеку, держите глаз за "
-#~ "тем, что делают эти гномы в масках. И за Мовруром.</i>"
+#~ "<i>Есть здесь нечто подозрительное. Оставайтесь начеку, держите глаз за тем,"
+#~ " что делают эти гномы в масках. И за Мовруром.</i>"
 
 #~ msgid "Find and defeat the orcish intruders"
 #~ msgstr "Найдите и победите орков-налётчиков"
@@ -3360,8 +3210,7 @@ msgstr ""
 #~ "preying on weak humans, but you stand no chance against us dwarves."
 #~ msgstr ""
 #~ "Итак, неужели гнус показал своё лицо? Вы думаете, что вы могучие и вам "
-#~ "дозволено хищничать на слабых людях, но против нас, гномов, вам не "
-#~ "выстоять."
+#~ "дозволено хищничать на слабых людях, но против нас, гномов, вам не выстоять."
 
 #~ msgid "We shall see, masked one."
 #~ msgstr "Посмотрим, гном в маске."
@@ -3382,15 +3231,15 @@ msgstr ""
 #~ "По виду они будто бы гномьего изготовления! Моврур, этому есть объяснение?"
 
 #~ msgid ""
-#~ "In his haste to escape, it seems like the orc dropped some coins. It "
-#~ "looks as if they are of dwarven make! Movrur, what is the meaning of this?"
+#~ "In his haste to escape, it seems like the orc dropped some coins. It looks "
+#~ "as if they are of dwarven make! Movrur, what is the meaning of this?"
 #~ msgstr ""
 #~ "Похоже, в спешке сбежать орк обронил немного монет. По виду они будто бы "
 #~ "гномьего изготовления! Моврур, этому есть объяснение?"
 
 #~ msgid ""
-#~ "In his haste to escape, it seems like the orc dropped some coins. It "
-#~ "looks as if they are of dwarven make!"
+#~ "In his haste to escape, it seems like the orc dropped some coins. It looks "
+#~ "as if they are of dwarven make!"
 #~ msgstr ""
 #~ "Похоже, в спешке сбежать орк обронил немного монет. По виду они будто бы "
 #~ "гномьего изготовления!"
@@ -3403,51 +3252,50 @@ msgstr ""
 #~ "and weapons in their raids, for such beasts have little ability to create "
 #~ "either on their own."
 #~ msgstr ""
-#~ "Воры и налётчики, вот всё, что есть орки. Они частенько похищают наше "
-#~ "золото и оружие в своих набегах, ибо подобным зверям не дано создавать "
-#~ "своё собственное."
+#~ "Воры и налётчики, вот всё, что есть орки. Они частенько похищают наше золото"
+#~ " и оружие в своих набегах, ибо подобным зверям не дано создавать своё "
+#~ "собственное."
 
 #~ msgid ""
 #~ "We of Kal Kartha have no reason to give these foul orcs any of our hard-"
 #~ "earned gold, if that is what you are insinuating, <i>loremaster</i>."
 #~ msgstr ""
 #~ "Нам, Кал Картхцам, нет причин отдавать грязным оркам и толику нашего "
-#~ "добытого потом и кровью золота, если это то, что ты нам вменяешь, "
-#~ "хранитель <i>знаний</i>."
+#~ "добытого потом и кровью золота, если это то, что ты нам вменяешь, хранитель "
+#~ "<i>знаний</i>."
 
 #~ msgid ""
-#~ "Indeed. Although I find it odd that the orcs would have found such a sum "
-#~ "of dwarven currency from raiding human villages..."
+#~ "Indeed. Although I find it odd that the orcs would have found such a sum of "
+#~ "dwarven currency from raiding human villages..."
 #~ msgstr ""
 #~ "Действительно. Хотя по мне так чудно́, что орки набрали себе настолько "
 #~ "большой объём гномьих денег, нападая на людские деревни..."
 
 #~ msgid ""
-#~ "If it pleases you, I will distribute this gold to these... poor... "
-#~ "humans. That way, they can return to their fields with their money "
-#~ "returned to them, and we can be on our way to Kal Kartha."
+#~ "If it pleases you, I will distribute this gold to these... poor... humans. "
+#~ "That way, they can return to their fields with their money returned to them,"
+#~ " and we can be on our way to Kal Kartha."
 #~ msgstr ""
-#~ "Если тебе так легче, я раздам золото этим... бедным... людям. Таким "
-#~ "образом, они смогут вернуться в поля с возвращённым достатком, а мы "
-#~ "вернёмся на путь к Кал Картха."
+#~ "Если тебе так легче, я раздам золото этим... бедным... людям. Таким образом,"
+#~ " они смогут вернуться в поля с возвращённым достатком, а мы вернёмся на путь"
+#~ " к Кал Картха."
 
 #~ msgid ""
 #~ "<i>That did not really answer your concern.</i> Very well, that sounds "
 #~ "reasonable to me."
 #~ msgstr ""
-#~ "<i>Это не совсем отвечает на твой вопрос.</i> Что ж, хорошо, звучит "
-#~ "разумно."
+#~ "<i>Это не совсем отвечает на твой вопрос.</i> Что ж, хорошо, звучит разумно."
 
 #~ msgid ""
-#~ "<i>Aye, we shall have to watch him more closely. Something is strange "
-#~ "about him and the rest of these masked ones.</i> Lead the way, Movrur."
+#~ "<i>Aye, we shall have to watch him more closely. Something is strange about "
+#~ "him and the rest of these masked ones.</i> Lead the way, Movrur."
 #~ msgstr ""
 #~ "<i>Ага, стоит держать за ним глаз да глаз. С ним, да и с остальными этими "
 #~ "масочниками, творится что-то странное.</i> Указывай нам путь, Моврур."
 
 #~ msgid ""
-#~ "To win, either move Aiglondur to the signpost and Angarthing next to him, "
-#~ "or move Angarthing to the signpost and Aiglondur next to him."
+#~ "To win, either move Aiglondur to the signpost and Angarthing next to him, or"
+#~ " move Angarthing to the signpost and Aiglondur next to him."
 #~ msgstr ""
 #~ "Чтобы победить, либо передвиньте Айглондура к указателю и поставьте "
 #~ "Ангартинга рядом с ним, либо наоборот."
@@ -3462,11 +3310,10 @@ msgstr ""
 #~ msgstr "Тан-Вагран"
 
 #~ msgid ""
-#~ "And under siege, I see. There is a mighty host of orcs between us and "
-#~ "that gate."
+#~ "And under siege, I see. There is a mighty host of orcs between us and that "
+#~ "gate."
 #~ msgstr ""
-#~ "И в осаде, как я погляжу. Между нами и теми вратами — огромное войско "
-#~ "орков."
+#~ "И в осаде, как я погляжу. Между нами и теми вратами — огромное войско орков."
 
 #~ msgid "<i>Dulcatulos, you dunce...</i>"
 #~ msgstr "<i>Дулкатулос, ты придурок...</i>"
@@ -3480,8 +3327,8 @@ msgstr ""
 #~ msgid ""
 #~ "But he revived himself and stands with us now. That is all that matters."
 #~ msgstr ""
-#~ "Но он вернулся к жизни, и теперь он правит над нами. Это — единственное, "
-#~ "что имеет значение."
+#~ "Но он вернулся к жизни, и теперь он правит над нами. Это — единственное, что"
+#~ " имеет значение."
 
 #~ msgid ""
 #~ "He has grasped the Hammer of Thursagan, then? Else I know not how he "
@@ -3492,47 +3339,46 @@ msgstr ""
 
 #~ msgid ""
 #~ "Aye. Shattered though the Hammer may be, it still retains some of its old "
-#~ "power. With your knowledge and help, loremaster, we can reforge the "
-#~ "hammer and use its power to smash all enemies that oppose us."
+#~ "power. With your knowledge and help, loremaster, we can reforge the hammer "
+#~ "and use its power to smash all enemies that oppose us."
 #~ msgstr ""
-#~ "Ага. Пусть Молот и расколот, в нём все ещё теплится часть былого "
-#~ "могущества. С твоими знаниями и помощью, хранитель знаний, мы сможем "
-#~ "перековать молот и использовать его мощь, дабы сокрушить всех врагов, что "
-#~ "противостоят нам."
+#~ "Ага. Пусть Молот и расколот, в нём все ещё теплится часть былого могущества."
+#~ " С твоими знаниями и помощью, хранитель знаний, мы сможем перековать молот и"
+#~ " использовать его мощь, дабы сокрушить всех врагов, что противостоят нам."
 
 #~ msgid ""
-#~ "Is it not? Lord Karrag has wielded it in battle to great effect, even "
-#~ "broken as it is."
+#~ "Is it not? Lord Karrag has wielded it in battle to great effect, even broken"
+#~ " as it is."
 #~ msgstr ""
 #~ "Почему бы и нет? Каким бы разбитым он ни был, владыка Карраг шёл с ним в "
 #~ "битву со впечатляющими последствиями."
 
 #~ msgid ""
-#~ "<i>Stop speaking, you imbecile.</i> That would be the power of runecraft "
-#~ "you witness. No fool would take a broken weapon into battle, much less a "
+#~ "<i>Stop speaking, you imbecile.</i> That would be the power of runecraft you"
+#~ " witness. No fool would take a broken weapon into battle, much less a "
 #~ "precious artifact like the Hammer. Karrag holds it as a symbol of his "
 #~ "knowledge and mastery of lore, no more than that."
 #~ msgstr ""
 #~ "<i>Прекрати болтать, дубинушка.</i> Должно быть, ты видел лишь мощь его "
-#~ "рунного мастерства. Ни один дурак не потащит в битву сломанное оружие, "
-#~ "даже если оно гораздо менее ценно, чем наш Молот. Карраг хранит его как "
-#~ "знак своих познаний и громадного мастерства, и больше ни для чего."
+#~ "рунного мастерства. Ни один дурак не потащит в битву сломанное оружие, даже "
+#~ "если оно гораздо менее ценно, чем наш Молот. Карраг хранит его как знак "
+#~ "своих познаний и громадного мастерства, и больше ни для чего."
 
 #~ msgid ""
-#~ "As you say. These things are for lords and loremasters to worry about, "
-#~ "not the likes of me. I must see to my troop’s care. Food will be brought "
-#~ "to you; rest well. We will speak again."
+#~ "As you say. These things are for lords and loremasters to worry about, not "
+#~ "the likes of me. I must see to my troop’s care. Food will be brought to you;"
+#~ " rest well. We will speak again."
 #~ msgstr ""
-#~ "Как скажешь. Это дело лордов и хранителей знания, а не таких как я. Мне "
-#~ "надо заботиться о своём войске. Вам принесут еду; хорошо отдохните. Потом "
+#~ "Как скажешь. Это дело лордов и хранителей знания, а не таких как я. Мне надо"
+#~ " заботиться о своём войске. Вам принесут еду; хорошо отдохните. Потом "
 #~ "продолжим разговор."
 
 #~ msgid ""
 #~ "I shall go take my place by Lord Karrag. See to it that you offer him the "
 #~ "respect that he is due."
 #~ msgstr ""
-#~ "Я займу своё место подле владыки Каррага. Удостоверьтесь, что доставите "
-#~ "ему должное уважение."
+#~ "Я займу своё место подле владыки Каррага. Удостоверьтесь, что доставите ему "
+#~ "должное уважение."
 
 #~ msgid "Angarthing... I have a bad feeling about this."
 #~ msgstr "Ангартинг… Меня терзает плохое предчувствие."
@@ -3542,38 +3388,37 @@ msgstr ""
 #~ "artifact of our heritage as a mere weapon."
 #~ msgstr ""
 #~ "Мы пришли не за тем, чтобы карать кого бы то ни было и тем более не чтобы "
-#~ "использовать ценнейший артефакт нашего наследия попросту в качестве "
-#~ "оружия."
+#~ "использовать ценнейший артефакт нашего наследия попросту в качестве оружия."
 
 #~ msgid ""
-#~ "Weapon? No, no, loremaster... you mistake my intentions. You know, as "
-#~ "well as I do, that the Hammer is hardly a paltry weapon. The Hammer holds "
-#~ "the soul of the dwarves, the true people. It is that which forged our "
-#~ "flesh and blood, that which binds our will and forges our resolve. It is "
-#~ "a symbol of our superiority as the true people of Irdya, an image that "
-#~ "the other races shall respect and fear!"
+#~ "Weapon? No, no, loremaster... you mistake my intentions. You know, as well "
+#~ "as I do, that the Hammer is hardly a paltry weapon. The Hammer holds the "
+#~ "soul of the dwarves, the true people. It is that which forged our flesh and "
+#~ "blood, that which binds our will and forges our resolve. It is a symbol of "
+#~ "our superiority as the true people of Irdya, an image that the other races "
+#~ "shall respect and fear!"
 #~ msgstr ""
-#~ "Оружие? Нет, нет, хранитель знаний... ты недопонял мои намерения. Тебе, "
-#~ "как и мне, известно, что молот едва ли пригоден, как оружие. Молотом "
-#~ "удерживаются души гномов, истинного народа. Он — то, чем кована наша "
-#~ "плоть и кровь; он — то, чем сцеплена наша воля и высечен наш разум. Он — "
-#~ "символ превосходства нас как истинного народа Ирдии; образ, что прочие "
-#~ "расы обязаны почитать и страшиться!"
+#~ "Оружие? Нет, нет, хранитель знаний... ты недопонял мои намерения. Тебе, как "
+#~ "и мне, известно, что молот едва ли пригоден, как оружие. Молотом "
+#~ "удерживаются души гномов, истинного народа. Он — то, чем кована наша плоть и"
+#~ " кровь; он — то, чем сцеплена наша воля и высечен наш разум. Он — символ "
+#~ "превосходства нас как истинного народа Ирдии; образ, что прочие расы обязаны"
+#~ " почитать и страшиться!"
 
 #~ msgid "... so... what are you suggesting?"
 #~ msgstr "... так... что вы предлагаете?"
 
 #~ msgid ""
 #~ "The Hammer is still incomplete; we need the knowledge of a loremaster to "
-#~ "reforge the remaining shards and restore the artifact to its most "
-#~ "powerful state. Once that is done, none will be able to stand before me! "
-#~ "Join us, loremaster. We can put your talent to good use."
+#~ "reforge the remaining shards and restore the artifact to its most powerful "
+#~ "state. Once that is done, none will be able to stand before me! Join us, "
+#~ "loremaster. We can put your talent to good use."
 #~ msgstr ""
-#~ "Молот всё ещё не завершён: мы нуждаемся в мудрости хранителя знаний, "
-#~ "чтобы перековать недостающие осколки и вернуть артефакт к его "
-#~ "могущественнейшему виду. Как только всё будет сделано, никто не сможет "
-#~ "устоять передо мной! Присоединись к нам, хранитель знаний. Раскрой свои "
-#~ "задатки в нашем достойном деле."
+#~ "Молот всё ещё не завершён: мы нуждаемся в мудрости хранителя знаний, чтобы "
+#~ "перековать недостающие осколки и вернуть артефакт к его могущественнейшему "
+#~ "виду. Как только всё будет сделано, никто не сможет устоять передо мной! "
+#~ "Присоединись к нам, хранитель знаний. Раскрой свои задатки в нашем достойном"
+#~ " деле."
 
 #~ msgid "Impertinent cur! You dare—"
 #~ msgstr "Безмозглый нахал! Ты посмел—"
@@ -3592,21 +3437,21 @@ msgstr ""
 #~ msgstr "Найдите и победите Каррага"
 
 #~ msgid ""
-#~ "I have been on your track for weeks. Word of your rout of Tan-Morgh and "
-#~ "his allies spread, and reached Tallin. You did the Alliance better "
-#~ "service than you knew that day; Tan-Morgh had exchanged messages with "
-#~ "certain orcish chieftains within the Alliance, and your victory prevented "
-#~ "a dangerous revolt."
+#~ "I have been on your track for weeks. Word of your rout of Tan-Morgh and his "
+#~ "allies spread, and reached Tallin. You did the Alliance better service than "
+#~ "you knew that day; Tan-Morgh had exchanged messages with certain orcish "
+#~ "chieftains within the Alliance, and your victory prevented a dangerous "
+#~ "revolt."
 #~ msgstr ""
-#~ "Я шёл по вашим следам несколько недель. Весть о вашем разгроме Тан-Моргха "
-#~ "и его союзников распространилась и достигла Таллина. Вы оказали Альянсу "
+#~ "Я шёл по вашим следам несколько недель. Весть о вашем разгроме Тан-Моргха и "
+#~ "его союзников распространилась и достигла Таллина. Вы оказали Альянсу "
 #~ "большую услугу, чем вы думали в тот день. Тан-Малгар был в заговоре с "
-#~ "некоторыми вождями орков внутри Альянса, и ваша победа предотвратила "
-#~ "опасный мятеж."
+#~ "некоторыми вождями орков внутри Альянса, и ваша победа предотвратила опасный"
+#~ " мятеж."
 
 #~ msgid ""
-#~ "Aiglondur, the Protector dubs you a Lord Companion of the Alliance. He "
-#~ "bids you return to Knalga as soon as convenient, for your investiture."
+#~ "Aiglondur, the Protector dubs you a Lord Companion of the Alliance. He bids "
+#~ "you return to Knalga as soon as convenient, for your investiture."
 #~ msgstr ""
 #~ "Айглондур, Лорд-Протектор дарует тебе звание Лорда-Компаньона Альянса. Он "
 #~ "надеется, что ты вернёшься в Кналга, как только сможешь, чтобы провести "
@@ -3617,17 +3462,16 @@ msgstr ""
 
 #~ msgid ""
 #~ "This unit can inspire own units that are next to it, making them fight "
-#~ "better. Adjacent own units of lower or equal level will deal 25% more "
-#~ "damage plus 25% for each level they are below the inspiring unit."
+#~ "better. Adjacent own units of lower or equal level will deal 25% more damage"
+#~ " plus 25% for each level they are below the inspiring unit."
 #~ msgstr ""
 #~ "Этот боец вдохновляет соседних дружественных бойцов сражаться лучше. "
 #~ "Ближайшие бойцы такого же уровня или ниже будут наносить на 25% больше "
 #~ "урона, плюс по 25% на каждый уровень разницы между ними и вдохновителем."
 
 #~ msgid ""
-#~ "The presence of this unit inspires own units next to it to deal more "
-#~ "damage in combat, though this only applies to units of lower or equal "
-#~ "level."
+#~ "The presence of this unit inspires own units next to it to deal more damage "
+#~ "in combat, though this only applies to units of lower or equal level."
 #~ msgstr ""
 #~ "Присутствие этого бойца вдохновляет соседних бойцов этой стороны. Они "
 #~ "наносят больше урона в бою; правда, это касается лишь бойцов того же или "
@@ -3640,20 +3484,20 @@ msgstr ""
 #~ msgstr "Моврур должен был привести нас в Кал Картха!"
 
 #~ msgid ""
-#~ "Without Dulcatulos to explain our actions to the Kal Karthans we’ll have "
-#~ "to fight them, too. Our mission has failed."
+#~ "Without Dulcatulos to explain our actions to the Kal Karthans we’ll have to "
+#~ "fight them, too. Our mission has failed."
 #~ msgstr ""
 #~ "Без Дулкатулоса мы не сможем объяснить свои действия гномам Кал Картха, "
 #~ "поэтому нам придётся драться и с ними. Мы не смогли выполнить свою цель."
 
 #~ msgid ""
 #~ "More experienced dwarvish fighters wear heavy chain mail and plate armor, "
-#~ "for which they are rightly famous. In the dark dreams of dwarvenkind, "
-#~ "some conceal their faces behind riveted masks."
+#~ "for which they are rightly famous. In the dark dreams of dwarvenkind, some "
+#~ "conceal their faces behind riveted masks."
 #~ msgstr ""
 #~ "Более опытные ратники одеты в тяжелую кольчугу и пластинчатые доспехи "
-#~ "дружинников, которые снискали им заслуженную славу. Те же, кто скрывает "
-#~ "свои лица за клепаной маской — самый страшный кошмар гномов."
+#~ "дружинников, которые снискали им заслуженную славу. Те же, кто скрывает свои"
+#~ " лица за клепаной маской — самый страшный кошмар гномов."
 
 #~ msgid "Bandits"
 #~ msgstr "Бандиты"
@@ -3680,23 +3524,21 @@ msgstr ""
 #~ msgstr "Не то. Это платная мост. Вы платить тролли. Э..."
 
 #~ msgid ""
-#~ "Dat not right either. Big words confuse Gronk. You pay now or we smash "
-#~ "you."
+#~ "Dat not right either. Big words confuse Gronk. You pay now or we smash you."
 #~ msgstr ""
 #~ "Эта тоже неверно. Большие слова путать Гронк. Вы платить сейчас или мы "
 #~ "громить вас."
 
 #~ msgid ""
-#~ "The stonework of yon bridge is not good enough to be dwarf-made, but it "
-#~ "is nowhere near crude enough to be troll-work."
+#~ "The stonework of yon bridge is not good enough to be dwarf-made, but it is "
+#~ "nowhere near crude enough to be troll-work."
 #~ msgstr ""
 #~ "Каменная кладка твоего моста не так хороша, как была бы, если бы её делал "
 #~ "гном, но и не такая грубая, как если бы её делал тролль."
 
 #~ msgid ""
-#~ "Then it will be of the Alliance’s making, right enough, like this road "
-#~ "that leads to it. It won’t do to have wild trolls squatting on it. Axes "
-#~ "up!"
+#~ "Then it will be of the Alliance’s making, right enough, like this road that "
+#~ "leads to it. It won’t do to have wild trolls squatting on it. Axes up!"
 #~ msgstr ""
 #~ "Тогда этот мост сделан народом Альянса, как и эта дорога, которая к нему "
 #~ "подходит. И нечего троллям сидеть на мосту! Клинки к бою!"
@@ -3727,36 +3569,35 @@ msgstr ""
 #~ msgstr "Победить всех врагов"
 
 #~ msgid ""
-#~ "Stay alert, everyone, and keep together. This is bandit country — more "
-#~ "than likely where Gothras and his gang came from."
+#~ "Stay alert, everyone, and keep together. This is bandit country — more than "
+#~ "likely where Gothras and his gang came from."
 #~ msgstr ""
-#~ "Будьте бдительны и держитесь вместе. Эта бандитская страна, очень похожая "
-#~ "на ту, из которой пришёл Готрас со своей бандой."
+#~ "Будьте бдительны и держитесь вместе. Эта бандитская страна, очень похожая на"
+#~ " ту, из которой пришёл Готрас со своей бандой."
 
 #~ msgid ""
-#~ "Nae sign o’ bandits I can see, captain — but there are three muckle hosts "
-#~ "of orcs off to our east."
+#~ "Nae sign o’ bandits I can see, captain — but there are three muckle hosts of"
+#~ " orcs off to our east."
 #~ msgstr ""
-#~ "Я не увидел никаких бандитских знаков, капитан, но на нашем пути на "
-#~ "восток есть три больших группы орков."
+#~ "Я не увидел никаких бандитских знаков, капитан, но на нашем пути на восток "
+#~ "есть три больших группы орков."
 
 #~ msgid ""
-#~ "What’s this? Large orcish war-bands so close to the Alliance’s border? "
-#~ "That can only mean trouble."
+#~ "What’s this? Large orcish war-bands so close to the Alliance’s border? That "
+#~ "can only mean trouble."
 #~ msgstr ""
 #~ "Что я вижу? Огромные армии орков, прямо на границе Альянса? Это не сулит "
 #~ "ничего хорошего."
 
 #~ msgid ""
-#~ "Well, boys, we were planning to invade the Northern Alliance anyway... "
-#~ "These dwarves should make a tasty appetizer."
+#~ "Well, boys, we were planning to invade the Northern Alliance anyway... These"
+#~ " dwarves should make a tasty appetizer."
 #~ msgstr ""
 #~ "Итак, парни, мы всё равно собирались захватить земли Северного Альянса... "
 #~ "Эти гномы будут отличной закуской."
 
 #~ msgid "Yeah, boss. Anything to get away from those masked ones..."
-#~ msgstr ""
-#~ "Да, господин. Всё, что угодно, лишь бы сбежать от замаскированных..."
+#~ msgstr "Да, господин. Всё, что угодно, лишь бы сбежать от замаскированных..."
 
 #~ msgid "Be silent. We are orc warriors; we do not flee foes."
 #~ msgstr "Замолчи. Мы воины-орки, а не бежим от врагов."
@@ -3773,46 +3614,44 @@ msgstr ""
 #~ msgid ""
 #~ "That hut near the top of the pass... Something is glowing inside it. We "
 #~ "should investigate."
-#~ msgstr ""
-#~ "Тот домик наверху ущелья... там что-то происходит. Мы должны узнать."
+#~ msgstr "Тот домик наверху ущелья... там что-то происходит. Мы должны узнать."
 
 #~ msgid ""
-#~ "Hail, I am Ratheln. If you’re traveling down the pass, please take me "
-#~ "with you. I am near freezing and starving to death up here."
+#~ "Hail, I am Ratheln. If you’re traveling down the pass, please take me with "
+#~ "you. I am near freezing and starving to death up here."
 #~ msgstr ""
-#~ "Приветствую, я Рателн. Если вы идёте вниз по проходу, пожалуйста, "
-#~ "возьмите меня с собой. Я здесь чуть не замёрз и не изголодался до смерти."
+#~ "Приветствую, я Рателн. Если вы идёте вниз по проходу, пожалуйста, возьмите "
+#~ "меня с собой. Я здесь чуть не замёрз и не изголодался до смерти."
 
-#~ msgid ""
-#~ "Pardon my curiosity, but what is a fire-mage doing freezing to death?"
+#~ msgid "Pardon my curiosity, but what is a fire-mage doing freezing to death?"
 #~ msgstr ""
 #~ "Простите моё любопытство, но как огненный маг может замёрзнуть насмерть?"
 
 #~ msgid ""
 #~ "In case you haven’t noticed, there is a serious shortage of both firewood "
-#~ "and food in this gods-forsaken slot. And the damned gryphons descend on "
-#~ "me whenever I stir out of this shack. I’ve had nothing to eat but flash-"
-#~ "roasted gryphon for the last three weeks."
+#~ "and food in this gods-forsaken slot. And the damned gryphons descend on me "
+#~ "whenever I stir out of this shack. I’ve had nothing to eat but flash-roasted"
+#~ " gryphon for the last three weeks."
 #~ msgstr ""
 #~ "Если вы ещё не заметили, в этом богом забытом месте существенная нехватка "
 #~ "дров и еды. И чёртовы грифоны налетают на меня, когда я выхожу из этой "
-#~ "хибары. За последние три недели я ничего не ел, кроме поджаренного "
-#~ "молнией грифона."
+#~ "хибары. За последние три недели я ничего не ел, кроме поджаренного молнией "
+#~ "грифона."
 
 #~ msgid "Where were you bound when you got stuck here?"
 #~ msgstr "Куда ты шёл перед тем, как застрял здесь?"
 
 #~ msgid ""
-#~ "There is a school of mages near the east end of the pass. They’ve an "
-#~ "opening for an instructor, and they’re expecting me."
+#~ "There is a school of mages near the east end of the pass. They’ve an opening"
+#~ " for an instructor, and they’re expecting me."
 #~ msgstr ""
-#~ "Здесь есть школа магов рядом с восточным концом прохода. У них есть "
-#~ "вакансия инструктора, и они рассчитывают на меня."
+#~ "Здесь есть школа магов рядом с восточным концом прохода. У них есть вакансия"
+#~ " инструктора, и они рассчитывают на меня."
 
 #~ msgid ""
-#~ "Let’s take him with us, Aiglondur. We know little about the country "
-#~ "beyond to the east; we’ve had few reports on it since before the orcs "
-#~ "took Knalga. Those mages should know at least rumors."
+#~ "Let’s take him with us, Aiglondur. We know little about the country beyond "
+#~ "to the east; we’ve had few reports on it since before the orcs took Knalga. "
+#~ "Those mages should know at least rumors."
 #~ msgstr ""
 #~ "Давай возьмём его с собой, Айглондур. Мы мало знаем о странах на востоке, "
 #~ "немного докладов было после захвата Кналга орками. Эти маги хотя бы знают "
@@ -3832,36 +3671,31 @@ msgstr ""
 #~ "The snow has redoubled its fury, as if his presence had been holding it "
 #~ "back. I do not see a way forward for us."
 #~ msgstr ""
-#~ "Ярость снегопада удвоилась, как будто его присутствие до сих пор "
-#~ "сдерживало снег. Я не вижу пути вперёд."
+#~ "Ярость снегопада удвоилась, как будто его присутствие до сих пор сдерживало "
+#~ "снег. Я не вижу пути вперёд."
 
 #~ msgid ""
 #~ "Aye. But I’ve a grim feeling we might be going to discover that in person."
 #~ msgstr ""
-#~ "Согласен. Но у меня есть зловещее предчувствие, что мы скоро узнаем, кто "
-#~ "это был."
+#~ "Согласен. Но у меня есть зловещее предчувствие, что мы скоро узнаем, кто это"
+#~ " был."
 
 #~ msgid "Warder"
 #~ msgstr "Страж"
 
 #~ msgid ""
-#~ "Well met, then. But if you intend to travel east of here, beware of the "
-#~ "nest of drakes in the cliffs near the valley’s end. They were here before "
-#~ "us, and have become more hostile to travelers of late."
+#~ "Well met, then. But if you intend to travel east of here, beware of the nest"
+#~ " of drakes in the cliffs near the valley’s end. They were here before us, "
+#~ "and have become more hostile to travelers of late."
 #~ msgstr ""
-#~ "Отлично. Но если вы собираетесь идти на восток, остерегайтесь гнёзд "
-#~ "дрейков на утёсах у конца долины. Они были здесь до нас, а теперь стали "
-#~ "ещё более враждебными по отношению к странникам."
+#~ "Отлично. Но если вы собираетесь идти на восток, остерегайтесь гнёзд дрейков "
+#~ "на утёсах у конца долины. Они были здесь до нас, а теперь стали ещё более "
+#~ "враждебными по отношению к странникам."
 
 #~ msgid "The axe-bearers must not be let near our nestlings. Attack!"
 #~ msgstr "Дровосеки не должны пройти рядом с нашими гнёздами! В атаку!"
 
 #, fuzzy
-#~| msgid ""
-#~| "We’re grateful for your assistance. Moreover, I’d like to send a couple "
-#~| "of our senior apprentices with you to the east. It has come time for "
-#~| "them to be journeymen... and I sense something being born to the east "
-#~| "that I do not like the feel of."
 #~ msgid ""
 #~ "We’re grateful for your assistance. And I’d like to send a couple of our "
 #~ "senior apprentices with you to the east. It has come time for them to be "
@@ -3873,14 +3707,9 @@ msgstr ""
 #~ "чувствую: на востоке родилось нечто, что мне не нравится."
 
 #, fuzzy
-#~| msgid ""
-#~| "We’re grateful for your assistance. Moreover, I’d like to send one of "
-#~| "our senior apprentices with you to the east. It has come time for him to "
-#~| "be a journeyman... and I sense something being born to the east that I "
-#~| "do not like the feel of."
 #~ msgid ""
-#~ "We’re grateful for your assistance. And I’d like to send one of our "
-#~ "senior apprentices with you to the east. It has come time for him to be a "
+#~ "We’re grateful for your assistance. And I’d like to send one of our senior "
+#~ "apprentices with you to the east. It has come time for him to be a "
 #~ "journeyman... and I sense something being born to the east that I do not "
 #~ "like the feel of."
 #~ msgstr ""
@@ -3895,8 +3724,7 @@ msgstr ""
 #~ msgstr "Дархас"
 
 #~ msgid ""
-#~ "The presence of Lorinne and Darchas gives you the ability to recruit "
-#~ "mages."
+#~ "The presence of Lorinne and Darchas gives you the ability to recruit mages."
 #~ msgstr "Присутствие Лорина и Дархаса даёт вам возможность набирать магов."
 
 #~ msgid "The presence of Darchas gives you the ability to recruit mages."
@@ -3906,8 +3734,8 @@ msgstr ""
 #~ msgstr "Какого рода?"
 
 #~ msgid ""
-#~ "There is some great magic brewing. Something... evil. I feel its traces "
-#~ "in the currents of the earth and air."
+#~ "There is some great magic brewing. Something... evil. I feel its traces in "
+#~ "the currents of the earth and air."
 #~ msgstr ""
 #~ "Зреет какая-то великая магическая сила. Что-то... злое. Я чувствую следы "
 #~ "этого в воздухе и на земле."
@@ -3926,15 +3754,15 @@ msgstr ""
 #~ "Perrin, I owe these dwarves a debt; I think it is my duty to aid them in "
 #~ "their journey. I’ll return with your apprentices as soon as I may."
 #~ msgstr ""
-#~ "Перрин, я в долгу перед этими гномами, я думаю, что я обязан помочь им в "
-#~ "их путешествии. Я вернусь с твоими учениками, как только смогу."
+#~ "Перрин, я в долгу перед этими гномами, я думаю, что я обязан помочь им в их "
+#~ "путешествии. Я вернусь с твоими учениками, как только смогу."
 
 #~ msgid "As you will. Go safely and return swiftly."
 #~ msgstr "Как пожелаешь. Безопасной дороги и скорого возвращения."
 
 #~ msgid ""
-#~ "I would travel east with you if I could, but the school will need me all "
-#~ "the more with Master Perrin gone."
+#~ "I would travel east with you if I could, but the school will need me all the"
+#~ " more with Master Perrin gone."
 #~ msgstr ""
 #~ "Я бы пошёл с вами на восток, если бы я мог, но школа нуждается во мне ещё "
 #~ "больше с уходом Мастера Перрина."
@@ -3950,9 +3778,6 @@ msgstr ""
 #~ msgstr "Получи в память о моей семье, убийца!"
 
 #, fuzzy
-#~| msgid ""
-#~| "They were seeking captives. To what purpose, I cannot say, but I doubt "
-#~| "it was any good one."
 #~ msgid ""
 #~ "They were seeking captives. To what purpose, I cannot say. But I doubt it "
 #~ "was any good one."
@@ -3970,8 +3795,8 @@ msgstr ""
 #~ msgstr "Ланнекс"
 
 #~ msgid ""
-#~ "This is the Grand Gallery. There are rows of small chambers along its "
-#~ "sides; he could have slipped into any of them."
+#~ "This is the Grand Gallery. There are rows of small chambers along its sides;"
+#~ " he could have slipped into any of them."
 #~ msgstr ""
 #~ "Это Большая Галерея. В ней есть ряд углублений по сторонам, он мог "
 #~ "спрятаться в любом из них."
@@ -3984,8 +3809,8 @@ msgstr ""
 
 #~ msgid ""
 #~ "I sense these bindings to be the work of common sorcery, not the power of "
-#~ "the Hammer. Usually to each such locking spell there is some sort of key. "
-#~ "If we can but find the key, we will be able to open these doors."
+#~ "the Hammer. Usually to each such locking spell there is some sort of key. If"
+#~ " we can but find the key, we will be able to open these doors."
 #~ msgstr ""
 #~ "Я чувствую, что эти крепления сделаны обычной магией, а не силой Молота. "
 #~ "Обычно для каждого закрывающего заклятия есть ключ. Если мы сможем найти "
@@ -4024,12 +3849,11 @@ msgstr ""
 #~ msgid ""
 #~ "150 gold pieces. I wonder why Karrag would choose to store his gold here."
 #~ msgstr ""
-#~ "150 золотых монет. Интересно, почему Карраг решил хранить своё золото "
-#~ "здесь?"
+#~ "150 золотых монет. Интересно, почему Карраг решил хранить своё золото здесь?"
 
 #~ msgid ""
-#~ "An old caved-in passageway. Perhaps if we clear away some of this rubble "
-#~ "we may be able to get through..."
+#~ "An old caved-in passageway. Perhaps if we clear away some of this rubble we "
+#~ "may be able to get through..."
 #~ msgstr ""
 #~ "Старый заваленный проход. Возможно, если мы уберём отсюда несколько "
 #~ "булыжников, мы сможем пройти..."
@@ -4038,47 +3862,46 @@ msgstr ""
 #~ msgstr "Ещё один старый завал в проходе..."
 
 #~ msgid ""
-#~ "Finally! I see someone managed to see through the web of deception thrown "
-#~ "up by that vile Karrag!"
+#~ "Finally! I see someone managed to see through the web of deception thrown up"
+#~ " by that vile Karrag!"
 #~ msgstr ""
 #~ "Наконец-то! Я вижу, как кто-то может видеть сквозь пелену обмана, которую "
 #~ "повесил этот подлец Карраг!"
 
 #~ msgid ""
-#~ "I thought Karrag’s fight was against the so called ‘dirtgrubbers’. Why "
-#~ "would he keep you, a dwarf captive?"
+#~ "I thought Karrag’s fight was against the so called ‘dirtgrubbers’. Why would"
+#~ " he keep you, a dwarf captive?"
 #~ msgstr ""
-#~ "Я думал, Карраг боролся только против «земляных червяков». Почему он "
-#~ "держал вас, пойманных гномов?"
+#~ "Я думал, Карраг боролся только против «земляных червяков». Почему он держал "
+#~ "вас, пойманных гномов?"
 
 #~ msgid ""
 #~ "I guess Karrag thought I knew too much. When his masked henchmen started "
-#~ "raiding, plundering and taking all sorts of prisoners — which were sent "
-#~ "to these underlevels and never seen again — I began to inquire. I "
-#~ "discovered many unsettling things indeed, but before I could act on them "
-#~ "I was arrested and thrown down here."
+#~ "raiding, plundering and taking all sorts of prisoners — which were sent to "
+#~ "these underlevels and never seen again — I began to inquire. I discovered "
+#~ "many unsettling things indeed, but before I could act on them I was arrested"
+#~ " and thrown down here."
 #~ msgstr ""
 #~ "Думаю, Карраг подозревал, что мне известно слишком много. Когда его "
 #~ "приверженцы в масках начали совершать набеги, грабить и приводить самых "
-#~ "разных пленников — которых доставляли в нижние подземелья, и их никто "
-#~ "больше никогда не видел, я заинтересовался. Я узнал многие безобразные "
-#~ "вещи, но до того, как я смог что-либо предпринять, меня схватили и "
-#~ "бросили сюда."
+#~ "разных пленников — которых доставляли в нижние подземелья, и их никто больше"
+#~ " никогда не видел, я заинтересовался. Я узнал многие безобразные вещи, но до"
+#~ " того, как я смог что-либо предпринять, меня схватили и бросили сюда."
 
 #~ msgid ""
-#~ "I gather that he is involved in some sick ritual which requires the blood "
-#~ "of living creatures. These cells seem to be the holding place where he "
-#~ "keeps his victims. The ‘dirtgrubbers’ he seems to prefer sacrificing have "
-#~ "long since been taken away. Now it is just us few dwarves that remain..."
+#~ "I gather that he is involved in some sick ritual which requires the blood of"
+#~ " living creatures. These cells seem to be the holding place where he keeps "
+#~ "his victims. The ‘dirtgrubbers’ he seems to prefer sacrificing have long "
+#~ "since been taken away. Now it is just us few dwarves that remain..."
 #~ msgstr ""
-#~ "Я подозреваю, что он выполнял ритуал, который требовал крови живых "
-#~ "существ. В этих клетках он, наверное, содержал своих жертв. «Земляные "
-#~ "червяки», которых он предпочитал приносить в жертву, были привезены "
-#~ "давно. Теперь осталось только мы, несколько гномов..."
+#~ "Я подозреваю, что он выполнял ритуал, который требовал крови живых существ. "
+#~ "В этих клетках он, наверное, содержал своих жертв. «Земляные червяки», "
+#~ "которых он предпочитал приносить в жертву, были привезены давно. Теперь "
+#~ "осталось только мы, несколько гномов..."
 
 #~ msgid ""
-#~ "Freeing these prisoners is more of a blow to Karrag than we thought, for "
-#~ "now he is unable to continue his foul sorcery."
+#~ "Freeing these prisoners is more of a blow to Karrag than we thought, for now"
+#~ " he is unable to continue his foul sorcery."
 #~ msgstr ""
 #~ "Освобождение этих заложников — это ещё больший удар по Каррагу, чем мы "
 #~ "думали. Теперь он не может продолжать заниматься своей грязной магией."
@@ -4100,29 +3923,28 @@ msgstr ""
 #~ "pulled somewhere else, but at the same time being held back by an equally "
 #~ "powerful force."
 #~ msgstr ""
-#~ "Когда я встаю на эту руну, я чувствую что-то странное. Как будто я "
-#~ "перенесён в какое-то другое место, но в то же время меня удерживает на "
-#~ "месте такая же мощная сила."
+#~ "Когда я встаю на эту руну, я чувствую что-то странное. Как будто я перенесён"
+#~ " в какое-то другое место, но в то же время меня удерживает на месте такая же"
+#~ " мощная сила."
 
 #~ msgid ""
 #~ "It seems to be some sort of a teleportation device. What’s more, the "
-#~ "bindings that are preventing it from working seem to be the same ones "
-#~ "that bar those sealed gates."
+#~ "bindings that are preventing it from working seem to be the same ones that "
+#~ "bar those sealed gates."
 #~ msgstr ""
 #~ "Видимо, это устройство для перемещения. Более того, крепления, которые "
-#~ "препятствуют его работе, похожи на те, которые блокируют запечатанные "
-#~ "двери."
+#~ "препятствуют его работе, похожи на те, которые блокируют запечатанные двери."
 
 #~ msgid ""
-#~ "Yon doors are big, tightly locked — and, I would imagine, well "
-#~ "barricaded. This may take a while."
+#~ "Yon doors are big, tightly locked — and, I would imagine, well barricaded. "
+#~ "This may take a while."
 #~ msgstr ""
-#~ "Те двери большие и плотно закрыты. И, как я думаю, ещё и "
-#~ "забаррикадированы. Это займёт некоторое время."
+#~ "Те двери большие и плотно закрыты. И, как я думаю, ещё и забаррикадированы. "
+#~ "Это займёт некоторое время."
 
 #~ msgid ""
-#~ "Go through that rubble yonder; see if you can dig up some sort of "
-#~ "battering ram."
+#~ "Go through that rubble yonder; see if you can dig up some sort of battering "
+#~ "ram."
 #~ msgstr ""
 #~ "Иди через этот завал, посмотри, можно ли его разрыть с помощью ударов "
 #~ "молота."
@@ -4134,8 +3956,8 @@ msgstr ""
 #~ msgstr "Отлично, дверь должна поддаться. Навалитесь, ребята!"
 
 #~ msgid ""
-#~ "Without magic users from Master Perrin’s academy in your party, you can "
-#~ "no longer recruit new ones."
+#~ "Without magic users from Master Perrin’s academy in your party, you can no "
+#~ "longer recruit new ones."
 #~ msgstr ""
 #~ "Без магов из академии Мастера Перрина в ваших войсках вы больше не можете "
 #~ "нанимать новых магов."
@@ -4156,8 +3978,7 @@ msgstr ""
 #~ msgid ""
 #~ "Aaarrgh! Though I die, the flame of righteousness shall send you down to "
 #~ "darkness!"
-#~ msgstr ""
-#~ "Арргх! Хотя я умру, пламя справедливости отправит вас в вечную тьму!"
+#~ msgstr "Арргх! Хотя я умру, пламя справедливости отправит вас в вечную тьму!"
 
 #~ msgid "morningstar"
 #~ msgstr "моргенштерн"
@@ -4173,22 +3994,22 @@ msgstr ""
 
 #~ msgid ""
 #~ "This unit can inspire own L0, L1, or L2 units that are next to it, making "
-#~ "them fight better. Adjacent own units of L2 will do more 25% more damage; "
-#~ "L1 units will do 50% more, and L0 will do 75% more."
+#~ "them fight better. Adjacent own units of L2 will do more 25% more damage; L1"
+#~ " units will do 50% more, and L0 will do 75% more."
 #~ msgstr ""
 #~ "Этот боец вдохновляет соседних бойцов уровней 0, 1 и 2 сражаться лучше. "
-#~ "Ближайшие бойцы уровня 2 будут наносить на 25% больше урона, уровня 1 — "
-#~ "на 50% больше урона, уровня 0 — на 75% больше урона."
+#~ "Ближайшие бойцы уровня 2 будут наносить на 25% больше урона, уровня 1 — на "
+#~ "50% больше урона, уровня 0 — на 75% больше урона."
 
 #~ msgid ""
 #~ "This unit can inspire own L0, L1, L2, or L3 units that are next to it, "
 #~ "making them fight better. Adjacent own units of L3 will do more 25% more "
-#~ "damage; L2 units will do 50% more, L1 will do 75% more, and L0 units will "
-#~ "do 100% more."
+#~ "damage; L2 units will do 50% more, L1 will do 75% more, and L0 units will do"
+#~ " 100% more."
 #~ msgstr ""
-#~ "Этот боец вдохновляет соседних бойцов уровней 0, 1, 2 и 3 сражаться "
-#~ "лучше. Ближайшие бойцы уровня 3 будут наносить на 25% больше урона, "
-#~ "уровня 2 — на 50% больше урона, уровня 1 — на 75%, и уровня 0 — на 100%."
+#~ "Этот боец вдохновляет соседних бойцов уровней 0, 1, 2 и 3 сражаться лучше. "
+#~ "Ближайшие бойцы уровня 3 будут наносить на 25% больше урона, уровня 2 — на "
+#~ "50% больше урона, уровня 1 — на 75%, и уровня 0 — на 100%."
 
 #~ msgid "Defeat the Masked Dwarf"
 #~ msgstr "Победите гнома в маске"
@@ -4197,11 +4018,11 @@ msgstr ""
 #~ msgstr "Селяне"
 
 #~ msgid ""
-#~ "There’s a scent of scorched gryphon meat in the air, emanating from that "
-#~ "hut yonder. We should investigate."
+#~ "There’s a scent of scorched gryphon meat in the air, emanating from that hut"
+#~ " yonder. We should investigate."
 #~ msgstr ""
-#~ "Я чую запах горелого мяса грифона, он доносится из той хижины. Нужно "
-#~ "узнать, что там происходит."
+#~ "Я чую запах горелого мяса грифона, он доносится из той хижины. Нужно узнать,"
+#~ " что там происходит."
 
 #~ msgid "There an altar in this temple, and a staff lies upon it."
 #~ msgstr "В этом храме алтарь, на нём возложен посох."
