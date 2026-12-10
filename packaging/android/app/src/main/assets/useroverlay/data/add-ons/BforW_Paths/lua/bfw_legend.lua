@@ -1,0 +1,432 @@
+-- BforW «Вознесение» (Ascension): a max-level L3 veteran with enough mastery picks may become a level-4 legend of the
+-- army. Loaded last by the preload event (after bfw.lua, bfw_depth.lua, bfw_tdg.lua, bfw_music.lua); data in
+-- lua/bfw_legend_data.lua (generated from gen/specs_r7.py). Design: /root/tdgw/design/ascension.md.
+--
+-- How it works in the engine:
+--   pre advance (event bfw_asc_pre_advance, priority -50: after bfw_pre_advance and the WML group-tree events, whose
+--   new_advancement replace=yes would otherwise wipe the offer) -> bfw.asc_pre_advance: an eligible unit gets the
+--   one-advancement object bfw_asc_offer (bfw.offer_once) with one AMLA option per free legend form. The normal AMLA
+--   options stay in the same dialog; picking one of them is the "decline", and the offer comes back at the next AMLA.
+--     * type path (renamable units): option bfw_asc_<form> has no effects (a marker); its text carries the numbers,
+--       because the dialog previews the L3 with the option applied.
+--     * mantle path (unrenamable story heroes): option bfw_mantle_<form> holds the mantle itself (exact preview);
+--       type and level stay, so campaign type=/id= checks keep matching.
+--   post advance (event bfw_offer_post_advance, priority 50) -> bfw.on_post_advance: the offer is removed (bfw.lua),
+--   then a fresh bfw_asc_* pick turns the unit into the legend type: the mod-tree picks are removed first (their XP
+--   raises and name-bound effects would be re-applied to the new type), then wesnoth.units.transform.
+-- Never on AI sides; leaders, outsiders, story-locked heroes and existing legends are skipped.
+local T = wml.tag
+if not bfw or not BFW_LEGEND then return end
+local D = BFW_LEGEND
+
+-- ===================================================================
+-- small helpers (mirrors of bfw.lua's file-local ones)
+-- ===================================================================
+local function player_side(side)
+  local s = wesnoth.sides[side]
+  return s and s.controller ~= "ai" and s.controller ~= "null"
+end
+local function esc(x) return (tostring(x):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")) end
+local function uname(u)
+  if bfw_uname then return bfw_uname(u) end
+  if u.name and tostring(u.name) ~= "" then return esc(u.name) end
+  local t = wesnoth.unit_types[u.type]
+  return esc(t and t.name or u.type)
+end
+local function g(u, m, f) return (u and u.gender == "female") and f or m end
+local function sfx(name) pcall(wesnoth.audio.play, name) end
+local function label(u, text, color)
+  if not u or u.valid ~= "map" then return end
+  wesnoth.interface.float_label(u.x, u.y, string.format("<span color='%s'>%s</span>", color or "#ffd700", text))
+end
+local function flash(u)
+  if u and u.valid == "map" then pcall(wesnoth.wml_actions.animate_unit, { flag = "levelin", T.filter { id = u.id } }) end
+end
+local function yes(v) return v == true or v == "yes" end
+
+local HINTS = {
+  { id = "bfw_hint_asc", title = "Вознесение",
+    text = "Ветеран третьего уровня с несколькими мастерствами может стать легендой армии (четвёртый уровень). Вознесение предлагается при повышении вместе с обычными бонусами: отказаться — значит выбрать обычный бонус, предложение вернётся при следующем.\n\nКаждая следующая легенда требует больше мастерства (3, 4, 5…; в коротких кампаниях на одно меньше). Павшая легенда облегчает путь следующей. Одинаковых легенд в армии не бывает. Легенда сохраняет отличия, но её содержание — 4 золотых за ход.\n\nГерои сюжета, которых нельзя переименовать, получают «мантию легенды»: тип и уровень остаются, а сила растёт." },
+  { id = "bfw_hint_asc_full", title = "Вознесение: путь занят",
+    text = "Обе легенды этого пути уже в армии. Новая станет возможна, когда место освободится." },
+}
+local HINT_BY = {}
+do
+  local EXP = bfw._h
+  for _, h in ipairs(HINTS) do
+    HINT_BY[h.id] = h
+    if EXP and EXP.HINTS and EXP.HINT_BY and not EXP.HINT_BY[h.id] then
+      EXP.HINTS[#EXP.HINTS + 1] = h
+      EXP.HINT_BY[h.id] = h
+    end
+  end
+end
+local function hint_once(var, u)
+  if wml.variables[var] then return end
+  if bfw.quiet and bfw.quiet() then return end
+  wml.variables[var] = true
+  local at = u
+  if not (at and at.valid == "map") then at = wesnoth.units.find_on_map { side = 1, canrecruit = true }[1] end
+  if at and HINT_BY[var] then
+    wesnoth.interface.float_label(at.x, at.y, "<span color='#a0d0ff'><small>справка: " .. HINT_BY[var].title .. "</small></span>")
+  end
+end
+
+-- ===================================================================
+-- eligibility
+-- ===================================================================
+local PICK_PREFIX = { "bfw_perk_", "bfw_mast_", "bfw_gm_" }
+local function is_pick(id)
+  id = tostring(id or "")
+  if id == "amla_default" then return true end
+  for _, p in ipairs(PICK_PREFIX) do
+    if id:sub(1, #p) == p then return true end
+  end
+  return false
+end
+-- taken mod-tree picks (repeatable ones once per time taken): { {id=, name=}, ... }
+local function pick_mods(u)
+  local out = {}
+  local mods = wml.get_child(u.__cfg, "modifications")
+  if not mods then return out end
+  for a in wml.child_range(mods, "advancement") do
+    if is_pick(a.id) then
+      local d = tostring(a.description or "")
+      out[#out + 1] = { id = tostring(a.id), name = d:match("^([^:]+):") or (a.id == "amla_default" and "Опыт" or d) }
+    end
+  end
+  return out
+end
+function bfw.asc_picks(u) return #pick_mods(u) end
+
+local function all_units()
+  local out = {}
+  for _, l in ipairs({ wesnoth.units.find_on_map {}, wesnoth.units.find_on_recall {} }) do
+    for _, x in ipairs(l) do out[#out + 1] = x end
+  end
+  return out
+end
+-- living legends of the player's army (map + recall list); unit variables are the truth, not the record
+local function army_legends()
+  local out = {}
+  for _, x in ipairs(all_units()) do
+    if player_side(x.side) and x.variables.bfw_legend then out[#out + 1] = x end
+  end
+  return out
+end
+local function record()
+  local r = wml.variables.bfw_asc
+  return type(r) == "table" and r or {}
+end
+
+-- mastery picks the next legend needs: 1st 3, 2nd 4, 3rd 5 …; a fallen legend refunds half a step; short campaigns −1
+function bfw.asc_need(living)
+  if living == nil then living = #army_legends() end
+  local fallen = tonumber(record().fallen) or 0
+  local n = 1 + living + math.floor(fallen / 2)
+  local need = 2 + n
+  if yes(wml.variables.bfw_short_campaign) then need = need - 1 end
+  return math.max(need, 2)
+end
+
+-- free forms for u: list of form slugs, or nil + reason ("full" = both forms of the path are taken)
+function bfw.asc_forms(u)
+  if not u or not player_side(u.side) then return nil, "side" end
+  if u.level ~= 3 or #u.advances_to > 0 then return nil, "level" end
+  local grp = D.src[u.type]
+  if not grp then return nil, "type" end
+  if u.canrecruit then return nil, "leader" end
+  if bfw.outsider and bfw.outsider(u) then return nil, "outsider" end
+  if D.deny[u.id] then return nil, "deny" end
+  if u.variables.bfw_legend then return nil, "legend" end
+  local legends = army_legends()
+  if #pick_mods(u) < bfw.asc_need(#legends) then return nil, "picks" end
+  local taken = {}
+  for _, x in ipairs(legends) do taken[x.variables.bfw_legend] = true end
+  local allowed = D.src_only[u.type]
+  local out, fits = {}, 0
+  for _, slug in ipairs(D.groups[grp].forms) do
+    local f = D.forms[slug]
+    local ok = true
+    if allowed then
+      ok = false
+      for _, a in ipairs(allowed) do if a == slug then ok = true end end
+    end
+    if f.female_only and u.gender ~= "female" then ok = false end
+    if ok then
+      fits = fits + 1
+      if not taken[slug] then out[#out + 1] = slug end
+    end
+  end
+  if #out == 0 then return nil, fits > 0 and "full" or "gender" end
+  return out
+end
+
+-- the legend type a unit of this source becomes (variant by body: ogre / wose giants, dunefolk riders, roc / wyvern)
+local function target_type(u, slug)
+  local f = D.forms[slug]
+  local v = D.src_var[u.type]
+  if not v and f.var then
+    if u.race == "ogre" then v = "ogre" elseif u.race == "wose" then v = "wose" end
+  end
+  return (v and f.var and f.var[v]) or f.type
+end
+
+-- ===================================================================
+-- the AMLA options
+-- ===================================================================
+local function form_name(u, slug)
+  local f = D.forms[slug]
+  return g(u, f.m, f.f)
+end
+
+-- «96 ЗД, 4 МП; боевой молот 15-3, удар щитом 17-2; стойкий, стена щитов+»
+local function type_line(tid)
+  local t = wesnoth.unit_types[tid]
+  local cfg = t and t.__cfg
+  if not cfg then return "" end
+  local at = {}
+  for a in wml.child_range(cfg, "attack") do
+    at[#at + 1] = tostring(a.description or a.name) .. " " .. tostring(a.damage) .. "-" .. tostring(a.number)
+  end
+  local ab = {}
+  for _, c in ipairs(wml.get_child(cfg, "abilities") or {}) do
+    local x = type(c) == "table" and c[2]
+    if type(x) == "table" and x.id ~= "bfw_lg_mythic" and x.name and tostring(x.name) ~= "" and #ab < 3 then
+      local nm = tostring(x.name):gsub("^навык: ", "")
+      ab[#ab + 1] = nm
+    end
+  end
+  return tostring(cfg.hitpoints) .. " ЗД, " .. tostring(cfg.movement) .. " МП; " .. table.concat(at, ", ")
+    .. (#ab > 0 and ("; " .. table.concat(ab, ", ")) or "")
+end
+
+local function type_option(u, slug)
+  local tid = target_type(u, slug)
+  local f = D.forms[slug]
+  return { id = "bfw_asc_" .. slug, strict_amla = false, max_times = 1, always_display = true,
+    image = (f.image and f.image ~= "") and f.image or "icons/amla-default.png",
+    description = "Вознесение: " .. form_name(u, slug) .. ", ур. 4 — " .. type_line(tid)
+      .. ". Предание: «" .. f.sig .. "». Содержание 4.",
+    T.filter { level = 3 } }
+end
+
+local function mantle_option(u, slug)
+  local tid = target_type(u, slug)
+  local t = wesnoth.unit_types[tid]
+  local abs = t and wml.get_child(t.__cfg, "abilities") or {}
+  local names = {}
+  for _, c in ipairs(abs) do
+    local x = c[2]
+    if type(x) == "table" and x.id ~= "bfw_lg_mythic" and x.name and tostring(x.name) ~= "" and #names < 3 then
+      names[#names + 1] = (tostring(x.name):gsub("^навык: ", ""))
+    end
+  end
+  local f = D.forms[slug]
+  return { id = "bfw_mantle_" .. slug, strict_amla = false, max_times = 1, always_display = true,
+    image = (f.image and f.image ~= "") and f.image or "icons/amla-default.png",
+    description = "Мантия легенды: " .. form_name(u, slug) .. " — +12 ЗД, +15% к урону всех атак"
+      .. (#names > 0 and (", " .. table.concat(names, ", ")) or "") .. ". Тип и уровень остаются.",
+    T.filter { level = 3 },
+    T.effect { apply_to = "hitpoints", increase_total = 12 },
+    T.effect { apply_to = "attack", increase_damage = "15%" },
+    T.effect { apply_to = "new_ability", T.abilities(abs) },
+    T.effect { apply_to = "overlay", add = "misc/bfw/legend-crown.png" },
+    T.effect { apply_to = "status", add = "unplagueable" },
+    -- as {AMLA_EFFECTS_HEAL_AND_RAISE_XP}
+    T.effect { apply_to = "max_experience", increase = "20%" },
+    T.effect { apply_to = "hitpoints", heal_full = true },
+    T.effect { apply_to = "status", remove = "poisoned" },
+    T.effect { apply_to = "status", remove = "slowed" } }
+end
+
+function bfw.asc_pre_advance()
+  local c = wesnoth.current.event_context
+  local u = c.x1 and wesnoth.units.get(c.x1, c.y1)
+  if not u then return end
+  local forms, why = bfw.asc_forms(u)
+  if not forms then
+    if why == "full" then hint_once("bfw_hint_asc_full", u) end
+    return
+  end
+  local opts = {}
+  for _, slug in ipairs(forms) do
+    opts[#opts + 1] = u.renamable and type_option(u, slug) or mantle_option(u, slug)
+  end
+  bfw.offer_once(u, "bfw_asc_offer", opts)
+  hint_once("bfw_hint_asc", u)
+end
+
+-- ===================================================================
+-- after the pick
+-- ===================================================================
+local function taken_pick(u)
+  local mods = wml.get_child(u.__cfg, "modifications")
+  if not mods then return nil end
+  for a in wml.child_range(mods, "advancement") do
+    local id = tostring(a.id or "")
+    if id:sub(1, 8) == "bfw_asc_" then return id:sub(9), false end
+    if id:sub(1, 11) == "bfw_mantle_" then return id:sub(12), true end
+  end
+  return nil
+end
+
+local LINES = {
+  { "Песни о тебе споют и через сто лет. Сегодня начинается легенда.", "Песни о тебе споют и через сто лет. Сегодня начинается легенда." },
+  { "Из старого ветерана рождается легенда. Враги запомнят это имя.", "Из старой воительницы рождается легенда. Враги запомнят это имя." },
+  { "Кто пережил столько битв, уже не просто боец. Встань, %s, — легенда армии!", "Кто пережила столько битв, уже не просто боец. Встань, %s, — легенда армии!" },
+}
+
+local function announce(u, form)
+  sfx("magic-holy-1.ogg")
+  local have = false
+  pcall(function() have = filesystem.have_file("sounds/bfw/legend.ogg") end)
+  if have then sfx("bfw/legend.ogg") end
+  local x, y, halo_ok = u.x, u.y, false
+  if u.valid == "map" then
+    -- a beam of light on the hex while the fighter flashes and speaks (a named item, removed right after)
+    halo_ok = pcall(wesnoth.wml_actions.item, { x = x, y = y, halo = "halo/holy/light-beam-[1~4].png:150", name = "bfw_legend_halo" })
+    flash(u)
+    label(u, "ВОЗНЕСЕНИЕ", "#ffd700")
+    flash(u)
+  end
+  local l = LINES[mathx.random(#LINES)]
+  local text = string.format(g(u, l[1], l[2]), uname(u))
+  if u.valid == "map" then
+    wesnoth.wml_actions.message { speaker = u.id, image = u.portrait, caption = esc(form), message = text }
+  end
+  if halo_ok then pcall(wesnoth.interface.remove_item, x, y, "bfw_legend_halo") end
+end
+
+local function add_record(u, slug, mantle)
+  local r = record()
+  r.count = (tonumber(r.count) or 0) + 1
+  r.fallen = tonumber(r.fallen) or 0
+  r[#r + 1] = { "list", { slug = slug, id = u.id, name = tostring(u.name or ""), scn = wesnoth.scenario.id,
+    alive = true, mantle = mantle or nil } }
+  wml.variables.bfw_asc = r
+end
+
+function bfw.asc_post(u)
+  if not u or u.variables.bfw_legend then return end
+  local slug, mantle = taken_pick(u)
+  if not slug or not D.forms[slug] then return end
+  local form = form_name(u, slug)
+  local v = u.variables
+  if mantle then
+    v.bfw_legend = slug
+    v.bfw_legend_mantle = true
+    v.bfw_legend_from = u.type
+  else
+    -- 1. drop the mod-tree picks (and the scenario group-tree object that re-offers them): their effects and the
+    --    +20% XP raises would be re-applied to the new type; the legend's numbers already include a veteran's edge
+    local picks = pick_mods(u)
+    local names, seen = {}, {}
+    for _, p in ipairs(picks) do
+      if not seen[p.id] then
+        seen[p.id] = true
+        wesnoth.units.remove_modifications(u, { id = p.id }, "advancement")
+      end
+      names[#names + 1] = p.name
+    end
+    local mods = wml.get_child(u.__cfg, "modifications") or {}
+    local gm = {}
+    for o in wml.child_range(mods, "object") do
+      local id = tostring(o.id or "")
+      if id:sub(1, 12) == "bfw_gm_amla_" then gm[#gm + 1] = id end
+    end
+    for _, id in ipairs(gm) do wesnoth.units.remove_modifications(u, { id = id }) end
+    -- 2. the new type (traits, objects, titles, scars, relics, WesMart items and variables stay)
+    local from = u.type
+    wesnoth.units.transform(u, target_type(u, slug))
+    v = u.variables
+    v.bfw_legend = slug
+    v.bfw_legend_from = from
+    v.bfw_legend_picks = table.concat(names, ", ")
+    -- 3. immune to plague (the engine's and bfw.plague_raise), full health as on any advancement
+    wesnoth.units.add_modification(u, "object", { id = "bfw_legend", silent = true, duration = "forever",
+      take_only_once = false, T.effect { apply_to = "status", add = "unplagueable" } })
+    u.hitpoints = u.max_hitpoints
+    u.status.poisoned = false
+    u.status.slowed = false
+    if bfw.rescap then pcall(bfw.rescap, u) end
+    if bfw.movecap then pcall(bfw.movecap, u) end
+    if bfw.mark_gear then pcall(bfw.mark_gear, u) end
+  end
+  add_record(u, slug, mantle)
+  bfw.chron("Вознесение: " .. uname(u) .. " " .. g(u, "стал", "стала") .. " легендой армии — " .. esc(form) .. ".")
+  if bfw.glory then pcall(bfw.glory, 2) end
+  announce(u, form)
+end
+
+local _post = bfw.on_post_advance
+function bfw.on_post_advance()
+  local c = wesnoth.current.event_context
+  local u = c.x1 and wesnoth.units.get(c.x1, c.y1)
+  if _post then _post() end
+  if u and u.valid then bfw.asc_post(u) end
+end
+
+-- ===================================================================
+-- deaths: fallen legends (refund half a step) and the «живая легенда» glory
+-- ===================================================================
+local function asc_death(dead, k)
+  if dead and dead.variables.bfw_legend and player_side(dead.side) then
+    local r = record()
+    r.fallen = (tonumber(r.fallen) or 0) + 1
+    for i = 1, #r do
+      if r[i][1] == "list" and r[i][2].id == dead.id and r[i][2].alive then r[i][2].alive = false end
+    end
+    wml.variables.bfw_asc = r
+    local f = D.forms[dead.variables.bfw_legend]
+    bfw.chron(g(dead, "Пал", "Пала") .. " легенда армии: " .. uname(dead) .. (f and (" (" .. esc(g(dead, f.m, f.f)) .. ")") or "") .. ".")
+  end
+  if k and dead and k.valid and player_side(k.side) and dead.level >= 2 and wesnoth.sides.is_enemy(k.side, dead.side)
+      and k:matches { ability = "bfw_lg_mythic" } then
+    local key = tostring(wesnoth.scenario.id)
+    if wml.variables.bfw_lg_glory_scn ~= key then
+      wml.variables.bfw_lg_glory_scn = key
+      label(k, "живая легенда: +1 к славе", "#ffd700")
+      if bfw.glory then pcall(bfw.glory, 1) end
+    end
+  end
+end
+local _death = bfw.on_any_death
+function bfw.on_any_death(dead, k)
+  if _death then _death(dead, k) end
+  local ok, err = pcall(asc_death, dead, k)
+  if not ok then pcall(wesnoth.log, "error", "BforW legend: " .. tostring(err), true) end
+end
+
+-- ===================================================================
+-- saga and «Боец»
+-- ===================================================================
+function bfw.asc_saga()
+  local list = {}
+  for _, x in ipairs(army_legends()) do
+    local f = D.forms[x.variables.bfw_legend]
+    list[#list + 1] = uname(x) .. (f and (" (" .. esc(g(x, f.m, f.f)) .. ")") or "")
+  end
+  local fallen = tonumber(record().fallen) or 0
+  if #list == 0 and fallen == 0 then return nil end
+  return "<b>Легенды армии</b>: " .. (#list > 0 and table.concat(list, ", ") or "—")
+    .. (fallen > 0 and (" · павших: " .. fallen) or "")
+end
+
+function bfw.asc_doll(u)
+  local v = u.variables
+  local f = v.bfw_legend and D.forms[v.bfw_legend]
+  if not f then return nil end
+  local from = v.bfw_legend_from and wesnoth.unit_types[v.bfw_legend_from]
+  local nm = esc(g(u, f.m, f.f))
+  local text = "Легенда армии: " .. nm .. ". Пока " .. g(u, "он жив", "она жива") .. ", второй такой легенды в армии не будет.\n"
+  if v.bfw_legend_mantle then
+    text = text .. "Мантия легенды: тип и уровень остались прежними, сила выросла."
+  else
+    text = text .. "Путь: " .. esc(from and tostring(from.name) or tostring(v.bfw_legend_from or "?")) .. " → " .. nm .. "."
+    if v.bfw_legend_picks and v.bfw_legend_picks ~= "" then
+      text = text .. "\nМастерство, вошедшее в легенду: " .. esc(v.bfw_legend_picks) .. "."
+    end
+  end
+  return { line = "<b>Легенда армии</b>: " .. nm, title = "Легенда армии", text = text }
+end

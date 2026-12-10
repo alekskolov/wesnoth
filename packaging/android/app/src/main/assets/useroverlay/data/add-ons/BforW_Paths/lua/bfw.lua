@@ -43,6 +43,7 @@ function bfw.slots_used(u)
   if gf and gf ~= "dormant" and gf ~= "none" then n = n + 1 end
   return n
 end
+-- The legend identity («Вознесение», lua/bfw_legend.lua: variables.bfw_legend) is not an отличие and uses no slot.
 function bfw.slot_free(u) return bfw.slots_used(u) < bfw.SLOTS end
 
 -- overworld maps and cutscenes end in "victory" without a battle
@@ -565,15 +566,58 @@ bfw.RELINK = { ["Ogre"] = { "BFW Ogre Maneater", "BFW Ogre Warden" } }
 function bfw.relink(u)
   local want = bfw.RELINK[u.type]
   if not want then return end
+  bfw.offer_clear(u, "bfw_relink_offer")
   local have, add = {}, {}
   for _, t in ipairs(u.advances_to) do have[t] = true end
   for _, t in ipairs(want) do
     if not have[t] and wesnoth.unit_types[t] then add[#add + 1] = t end
   end
-  if #add > 0 then
-    wesnoth.units.add_modification(u, "object", { silent = true, duration = "scenario",
-      T.effect { apply_to = "new_advancement", types = table.concat(add, ",") } })
+  if #add > 0 then bfw.offer_once(u, "bfw_relink_offer", table.concat(add, ",")) end
+end
+
+-- One-advancement offers. An [object] with a stable id whose new_advancement adds unit types or AMLA options for the
+-- coming advancement only. The engine re-applies every object on a type change (unit::advance_to), so an offer left
+-- on the unit would follow it into its new type (an Ogre that became a Maneater kept Maneater/Warden as advances_to
+-- and lost its masteries for the rest of the scenario). bfw.on_post_advance removes every offer right after the
+-- advancement, the prestart sweep (end of this file) on every unit, and bfw.offer_once replaces an older copy.
+-- Users: bfw.relink (bfw_relink_offer), lua/bfw_legend.lua (bfw_asc_offer), hidden branches (bfw_hb_offer).
+bfw.OFFER_IDS = { "bfw_relink_offer", "bfw_asc_offer", "bfw_hb_offer" }
+local function has_offer(u, id)
+  local mods = wml.get_child(u.__cfg, "modifications")
+  if not mods then return false end
+  for o in wml.child_range(mods, "object") do
+    if o.id == id then return true end
   end
+  return false
+end
+-- remove the offer object `only` (or every known offer); true if something was removed
+function bfw.offer_clear(u, only)
+  local done = false
+  for _, id in ipairs(only and { only } or bfw.OFFER_IDS) do
+    if has_offer(u, id) then
+      wesnoth.units.remove_modifications(u, { id = id })
+      done = true
+    end
+  end
+  return done
+end
+-- what: "Type A,Type B" (new advances_to entries) or a list of [advancement] tables (AMLA options)
+function bfw.offer_once(u, id, what)
+  bfw.offer_clear(u, id)
+  local eff = { apply_to = "new_advancement" }
+  if type(what) == "string" then
+    eff.types = what
+  else
+    for _, a in ipairs(what) do eff[#eff + 1] = T.advancement(a) end
+  end
+  wesnoth.units.add_modification(u, "object", { id = id, silent = true, duration = "scenario", take_only_once = false,
+    T.effect(eff) })
+end
+-- post advance (event bfw_offer_post_advance, priority 50: before the other post advance handlers)
+function bfw.on_post_advance()
+  local c = wesnoth.current.event_context
+  local u = c.x1 and wesnoth.units.get(c.x1, c.y1)
+  if u then bfw.offer_clear(u) end
 end
 
 -- hero types: only the named hero may take them (e.g. Kapou'e's Great Khan, wired for Orcish Ruler under SotBE)
@@ -1775,6 +1819,22 @@ local ORDERS = {
     end },
   { ability = "bfw_sk_healburst", cap = 1, name = "Целительный всплеск",
     text = "Соседние союзники сразу восстанавливают 8 здоровья и излечиваются от яда. Боец больше не сможет атаковать в этот ход.",
+    -- r7 legend «Святой»: the same order slot, ability key bfw_view=miracle (see order_view)
+    views = { miracle = { name = "Чудо",
+      text = "Боец и соседние союзники сразу восстанавливают 12 здоровья и излечиваются от яда и замедления. Боец больше не сможет атаковать в этот ход.",
+      apply = function(u)
+        wesnoth.wml_actions.animate_unit { flag = "healing", T.filter { id = u.id } }
+        sfx("heal.wav")
+        local list = wesnoth.units.find_on_map { side = u.side, T.filter_adjacent { id = u.id } }
+        list[#list + 1] = u
+        for _, n in ipairs(list) do
+          local before = n.hitpoints
+          if not n.status.unhealable then n.hitpoints = math.min(n.max_hitpoints, n.hitpoints + 12) end
+          n.status.poisoned = false
+          n.status.slowed = false
+          if n.hitpoints > before then label(n, "+" .. (n.hitpoints - before), "#ffffa0") end
+        end
+      end } },
     apply = function(u)
       wesnoth.wml_actions.animate_unit { flag = "healing", T.filter { id = u.id } }
       sfx("heal.wav")
@@ -3609,6 +3669,10 @@ local function doll_items(u)
       name = (v.bfw_oath and "Клятва: " or "Побратим: ") .. esc(p and uname(p) or tostring(v.bfw_bond)),
       text = "Рядом с побратимом боец попадает на 10% чаще." .. (v.bfw_oath and " Клятва: ещё и бьёт на 10% сильнее." or ""), count = 1 })
   end
+  if bfw.hb_doll_item then   -- lua/bfw_hidden.lua: «В бойце что-то пробуждается…» / «Пробудилось!» (no class named)
+    local ok, it = pcall(bfw.hb_doll_item, u)
+    if ok and it then table.insert(slots.mark, it) end
+  end
   return slots
 end
 
@@ -3737,6 +3801,15 @@ local function doll_stats(u)
     .. "В скобках — разница с обычным бойцом этого типа: её дают особенности, вещи, награды и мастерство.\n\n"
     .. "Отличия: " .. bfw.slots_used(u) .. " из " .. bfw.SLOTS .. ". Черта ветерана, титулы, шрам, трофей, реликвия или наследие, орден, дар и выучка — "
     .. "у бойца их может быть не больше трёх. Когда места нет, новые не появляются, а трофей или реликвия достаётся соседу или приносит славу.")
+
+  if bfw.asc_doll then   -- lua/bfw_legend.lua: «Легенда армии. Путь: …»
+    local ok, l = pcall(bfw.asc_doll, u)
+    if ok and l then add(l.line, l.title, l.text) end
+  end
+  if bfw.hb_doll then   -- lua/bfw_hidden.lua: the hidden-branch teaser line
+    local ok, l = pcall(bfw.hb_doll, u)
+    if ok and l then add(l.line, l.title, l.text) end
+  end
 
   head("Сопротивляемость")
   for _, dt in ipairs(DT_ORDER) do
@@ -4367,6 +4440,10 @@ function bfw.saga(final)
     "<b>Павшие ветераны</b>: " .. ((fallen and fallen ~= "") and esc(fallen)
       or ((wml.variables.bfw_fallen or 0) > 0 and tostring(wml.variables.bfw_fallen) or "—")),
   }
+  if bfw.asc_saga then   -- lua/bfw_legend.lua: the army's legends come first
+    local ok, l = pcall(bfw.asc_saga)
+    if ok and l then table.insert(lines, 3, l) end
+  end
   if final then table.insert(lines, 1, "<i>Поход окончен. Вот что о нём запомнят.</i>\n") end
   sfx("bfw/chronicle.ogg")
   sfx("bfw/saga.ogg")
@@ -4950,3 +5027,17 @@ function bfw.on_plague()
   bfw.plague_raise(wesnoth.current.event_context)
 end
 end   -- scope: round 5: cross-links, hero locks, capped plague
+
+-- ===================================================================
+-- one-advancement offers: prestart sweep (see bfw.offer_once). Units carried over or reloaded with a stray offer
+-- object (an advancement interrupted by WML, a [transform_unit] after pre advance) lose it before the battle.
+-- ===================================================================
+do
+local _pre_offer = bfw.on_prestart
+function bfw.on_prestart()
+  if _pre_offer then _pre_offer() end
+  for _, l in ipairs({ wesnoth.units.find_on_map {}, wesnoth.units.find_on_recall {} }) do
+    for _, u in ipairs(l) do pcall(bfw.offer_clear, u) end
+  end
+end
+end

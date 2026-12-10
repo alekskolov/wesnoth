@@ -1,0 +1,425 @@
+-- BforW «Скрытые ветки» (hidden branches): a fighter of the player's army who fights in a particular way unlocks a
+-- hidden unit type, offered at its next advancement next to the normal options. Loaded last by the preload event
+-- (after bfw.lua … bfw_legend.lua); data in lua/bfw_hidden_data.lua (generated from gen/specs_r8.py).
+-- Design: /root/tdgw/design/hidden_branches.md.
+--
+--   counters  u.variables.bfw_hb_* (+ the existing bfw_race_undead / bfw_race_troll of bfw.on_die), kept for the
+--             fighter's whole life: die (kills), attack end (fights), side turn -> turn refresh (heals), capture.
+--   teaser    a floating note once per stage (half the need: «что-то пробуждается…», met: «пробудилось!») and a line /
+--             a sign in «Боец». The class is never named.
+--   offer     pre advance (player sides only): the object bfw_hb_offer (bfw.offer_once, new_advancement types=…);
+--             bfw.on_post_advance removes it again (no sticky advances_to), the prestart sweep too.
+--   blocks    bfw.HB_BLOCK[type] (preload events under the campaign #ifdef, specs_r8.HB_BLOCK): campaigns whose
+--             type_adv_tree checks would miss the hidden type.
+-- Hidden types are classes, not «отличия»: they take no slot (bfw.slots_used never counts them).
+local T = wml.tag
+if not bfw or not BFW_HIDDEN or not BFW_HB then return end
+local P, D = BFW_HIDDEN, BFW_HB
+
+-- ===================================================================
+-- small helpers (mirrors of bfw.lua's file-local ones)
+-- ===================================================================
+local function player_side(side)
+  local s = wesnoth.sides[side]
+  return s and s.controller ~= "ai" and s.controller ~= "null"
+end
+local function esc(x) return (tostring(x):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")) end
+local function uname(u)
+  if bfw_uname then return bfw_uname(u) end
+  if u.name and tostring(u.name) ~= "" then return esc(u.name) end
+  local t = wesnoth.unit_types[u.type]
+  return esc(t and t.name or u.type)
+end
+local function sfx(name) pcall(wesnoth.audio.play, name) end
+local function label(u, text, color)
+  if not u or u.valid ~= "map" then return end
+  wesnoth.interface.float_label(u.x, u.y, string.format("<span color='%s'>%s</span>", color or "#ffd700", text))
+end
+local function charmed(u) return u.status.cse_charmed or u.variables.real_side ~= nil end
+local function outsider(u)
+  if bfw.outsider then return bfw.outsider(u) end
+  return u.variables.bfw_temp or charmed(u)
+end
+-- the capture that moved a counter must not be undone (a redo would count it twice); same lookup as bfw.lua's
+local function no_undo()
+  local x = wesnoth.experimental and wesnoth.experimental.game_events
+  local f = x and rawget(x, "set_undoable")
+  if not f then
+    local ok, ge = pcall(function() return wesnoth.game_events.set_undoable end)
+    f = ok and ge or nil
+  end
+  if f then pcall(f, false) end
+end
+local function have_sound(p)
+  local ok, have = pcall(function() return filesystem.have_file("sounds/" .. p) end)
+  return ok and have
+end
+
+local HINTS = {
+  { id = "bfw_hint_hidden", title = "Скрытые пути",
+    text = "Некоторые бойцы, сражаясь особым образом, пробуждают в себе иной путь развития. Признаки видны в окне «Боец» (долгое нажатие на бойца). Пробудившийся путь появится среди вариантов при следующем повышении уровня." },
+}
+local HINT_BY = {}
+do
+  local EXP = bfw._h
+  for _, h in ipairs(HINTS) do
+    HINT_BY[h.id] = h
+    if EXP and EXP.HINTS and EXP.HINT_BY and not EXP.HINT_BY[h.id] then
+      EXP.HINTS[#EXP.HINTS + 1] = h
+      EXP.HINT_BY[h.id] = h
+    end
+  end
+end
+local function hint_once(var, u)
+  if wml.variables[var] then return end
+  if bfw.quiet and bfw.quiet() then return end
+  wml.variables[var] = true
+  local at = u
+  if not (at and at.valid == "map") then at = wesnoth.units.find_on_map { side = 1, canrecruit = true }[1] end
+  if at and HINT_BY[var] then
+    wesnoth.interface.float_label(at.x, at.y, "<span color='#a0d0ff'><small>справка: " .. HINT_BY[var].title .. "</small></span>")
+  end
+end
+
+-- ===================================================================
+-- who
+-- ===================================================================
+bfw.HB_BLOCK = bfw.HB_BLOCK or {}
+function bfw.hb_block(list)
+  for _, t in ipairs(list or {}) do bfw.HB_BLOCK[t] = true end
+end
+local DENY = D.deny or {}
+
+-- counters are kept for the army's own fighters only (no leaders, helpers, charmed foes, plague-raised corpses)
+local function countable(u)
+  if not u or not u.valid or not player_side(u.side) then return false end
+  if u.canrecruit or not u.renamable then return false end
+  if outsider(u) or u.variables.bfw_raised then return false end
+  return true
+end
+function bfw.hb_eligible(u)
+  if not countable(u) then return false end
+  if DENY[u.id] then return false end
+  if bfw.HERO_TYPES and bfw.HERO_TYPES[u.type] then return false end
+  return true
+end
+local function entry_ok(e)
+  return wesnoth.unit_types[e.t] ~= nil and not bfw.HB_BLOCK[e.t]
+end
+-- 0: nothing, 1: half way (teaser), 2: met — for the entries of u's current type
+local function stage(u)
+  local list = P[u.type]
+  if not list or not bfw.hb_eligible(u) then return 0 end
+  local best = 0
+  for _, e in ipairs(list) do
+    if entry_ok(e) then
+      local v = tonumber(u.variables[e.c]) or 0
+      if v >= e.n then best = 2
+      elseif e.tz > 0 and v >= e.tz and best < 1 then best = 1 end
+    end
+  end
+  return best
+end
+bfw.hb_stage = stage
+
+-- ===================================================================
+-- teaser
+-- ===================================================================
+function bfw.hb_tease(u)
+  if not u or not u.valid then return end
+  local st = stage(u)
+  if st == 0 then return end
+  local v = u.variables
+  local seen = (v.bfw_hb_seen_at == u.type) and (tonumber(v.bfw_hb_seen) or 0) or 0
+  if st <= seen then return end
+  v.bfw_hb_seen = st
+  v.bfw_hb_seen_at = u.type
+  if st == 2 then
+    label(u, "пробудилось!", "#c080ff")
+    if have_sound("bfw/awaken.ogg") then sfx("bfw/awaken.ogg") end
+  else
+    label(u, "что-то пробуждается…", "#c080ff")
+  end
+  hint_once("bfw_hint_hidden", u)
+end
+
+local function inc(u, key, n)
+  local v = u.variables
+  v[key] = (tonumber(v[key]) or 0) + (n or 1)
+end
+
+-- ===================================================================
+-- counters: kills (die)
+-- ===================================================================
+local function has_special(u, sid)
+  for _, a in ipairs(u.attacks) do
+    local ok, sp = pcall(function() return a.specials end)
+    if ok and type(sp) == "table" then
+      for _, c in ipairs(sp) do
+        if type(c) == "table" and type(c[2]) == "table" and c[2].id == sid then return true end
+      end
+    end
+  end
+  return false
+end
+local function has_attack_type(u, typ)
+  for _, a in ipairs(u.attacks) do if a.type == typ then return true end end
+  return false
+end
+local function lawful_bonus(x, y)
+  local sch = wesnoth.schedule
+  if not (sch and sch.get_illumination) then return 0 end
+  local ok, tod = pcall(sch.get_illumination, { x, y })
+  if ok and type(tod) == "table" then return tonumber(tod.lawful_bonus) or 0 end
+  return 0
+end
+
+function bfw.hb_kill(k, dead)
+  if not countable(k) then return end
+  if not wesnoth.sides.is_enemy(k.side, dead.side) then return end
+  if dead.race == "mechanical" or dead.level == 0 or #dead.attacks == 0 or charmed(dead) then return end
+  if dead.canrecruit then inc(k, "bfw_hb_leaders") end
+  if D.mounted[dead.type] then inc(k, "bfw_hb_mounted") end
+  if dead.level > k.level then inc(k, "bfw_hb_bigkills") end
+  local lb = lawful_bonus(k.x, k.y)
+  if lb < 0 then inc(k, "bfw_hb_nightk") elseif lb > 0 then inc(k, "bfw_hb_dayk") end
+  if dead.flying then inc(k, "bfw_hb_fliers") end
+  if has_special(dead, "magical") then inc(k, "bfw_hb_mages") end
+  if has_attack_type(dead, "fire") then inc(k, "bfw_hb_burners") end
+  if dead.race ~= "merman" and dead.race ~= "naga" and dead:matches { T.filter_location { terrain = "W*,S*" } } then
+    inc(k, "bfw_hb_drown")
+  end
+  if dead:matches { T.filter_location { terrain = "C*,K*,*^V*" } } then inc(k, "bfw_hb_siegek") end
+end
+
+local _die = bfw.on_die
+function bfw.on_die()
+  local c = wesnoth.current.event_context
+  local dead = c.x1 and wesnoth.units.get(c.x1, c.y1)
+  local k = c.x2 and wesnoth.units.get(c.x2, c.y2)
+  if k and dead and k.id == dead.id then k = nil end
+  if _die then _die() end   -- the existing kill counters (bfw_race_*), titles, trophies …
+  if k and dead and k.valid then
+    local ok, err = pcall(bfw.hb_kill, k, dead)
+    if not ok then pcall(wesnoth.log, "error", "BforW hidden: " .. tostring(err), true) end
+    if k.valid then pcall(bfw.hb_tease, k) end
+  end
+end
+
+-- ===================================================================
+-- counters: fights (attack end)
+-- ===================================================================
+local CTX = nil   -- attack -> attack end of one fight (same synced action: never saved in between)
+local function inert(u) return u.race == "mechanical" or u.level == 0 or #u.attacks == 0 end
+
+local _att = bfw.on_attack
+function bfw.on_attack()
+  if _att then _att() end
+  CTX = nil
+  local c = wesnoth.current.event_context
+  local a = c.x1 and wesnoth.units.get(c.x1, c.y1)
+  local d = c.x2 and wesnoth.units.get(c.x2, c.y2)
+  if not (a and d) then return end
+  local w = wml.get_child(c, "weapon")
+  CTX = { aid = a.id, did = d.id, as = a.side, ds = d.side, ahp = a.hitpoints, dhp = d.hitpoints,
+    ainert = inert(a), dinert = inert(d), strikes = tonumber(w and w.number) or 0,
+    enemy = wesnoth.sides.is_enemy(a.side, d.side) }
+end
+
+function bfw.hb_fight(c, ctx)
+  if not ctx or not ctx.enemy then return end
+  local a = c.x1 and wesnoth.units.get(c.x1, c.y1)
+  local d = c.x2 and wesnoth.units.get(c.x2, c.y2)
+  if a and (a.id ~= ctx.aid or a.side ~= ctx.as) then a = nil end
+  if d and (d.id ~= ctx.did or d.side ~= ctx.ds) then d = nil end
+  local out = {}
+  -- low HP survival: either side, lost HP in this fight and ended at ≤ 25%
+  if a and not ctx.dinert and countable(a) and a.hitpoints < ctx.ahp and a.hitpoints * 4 <= a.max_hitpoints then
+    inc(a, "bfw_hb_lowhp") out[a.id] = a
+  end
+  if d and not ctx.ainert and countable(d) then
+    if d.hitpoints < ctx.dhp and d.hitpoints * 4 <= d.max_hitpoints then inc(d, "bfw_hb_lowhp") out[d.id] = d end
+    -- evade: the attacker swung 3+ strikes and not one drew blood
+    if ctx.strikes >= 3 and d.hitpoints >= ctx.dhp then inc(d, "bfw_hb_evade") out[d.id] = d end
+    -- hold: defended a village or a castle and is still standing
+    if d:matches { T.filter_location { terrain = "C*,K*,*^V*" } } then inc(d, "bfw_hb_hold") out[d.id] = d end
+  end
+  for _, u in pairs(out) do pcall(bfw.hb_tease, u) end
+end
+
+local _ae = bfw.on_attack_end
+function bfw.on_attack_end()
+  local c = wesnoth.current.event_context
+  local ctx = CTX
+  CTX = nil
+  if _ae then _ae() end
+  local ok, err = pcall(bfw.hb_fight, c, ctx)
+  if not ok then pcall(wesnoth.log, "error", "BforW hidden: " .. tostring(err), true) end
+end
+
+-- ===================================================================
+-- counters: heals (side turn snapshot -> turn refresh, after the engine's healing)
+-- ===================================================================
+-- wml.variables.bfw_hb_heal = "turn/side|hx,hy:px,py=hp[p];…|…" (patients wounded or poisoned before healing)
+function bfw.hb_heal_snap()
+  local side = wesnoth.current.side
+  wml.variables.bfw_hb_heal = nil
+  if not player_side(side) then return end
+  local rec = {}
+  for _, h in ipairs(wesnoth.units.find_on_map { side = side, ability_type = "heals" }) do
+    if countable(h) then
+      local list = {}
+      for _, a in ipairs(wesnoth.units.find_on_map { side = side, T.filter_adjacent { id = h.id } }) do
+        if a.id ~= h.id and (a.hitpoints < a.max_hitpoints or a.status.poisoned) then
+          list[#list + 1] = a.x .. "," .. a.y .. "=" .. a.hitpoints .. (a.status.poisoned and "p" or "")
+        end
+      end
+      if #list > 0 then rec[#rec + 1] = h.x .. "," .. h.y .. ":" .. table.concat(list, ";") end
+    end
+  end
+  if #rec > 0 then
+    wml.variables.bfw_hb_heal = wesnoth.current.turn .. "/" .. side .. "|" .. table.concat(rec, "|")
+  end
+end
+
+function bfw.hb_heal_count()
+  local s = wml.variables.bfw_hb_heal
+  wml.variables.bfw_hb_heal = nil
+  if not s or s == "" then return end
+  local side = wesnoth.current.side
+  local stamp, body = tostring(s):match("^([^|]*)|(.*)$")
+  if stamp ~= wesnoth.current.turn .. "/" .. side then return end   -- stale snapshot (reload in between): drop it
+  for rec in body:gmatch("[^|]+") do
+    local hx, hy, plist = rec:match("^(%d+),(%d+):(.*)$")
+    local h = hx and wesnoth.units.get(tonumber(hx), tonumber(hy))
+    if h and h.side == side and countable(h) then
+      local n = 0
+      for px, py, hp, p in plist:gmatch("(%d+),(%d+)=(%d+)(p?)") do
+        local a = wesnoth.units.get(tonumber(px), tonumber(py))
+        if a and a.side == side and not outsider(a)
+            and not a:matches { T.filter_location { terrain = "*^V*" } } and not a:matches { ability_type = "regenerate" } then
+          if a.hitpoints - tonumber(hp) > 2 or (p == "p" and not a.status.poisoned) then n = n + 1 end
+        end
+      end
+      if n > 0 then
+        inc(h, "bfw_hb_heals", math.min(n, 3))
+        pcall(bfw.hb_tease, h)
+      end
+    end
+  end
+end
+
+local _hpre = bfw.healers_pre
+function bfw.healers_pre()
+  if _hpre then _hpre() end
+  local ok, err = pcall(bfw.hb_heal_snap)
+  if not ok then pcall(wesnoth.log, "error", "BforW hidden: " .. tostring(err), true) end
+end
+local _heal = bfw.healers
+function bfw.healers()
+  if _heal then _heal() end
+  local ok, err = pcall(bfw.hb_heal_count)
+  if not ok then pcall(wesnoth.log, "error", "BforW hidden: " .. tostring(err), true) end
+end
+
+-- ===================================================================
+-- counters: villages (capture)
+-- ===================================================================
+-- Counted only while the fighter's type is a point that needs it (the village counter's users are level-1 points):
+-- the count makes the move irreversible, so every other capture stays undoable.
+local function wants(u, key)
+  for _, e in ipairs(P[u.type] or {}) do if e.c == key then return true end end
+  return false
+end
+function bfw.hb_capture(u, owner)
+  if not u or not countable(u) or not wants(u, "bfw_hb_villages") then return end
+  if owner == u.side or (owner > 0 and not wesnoth.sides.is_enemy(u.side, owner)) then return end
+  inc(u, "bfw_hb_villages")
+  no_undo()
+  bfw.hb_tease(u)
+end
+local _cap = bfw.on_capture
+function bfw.on_capture()
+  local c = wesnoth.current.event_context
+  local owner = tonumber(wml.variables.owner_side) or 0
+  if _cap then _cap() end
+  local u = c.x1 and wesnoth.units.get(c.x1, c.y1)
+  local ok, err = pcall(bfw.hb_capture, u, owner)
+  if not ok then pcall(wesnoth.log, "error", "BforW hidden: " .. tostring(err), true) end
+end
+
+-- ===================================================================
+-- the offer (pre advance) and the new class (post advance)
+-- ===================================================================
+function bfw.hb_offer(u)
+  local list = P[u.type]
+  if not list or not bfw.hb_eligible(u) then return end
+  bfw.offer_clear(u, "bfw_hb_offer")
+  local have, add = {}, {}
+  for _, t in ipairs(u.advances_to) do have[t] = true end
+  for _, e in ipairs(list) do
+    if not have[e.t] and entry_ok(e) and (tonumber(u.variables[e.c]) or 0) >= e.n then
+      add[#add + 1] = e.t
+      have[e.t] = true
+    end
+  end
+  if #add > 0 and #u.advances_to > 0 then bfw.offer_once(u, "bfw_hb_offer", table.concat(add, ",")) end
+end
+
+local _pre = bfw.on_pre_advance
+function bfw.on_pre_advance()
+  if _pre then _pre() end
+  local c = wesnoth.current.event_context
+  local u = c.x1 and wesnoth.units.get(c.x1, c.y1)
+  if u and player_side(u.side) then
+    local ok, err = pcall(bfw.hb_offer, u)
+    if not ok then pcall(wesnoth.log, "error", "BforW hidden: " .. tostring(err), true) end
+  end
+end
+
+function bfw.hb_post(u)
+  local v = u.variables
+  if D.types[u.type] and v.bfw_hb_got ~= u.type and player_side(u.side) then
+    v.bfw_hb_got = u.type
+    local t = wesnoth.unit_types[u.type]
+    local tn = esc(t and tostring(t.name) or u.type)
+    label(u, "скрытый путь!", "#c080ff")
+    sfx("bfw/gift.ogg")
+    bfw.chron(uname(u) .. " открывает скрытый путь: «" .. tn .. "».")
+    hint_once("bfw_hint_hidden", u)
+  end
+  bfw.hb_tease(u)   -- the new type is a point whose condition the fighter already meets (or half meets)
+end
+local _post = bfw.on_post_advance
+function bfw.on_post_advance()
+  local c = wesnoth.current.event_context
+  local u = c.x1 and wesnoth.units.get(c.x1, c.y1)
+  if _post then _post() end
+  if u and u.valid then
+    local ok, err = pcall(bfw.hb_post, u)
+    if not ok then pcall(wesnoth.log, "error", "BforW hidden: " .. tostring(err), true) end
+  end
+end
+
+-- ===================================================================
+-- «Боец»: a sign (page «Снаряжение», slot «Знаки») and a line (page «Характеристики», «Основное»)
+-- ===================================================================
+local TXT = {
+  { line = "В бойце что-то пробуждается…",
+    text = "Этот боец сражается по-особенному. Если продолжит в том же духе, при повышении уровня ему может открыться иной путь." },
+  { line = "Пробудилось!",
+    text = "При следующем повышении уровня этому бойцу откроется особый путь. Выбирать его или нет — решать вам." },
+}
+local ICON = "misc/bfw/icons/hidden.png"
+function bfw.hb_doll(u)
+  local st = stage(u)
+  if st == 0 then return nil end
+  local x = TXT[st]
+  return { line = "<span color='#c080ff'><b>" .. x.line .. "</b></span>", title = x.line, text = x.text }
+end
+function bfw.hb_doll_item(u)
+  local st = stage(u)
+  if st == 0 then return nil end
+  local x = TXT[st]
+  return { id = "bfw_hb_sign", icon = ICON, name = x.line, text = x.text, count = 1 }
+end
