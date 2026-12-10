@@ -535,10 +535,10 @@ local GIFTS = {
       description = "Пока рядом с бойцом не больше одного врага, он не задерживается в зоне контроля врагов.", affect_self = true,
       T.filter { T.filter_adjacent { is_enemy = true, count = "0-1" } } }) } },
   { id = "blood", name = "кровь древних",
-    desc = "Пока у бойца полное здоровье, его атаки ближнего боя наносят на 15% больше урона.",
+    desc = "Пока у бойца полное здоровье, его атаки ближнего боя наносят на 15% больше урона (не складывается с другими бонусами доблести).",
     ok = function(u, ids) return has_range(u, "melee") end,
-    effects = { sp("damage", { id = "bfw_gift_blood", name = "кровь древних",
-      description = "+15% к урону, пока у бойца полное здоровье.", multiply = 1.15,
+    effects = { sp("damage", { id = "bfw_honor", unique_id = "bfw_gift_blood", name = "кровь древних",
+      description = "+15% к урону, пока у бойца полное здоровье. Бонусы доблести не складываются: действует самый сильный.", multiply = 1.15,
       T.filter_self { formula = "hitpoints = max_hitpoints" } }, "melee") } },
   { id = "seer", name = "провидец",
     desc = "Боец чувствует ход времени: неблагоприятное время суток не ослабляет его.",
@@ -582,6 +582,7 @@ local WHY = {
 
 local function gift_awaken(u, why)
   if not u or not u.valid or u.side ~= 1 or u.variables.bfw_gift ~= "dormant" then return false end
+  if bfw.slot_free and not bfw.slot_free(u) then return false end   -- «Отличия» full: the gift stays dormant
   local ids = idset(u)
   local pool, mage = {}, nil
   for _, g in ipairs(GIFTS) do
@@ -714,29 +715,31 @@ for i, l in ipairs(LESSONS) do l.order = i LESSON_BY[l.id] = l end
 
 -- older saves (patch 0022): revealed backgrounds and awakened gifts whose effects changed are rebuilt once
 -- (r6 = 23: female backgrounds get their female text; the runes background says «мистическому урону»)
-local DEPTH_V = 23
+-- (24 = design review: the gift «кровь древних» joins the valour group bfw_honor; only that gift is rebuilt)
+local DEPTH_V = 24
 local BG_REDO = { poacher = true, exile = true, borderer = true, runaway = true, swamp = true, nightwatch = true, lastman = true }
 local GIFT_REDO = { elusive = true, blood = true, ward = true }
 local function depth_refresh(u)
   local v = u.variables
-  if (tonumber(v.bfw_depth_v) or 0) >= DEPTH_V then return end
+  local old = tonumber(v.bfw_depth_v) or 0
+  if old >= DEPTH_V then return end
   v.bfw_depth_v = DEPTH_V
   local moves, hp, changed = u.moves, u.hitpoints, false
   local bid = v.bfw_bg_on and v.bfw_bg
   local b = bid and BG[bid]
-  if b and (BG_REDO[bid] or bid == "runes" or u.gender == "female") and has_mod(u, "trait", "bfw_bg_" .. bid) then
+  if old < 23 and b and (BG_REDO[bid] or bid == "runes" or u.gender == "female") and has_mod(u, "trait", "bfw_bg_" .. bid) then
     wesnoth.units.remove_modifications(u, { id = "bfw_bg_" .. bid }, "trait")
     wesnoth.units.add_modification(u, "trait", with_effects({ id = "bfw_bg_" .. bid, name = b.name, female_name = b.fname, description = bgt(u, bid, "desc") }, b.effects))
     changed = true
   end
   local g = GIFT_BY[v.bfw_gift or ""]
-  if g and GIFT_REDO[g.id] and has_mod(u, "object", "bfw_gift_" .. g.id) then
+  if g and ((old < 23 and GIFT_REDO[g.id]) or g.id == "blood") and has_mod(u, "object", "bfw_gift_" .. g.id) then
     wesnoth.units.remove_modifications(u, { id = "bfw_gift_" .. g.id })
     wesnoth.units.add_modification(u, "object", with_effects({ id = "bfw_gift_" .. g.id, name = "Дар: " .. g.name, description = g.desc,
       duration = "forever", take_only_once = false }, g.effects))
     changed = true
   end
-  if v.bfw_skill2 == "step" and LESSON_BY.step and has_mod(u, "object", "bfw_skill2") then
+  if old < 23 and v.bfw_skill2 == "step" and LESSON_BY.step and has_mod(u, "object", "bfw_skill2") then
     local l = LESSON_BY.step
     wesnoth.units.remove_modifications(u, { id = "bfw_skill2" })
     wesnoth.units.add_modification(u, "object", with_effects({ id = "bfw_skill2", name = "Выучка: " .. l.name, description = l.desc,
@@ -756,7 +759,7 @@ local function lessons_accrue()
   local scn = wesnoth.scenario.id
   for _, u in ipairs(wesnoth.units.find_on_map { side = 1 }) do
     local v = u.variables
-    if u.level >= 1 and not outsider(u) and not u.status.petrified then
+    if u.level >= 1 and not outsider(u) and not u.status.petrified and (v.bfw_skill2 or not bfw.slot_free or bfw.slot_free(u)) then
       local got, any = {}, false
       for _, n in ipairs(wesnoth.units.find_on_map { T.filter_adjacent { id = u.id } }) do
         if n.type ~= u.type and not wesnoth.sides.is_enemy(u.side, n.side) and not n.status.petrified and not outsider(n) then
@@ -813,6 +816,7 @@ local function lessons_levelup(u)
   local v = u.variables
   local ids = idset(u)
   local cur = v.bfw_skill2 and LESSON_BY[v.bfw_skill2]
+  if not v.bfw_skill2 and bfw.slot_free and not bfw.slot_free(u) then return end   -- «Отличия» full: no new lesson
   -- the new type already has the full ability (or lost the weapon it needed): the lesser one goes
   if v.bfw_skill2 and (not cur or cur.has(u, ids) or not cur.can(u, ids)) then
     wesnoth.units.remove_modifications(u, { id = "bfw_skill2" })

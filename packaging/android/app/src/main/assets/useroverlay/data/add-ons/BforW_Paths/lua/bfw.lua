@@ -26,6 +26,25 @@ local function outsider(u)
 end
 bfw.outsider = outsider
 
+-- «Отличия»: a fighter keeps at most bfw.SLOTS lasting personal bonuses (veteran trait, titles, scar, trophy,
+-- relic or heirloom, medal, gift, lesson). Counted from the unit's own variables (no save migration):
+-- what an older save already has stays; the cap only blocks new ones. Personality, bond, background are flavour.
+bfw.SLOTS = 3
+function bfw.slots_used(u)
+  local v = u.variables
+  local n = math.min(tonumber(v.bfw_titles) or 0, 2)
+  if v.bfw_vet then n = n + 1 end
+  if v.bfw_scar then n = n + 1 end
+  if v.bfw_trophy then n = n + 1 end
+  if v.bfw_has_relic then n = n + 1 end
+  if v.bfw_medal then n = n + 1 end
+  if v.bfw_skill2 then n = n + 1 end
+  local gf = v.bfw_gift
+  if gf and gf ~= "dormant" and gf ~= "none" then n = n + 1 end
+  return n
+end
+function bfw.slot_free(u) return bfw.slots_used(u) < bfw.SLOTS end
+
 -- overworld maps and cutscenes end in "victory" without a battle
 local function no_battle()
   if wesnoth.scenario.id == "00_The_Great_Continent" then return true end
@@ -61,6 +80,8 @@ local HINTS = {
     text = "Бойцы с длинным древковым оружием встречают подходящего врага ударом — ещё до того, как он успеет атаковать." },
   { id = "bfw_hint_relic", title = "Реликвии",
     text = "Реликвию можно передать соседнему союзнику: долгое нажатие на её владельца → «Передать реликвию». У бойца может быть только одна реликвия." },
+  { id = "bfw_hint_slots", title = "Отличия",
+    text = "У бойца может быть не больше трёх отличий: черта ветерана, титулы, шрам, трофей, реликвия или наследие, орден, дар, выучка. Когда места нет, новые отличия не появляются, а трофей или реликвия достаётся соседнему союзнику со свободным местом — или приносит армии +1 к славе.\n\nСколько отличий у бойца, видно в окне «Боец»." },
   { id = "bfw_hint_pursuit", title = "Преследование",
     text = "Всадник, сразивший врага, может сделать ещё шаг." },
   { id = "bfw_hint_mentor", title = "Наставники",
@@ -113,6 +134,21 @@ local function hint_once(var, u)
   if at and h then
     wesnoth.interface.float_label(at.x, at.y, "<span color='#a0d0ff'><small>справка: " .. h.title .. "</small></span>")
   end
+end
+
+-- a full fighter's trophy or relic goes to a side-1 neighbour with a free slot (and without such a thing: var)
+function bfw.slot_heir(u, var)
+  if not u or u.valid ~= "map" then return nil end
+  for _, n in ipairs(wesnoth.units.find_on_map { side = 1, T.filter_adjacent { id = u.id } }) do
+    if n.id ~= u.id and not n.variables[var] and not outsider(n) and bfw.slot_free(n) then return n end
+  end
+  return nil
+end
+-- ... or, with nobody to take it, it turns into glory
+function bfw.slot_glory(u)
+  label(u, "отличий уже три: +1 к славе", "#ffe080")
+  hint_once("bfw_hint_slots", u)
+  bfw.glory(1)
 end
 
 local function overlay(img) return T.effect { apply_to = "overlay", add = img } end
@@ -297,6 +333,48 @@ function bfw.rescap(u, cheap)
   u.attacks_left = atk
   u.variables.bfw_rescap_sig = perm_signature(u)
 end
+-- movement cap (design review): personal movement bonuses (veteran trait, cloak trophy, wind medal, relics)
+-- add up to at most +2; the excess is taken back by one corrective object, recomputed with the resistance cap
+-- (only when the permanent modifications changed). Army-wide doctrines and fates are not personal and not counted.
+local MOVE_CAP = 2
+local MOVE_SRC = { bfw_vet_tireless = true, bfw_trophy_cloak = true, bfw_medal_wind = true,
+  bfw_relic_ring = true, bfw_relic_windcharm = true, bfw_relic_stone = true }
+function bfw.movecap(u)
+  if not u or not u.valid or u.side ~= 1 or not player_side(1) or charmed(u) then return end
+  local mods = wml.get_child(u.__cfg, "modifications")
+  local sum = 0
+  if mods then
+    for i = 1, #mods do
+      local m = mods[i][2]
+      if MOVE_SRC[tostring(m.id or "")] then
+        for e in wml.child_range(m, "effect") do
+          if e.apply_to == "movement" then sum = sum + (tonumber(e.increase) or 0) end
+        end
+      end
+    end
+  end
+  local fix = sum > MOVE_CAP and (sum - MOVE_CAP) or 0
+  if fix == (tonumber(u.variables.bfw_movecap) or 0) then return end
+  local moves, atk = u.moves, u.attacks_left
+  wesnoth.units.remove_modifications(u, { id = "bfw_movecap" })
+  u.variables.bfw_movecap = nil
+  if fix > 0 then
+    wesnoth.units.add_modification(u, "object", { id = "bfw_movecap", name = "Предел скорости", duration = "forever", take_only_once = false,
+      description = "Прибавки к передвижению от черт, наград и вещей бойца складываются не больше чем до +2. Лишнее не действует.",
+      T.effect { apply_to = "movement", increase = -fix } })
+    u.variables.bfw_movecap = fix
+  end
+  u.moves = math.min(moves, u.max_moves)
+  u.attacks_left = atk
+  u.variables.bfw_rescap_sig = perm_signature(u)
+end
+local _rescap0 = bfw.rescap
+function bfw.rescap(u, cheap)
+  local sig0 = u and u.valid and u.variables.bfw_rescap_sig
+  _rescap0(u, cheap)
+  if u and u.valid and (not cheap or u.variables.bfw_rescap_sig ~= sig0) then bfw.movecap(u) end
+end
+
 function rescap(u) pcall(bfw.rescap, u) end
 function rescap_cheap(u) pcall(bfw.rescap, u, true) end
 
@@ -352,7 +430,7 @@ TROPHIES = {
 }
 
 function give_trait(u)
-  if outsider(u) then return end
+  if outsider(u) or not bfw.slot_free(u) then return end
   local pool = {}
   for _, t in ipairs(TRAITS) do
     if t.ok(u) then pool[#pool + 1] = t end
@@ -370,6 +448,7 @@ end
 
 local function give_title(u, race)
   if outsider(u) then return end
+  if not bfw.slot_free(u) then bfw.slot_glory(u) return end   -- «Отличия»: no room for a title -> glory
   local word = RACE[race]
   local name = "гроза " .. word
   local cfg = { id = "bfw_title_" .. race, name = name,
@@ -391,6 +470,13 @@ end
 
 function give_trophy(u)
   if outsider(u) or u.variables.bfw_trophy or u.side ~= 1 then return end
+  -- «Отличия»: a full winner leaves the trophy to a neighbour with a free slot, else it becomes glory
+  local winner
+  if not bfw.slot_free(u) then
+    winner = u
+    u = bfw.slot_heir(u, "bfw_trophy")
+    if not u then bfw.slot_glory(winner) return end
+  end
   local taken = wml.variables.bfw_trophies or ""
   local pool = {}
   local has_cry = u:matches { ability = "bfw_warcry" }
@@ -408,7 +494,9 @@ function give_trophy(u)
   wesnoth.units.add_modification(u, "object", cfg)
   rescap(u)
   wesnoth.wml_actions.message { speaker = "narrator", image = t.image,
-    caption = t.name, message = "Над телом поверженного врага найден трофей.\n\n" .. t.description .. "\n\nЧто есть у бойца, видно по долгому нажатию на него → «Боец»." }
+    caption = t.name, message = "Над телом поверженного врага найден трофей."
+      .. (winner and (" У победителя уже три отличия, и трофей достаётся бойцу по имени " .. bfw_uname(u) .. ".") or "")
+      .. "\n\n" .. t.description .. "\n\nЧто есть у бойца, видно по долгому нажатию на него → «Боец»." }
 end
 
 function bfw.on_die()
@@ -466,8 +554,26 @@ function bfw.on_pre_advance()
   local c = wesnoth.current.event_context
   local u = c.x1 and wesnoth.units.get(c.x1, c.y1)
   if not u then return end
-  if player_side(u.side) then bfw.strip_foreign_hero_types(u) return end
+  if player_side(u.side) then bfw.strip_foreign_hero_types(u) bfw.relink(u) return end
   bfw.strip_mod_options(u)
+end
+
+-- mod options a campaign may clobber with its own [modify_unit_type] set_advances_to (whichever modification applies
+-- last would win): Eastern Invasion sets Ogre -> Great Ogre. A player's unit gets the missing options back right
+-- before it advances, so the choice no longer depends on the order the add-on and the campaign are applied in.
+bfw.RELINK = { ["Ogre"] = { "BFW Ogre Maneater", "BFW Ogre Warden" } }
+function bfw.relink(u)
+  local want = bfw.RELINK[u.type]
+  if not want then return end
+  local have, add = {}, {}
+  for _, t in ipairs(u.advances_to) do have[t] = true end
+  for _, t in ipairs(want) do
+    if not have[t] and wesnoth.unit_types[t] then add[#add + 1] = t end
+  end
+  if #add > 0 then
+    wesnoth.units.add_modification(u, "object", { silent = true, duration = "scenario",
+      T.effect { apply_to = "new_advancement", types = table.concat(add, ",") } })
+  end
 end
 
 -- hero types: only the named hero may take them (e.g. Kapou'e's Great Khan, wired for Orcish Ruler under SotBE)
@@ -653,8 +759,8 @@ local RELICS = {
     effects = { T.effect { apply_to = "attack", range = "melee", increase_damage = "25%" },
       T.effect { apply_to = "resistance", replace = false, T.resistance { blade = 10, pierce = 10, impact = 10 } } } },
   { id = "bfw_relic_hammer", name = "Рунный молот", image = "items/hammer-runic.png",
-    description = "Руны ускоряют руку: +1 удар у атак ближнего боя, но каждый удар чуть слабее (−2 к урону).",
-    effects = { T.effect { apply_to = "attack", range = "melee", increase_attacks = 1, increase_damage = -2 } } },
+    description = "Руны ускоряют руку: +1 удар у атак ближнего боя, но каждый удар слабее (−20% к урону).",
+    effects = { T.effect { apply_to = "attack", range = "melee", increase_attacks = 1, increase_damage = "-20%" } } },
   { id = "bfw_relic_bow", name = "Хрустальный лук", image = "items/bow-crystal.png",
     description = "Дальние атаки носителя попадают на 10% чаще (не складывается с другими прибавками меткости). Хрупкая вещь требует бережного обращения: −4 к здоровью.",
     effects = { T.effect { apply_to = "attack", range = "ranged",
@@ -667,7 +773,7 @@ local RELICS = {
     effects = { T.effect { apply_to = "resistance", replace = false, T.resistance { blade = -15, pierce = -15, impact = -15 } },
       T.effect { apply_to = "movement", increase = -1 } } },
   { id = "bfw_relic_ring", name = "Кольцо гонца", image = "items/ring-silver.png",
-    description = "+2 к передвижению, но в спешке легко подставиться: −10% к сопротивлению режущему, колющему и крушащему урону.",
+    description = "+2 к передвижению (вместе с другими прибавками от черт, наград и вещей — не больше +2), но в спешке легко подставиться: −10% к сопротивлению режущему, колющему и крушащему урону.",
     effects = { T.effect { apply_to = "movement", increase = 2 },
       T.effect { apply_to = "resistance", replace = false, T.resistance { blade = 10, pierce = 10, impact = 10 } } } },
   -- second wave (noart: no own overlay/icon yet -> generic overlay and the item picture)
@@ -784,15 +890,24 @@ function bfw.on_capture()
   end
   wml.variables.bfw_relic_promise = nil
   local r = pool[(h // 100) % #pool + 1]
-  wml.variables.bfw_relics_taken = taken .. "," .. r.id
   wml.variables.bfw_relic_scn = wesnoth.scenario.id
+  -- «Отличия»: a full finder hands it to a neighbour with a free slot; with nobody, it stays in the pool as glory
+  local finder
+  if not bfw.slot_free(u) then
+    finder = u
+    u = bfw.slot_heir(u, "bfw_has_relic")
+    if not u then bfw.slot_glory(finder) return end
+  end
+  wml.variables.bfw_relics_taken = taken .. "," .. r.id
   give_relic(u, r)
   sfx("bfw/relic.ogg")
   bfw.chron(bfw_uname(u) .. " находит реликвию «" .. r.name .. "».")
   bfw.glory(1)
   bfw.mark_gear(u)
   wesnoth.wml_actions.message { speaker = "narrator", image = r.image, caption = r.name,
-    message = (promised and "Картограф не обманул: в этой деревне его ждала находка.\n\n" or "В деревне нашлась старинная вещь.\n\n") .. r.description .. "\n\nЧто есть у бойца, видно по долгому нажатию на него → «Боец»." }
+    message = (promised and "Картограф не обманул: в этой деревне его ждала находка." or "В деревне нашлась старинная вещь.")
+      .. (finder and (" У нашедшего уже три отличия, и реликвия достаётся бойцу по имени " .. bfw_uname(u) .. ".") or "")
+      .. "\n\n" .. r.description .. "\n\nЧто есть у бойца, видно по долгому нажатию на него → «Боец»." }
   hint_once("bfw_hint_relic", u)
 end
 
@@ -812,11 +927,11 @@ function bfw.relic_pass(u0)
   end
   local cands = {}
   for _, n in ipairs(wesnoth.units.find_on_map { side = u.side, T.filter_adjacent { id = u.id } }) do
-    if not n.variables.bfw_has_relic and not outsider(n) then cands[#cands + 1] = n end
+    if not n.variables.bfw_has_relic and not outsider(n) and bfw.slot_free(n) then cands[#cands + 1] = n end
   end
   if #cands == 0 then
     wesnoth.wml_actions.message { speaker = "narrator", image = r.image, caption = r.name,
-      message = "Рядом нет союзника без реликвии, которому её можно передать." }
+      message = "Рядом нет союзника, которому можно передать реликвию: нужен боец без реликвии и меньше чем с тремя отличиями." }
     undoable()
     return
   end
@@ -991,10 +1106,10 @@ DECISIONS = {
     end },
   { id = "prisoner", caption = "Пленный разведчик",
     text = "Ночью дозорные поймали вражеского разведчика. Он молчит и смотрит в землю.",
-    options = { "Допросить его: у врага станет на 20% меньше золота (с «Ложным лагерем» не складывается)", "Отпустить с миром: армия получит немного опыта" },
+    options = { "Допросить его: у врага станет на 10% меньше золота (с «Ложным лагерем» не складывается)", "Отпустить с миром: армия получит немного опыта" },
     apply = function(side, i)
       if i == 1 then
-        if gold_cut(20) == 0 then narr("Пленный разведчик", "Разведчик не сказал ничего нового: ложный лагерь уже спутал врагу все расчёты.") end
+        if gold_cut(10) == 0 then narr("Пленный разведчик", "Разведчик не сказал ничего нового: ложный лагерь уже спутал врагу все расчёты.") end
       else
         add_xp(side_units(side), 3)
         add_xp(wesnoth.units.find_on_recall { side = side }, 3)
@@ -1031,9 +1146,9 @@ DECISIONS = {
     options = { "Обыскать", "Обойти стороной" },
     apply = function(side, i)
       if i ~= 1 then return end
-      if mathx.random(1, 100) <= 60 then
-        wesnoth.sides[side].gold = wesnoth.sides[side].gold + 50
-        narr("Брошенный обоз", "В обозе нашлось 50 золотых.")
+      if mathx.random(1, 100) <= 50 then
+        wesnoth.sides[side].gold = wesnoth.sides[side].gold + 40
+        narr("Брошенный обоз", "В обозе нашлось 40 золотых.")
       else
         local us = side_units(side)
         for n = 1, math.min(2, #us) do
@@ -1138,7 +1253,7 @@ function bond_object(u, p, oath)
     -- shares the "bfw_aura" group with battle song, banner, call shot and "forward!": the strongest one applies
     eff[#eff + 1] = T.effect { apply_to = "new_ability", T.abilities { T.damage { id = "bfw_aura", unique_id = "bfw_oath",
       name = "клятва", female_name = "клятва",
-      description = "Клятва побратимов: рядом с побратимом (" .. uname(p) .. ") этот боец бьёт на 10% сильнее. Боевые ауры урона (песнь, знамя, залп, клятва) не складываются: действует самая сильная.",
+      description = "Клятва побратимов: рядом с побратимом (" .. uname(p) .. ") этот боец бьёт на 10% сильнее. Не складывается с другими такими же бонусами: действует самый сильный.",
       multiply = 1.1, affect_self = true,
       T.filter { T.filter_adjacent { id = p.id } } } } }
   end
@@ -1455,10 +1570,10 @@ function bfw.on_any_death(dead, k)
     sfx("bfw/vengeance.ogg")
     bfw.chron(bfw_uname(k) .. " мстит за павшего: " .. esc(dead.variables.bfw_nemesis) .. ".")
     bfw.glory(2)
-    if not k.variables.bfw_vet then
+    if not k.variables.bfw_vet and bfw.slot_free(k) then
       give_trait(k)
     else
-      k.experience = math.min(k.max_experience - 1, k.experience + math.floor(k.max_experience / 3))
+      k.experience = math.max(k.experience, math.min(k.max_experience - 1, k.experience + math.floor(k.max_experience / 3)))   -- bugfix: never lowers XP
     end
   end
 end
@@ -1523,6 +1638,7 @@ end
 
 local function try_scar(u, before, dmg_type)
   if not u or u.hitpoints <= 0 or not player_side(u.side) or u.variables.bfw_scar or not dmg_type then return end
+  if not bfw.slot_free(u) then return end   -- «Отличия»
   if u.hitpoints >= before or u.hitpoints > math.floor(u.max_hitpoints * 0.15) then return end
   if not SCAR_RES[dmg_type] then return end
   u.variables.bfw_scar = dmg_type
@@ -1599,7 +1715,7 @@ function bfw.on_victory()
   end
   if not best or top < 20 then return end
   wml.variables.bfw_laurel_last = best.id
-  best.experience = math.min(best.max_experience - 1, best.experience + math.floor(best.max_experience * 0.2))
+  best.experience = math.max(best.experience, math.min(best.max_experience - 1, best.experience + math.floor(best.max_experience * 0.2)))   -- bugfix: never lowers XP
   bfw.chron("Лавры боя: " .. bfw_uname(best) .. " — больше всех урона (" .. top .. "), награда — опыт за доблесть.")
   bfw.glory(1, true)
   sfx("bfw/laurels.ogg")
@@ -2059,7 +2175,7 @@ function bfw.healers()
         if hp and a.hitpoints - hp > 2 and not outsider(a) then n = n + 1 end
       end
       if n > 0 and h.experience < h.max_experience - 1 then
-        h.experience = math.min(h.max_experience - 1, h.experience + math.min(2, n))
+        h.experience = math.max(h.experience, math.min(h.max_experience - 1, h.experience + math.min(2, n)))   -- bugfix: never lowers XP
         hint_once("bfw_hint_healers", h)
       end
     end
@@ -2098,8 +2214,8 @@ end
 
 NODES = {
   -- Сталь
-  { id = "finish", short = "+40% урона по врагу, у кого ≤¼ здоровья", branch = "Сталь", tier = 1, cost = 4, name = "Добить раненого",
-    text = "Атаки по врагу, у которого осталось не больше четверти здоровья, наносят +40% урона. Такие бонусы к урону не складываются: действует самый сильный." },
+  { id = "finish", short = "+30% урона по врагу, у кого ≤¼ здоровья", branch = "Сталь", tier = 1, cost = 4, name = "Добить раненого",
+    text = "Атаки по врагу, у которого осталось не больше четверти здоровья, наносят +30% урона. Такие бонусы к урону не складываются: действует самый сильный." },
   { id = "onslaught", short = "+15% в ближнем бою после 3+ клеток пути", branch = "Сталь", tier = 2, cost = 7, name = "Натиск",
     text = "Боец, который за этот ход прошёл не меньше трёх клеток, бьёт в ближнем бою на 15% сильнее. Такие бонусы к урону не складываются: действует самый сильный." },
   { id = "reserves", short = "приказ: 2 верных бойца на один бой", branch = "Сталь", tier = 3, cost = 10, name = "Резервы короны",
@@ -2114,8 +2230,8 @@ NODES = {
   -- Дух
   { id = "laststand", short = "+20% урона, когда ≤30% здоровья", branch = "Дух", tier = 1, cost = 4, name = "Последний рубеж",
     text = "Бойцы, у которых осталось не больше 30% здоровья, наносят на 20% больше урона. Такие бонусы к урону не складываются: действует самый сильный." },
-  { id = "memory", short = "+1% урона за павшего ветерана (до 15%)", branch = "Дух", tier = 2, cost = 7, name = "Память павших",
-    text = "Каждый павший ветеран (2-го уровня и выше) навсегда добавляет армии +1% к урону (не больше +15%; учитывается со следующего боя)." },
+  { id = "memory", short = "+1% урона за павшего ветерана (до 10%)", branch = "Дух", tier = 2, cost = 7, name = "Память павших",
+    text = "Каждый павший ветеран (2-го уровня и выше) навсегда добавляет армии +1% к урону (не больше +10%; учитывается со следующего боя)." },
   { id = "miracle", short = "приказ: всем +8 здоровья, яд снят", branch = "Дух", tier = 3, cost = 10, name = "Молитва",
     text = "Раз за бой лидер может вознести молитву: все ваши бойцы восстанавливают 8 здоровья и излечиваются от яда. Лидер теряет атаку в этот ход." },
   { id = "retribution", short = "сразил врага — ещё атака (раз за бой)", branch = "Сталь", tier = 4, cost = 14, name = "Удар возмездия",
@@ -2123,7 +2239,7 @@ NODES = {
   { id = "falsecamp", short = "враг теряет 15% золота", branch = "Хитрость", tier = 4, cost = 14, name = "Ложный лагерь",
     text = "В начале каждого боя враг тратит силы на ложный лагерь: вражеские командиры теряют 15% золота. С допросом пленного не складывается: действует больший урон казне, не больше 20% за бой." },
   { id = "banner", short = "приказ: +15% урона соседям лидера", branch = "Дух", tier = 4, cost = 12, name = "Знамя",
-    text = "Раз за бой лидер может поднять знамя: он и соседние с ним бойцы бьют на 15% сильнее до вашего следующего хода. Не складывается с другими боевыми аурами урона (песнь, залп, клятва): действует самая сильная." },
+    text = "Раз за бой лидер может поднять знамя: он и соседние с ним бойцы бьют на 15% сильнее до вашего следующего хода. Не складывается с другими такими же бонусами: действует самый сильный." },
   { id = "unity", short = "соседи лидера: +4 здоровья в ход", branch = "Общая", tier = 5, cost = 8, name = "Единство", needs = { "onslaught", "paths", "memory" },
     text = "Открывается после двух доктрин второго уровня из разных ветвей. Лидер вдохновляет соседей: союзники рядом с ним восстанавливают 4 здоровья в начале хода." },
 }
@@ -2146,9 +2262,10 @@ end
 local function army_objects()
   local list = {}
   if has_node("finish") then
-    list[#list + 1] = { id = "bfw_doc_finish", T.effect { apply_to = "attack", T.set_specials { mode = "append",
-      T.damage { id = "bfw_fury", unique_id = "bfw_finish", name = "добить раненого", description = "+40% к урону по врагу, у которого осталось не больше четверти здоровья (доктрина «Добить раненого»).",
-        multiply = 1.4, T.filter_opponent { formula = "hitpoints * 4 <= max_hitpoints" } } } } }
+    -- v2 (design review): +40% -> +30%; the prefix replaces the older object in existing saves
+    list[#list + 1] = { id = "bfw_doc_finish_v2", prefix = "bfw_doc_finish", T.effect { apply_to = "attack", T.set_specials { mode = "append",
+      T.damage { id = "bfw_fury", unique_id = "bfw_finish", name = "добить раненого", description = "+30% к урону по врагу, у которого осталось не больше четверти здоровья (доктрина «Добить раненого»).",
+        multiply = 1.3, T.filter_opponent { formula = "hitpoints * 4 <= max_hitpoints" } } } } }
   end
   if has_node("onslaught") then
     list[#list + 1] = { id = "bfw_doc_onslaught", T.effect { apply_to = "attack", range = "melee", T.set_specials { mode = "append",
@@ -2167,7 +2284,7 @@ local function army_objects()
         description = "Союзники рядом с лидером восстанавливают 4 здоровья в начале хода.", T.affect_adjacent {} } } } }
   end
   if has_node("memory") then
-    local v = math.min(15, wml.variables.bfw_fallen or 0)
+    local v = math.min(10, wml.variables.bfw_fallen or 0)
     if v > 0 then
       list[#list + 1] = { id = "bfw_doc_memory_" .. v, prefix = "bfw_doc_memory_",
         name = "Память павших", description = "Павшие ветераны не забыты: +" .. v .. "% к урону.",
@@ -2526,7 +2643,7 @@ end
 function bfw.pers_kill(k)
   local p = PERS_BY_ID[k.variables.bfw_pers or ""]
   if not p then return end
-  if p.id == "boastful" then k.experience = math.min(k.max_experience - 1, k.experience + 2) end
+  if p.id == "boastful" then k.experience = math.max(k.experience, math.min(k.max_experience - 1, k.experience + 2)) end   -- bugfix: never lowers XP
   say(k, p.kill)
 end
 
@@ -2630,8 +2747,8 @@ local AWAKE = {
   bfw_relic_flame = { "+20% к урону в ближнем бою. Проклятие ослабло, но не ушло совсем: −5% к сопротивлению режущему, колющему и крушащему урону.",
     { T.effect { apply_to = "attack", range = "melee", increase_damage = "20%" },
       T.effect { apply_to = "resistance", replace = false, T.resistance { blade = 5, pierce = 5, impact = 5 } } } },
-  bfw_relic_hammer = { "+1 удар у атак ближнего боя, каждый удар чуть слабее (−1 к урону).",
-    { T.effect { apply_to = "attack", range = "melee", increase_attacks = 1, increase_damage = -1 } } },
+  bfw_relic_hammer = { "+1 удар у атак ближнего боя, каждый удар чуть слабее (−10% к урону).",
+    { T.effect { apply_to = "attack", range = "melee", increase_attacks = 1, increase_damage = "-10%" } } },
   bfw_relic_bow = { "Дальние атаки попадают на 10% чаще (не складывается с другими прибавками меткости) и бьют на 10% сильнее.",
     { T.effect { apply_to = "attack", range = "ranged", increase_damage = "10%",
         T.set_specials { mode = "append", T.chance_to_hit { id = "bfw_aim", unique_id = "bfw_relic_aim", name = "меткость",
@@ -2639,7 +2756,7 @@ local AWAKE = {
           add = 10, T.filter_base_value { less_than = 80 } } } } } },
   bfw_relic_stone = { "+15% к сопротивлению режущему, колющему и крушащему урону.",
     { T.effect { apply_to = "resistance", replace = false, T.resistance { blade = -15, pierce = -15, impact = -15 } } } },
-  bfw_relic_ring = { "+2 к передвижению.",
+  bfw_relic_ring = { "+2 к передвижению (вместе с другими прибавками от черт, наград и вещей — не больше +2).",
     { T.effect { apply_to = "movement", increase = 2 } } },
   bfw_relic_bone = { "Соседние враги наносят на 15% меньше урона.",
     { T.effect { apply_to = "new_ability", T.abilities { T.damage { id = "bfw_fear", name = "устрашение", female_name = "устрашение",
@@ -2709,8 +2826,9 @@ function bfw.relic_def(id)
   local mem = "Память о бойце по имени " .. esc((tostring(h.name or ""):gsub("^Наследие: ", ""))) .. " пробудилась: "
   if h.kind == "race" then
     local pct = up and 15 or 10
-    eff = { T.effect { apply_to = "attack", T.set_specials { mode = "append", T.damage { id = "bfw_heir_" .. h.arg, name = "память",
-      description = "+" .. pct .. "% к урону против " .. (HEIR_RACE[h.arg] or h.arg) .. ".", multiply = up and 1.15 or 1.1, T.filter_opponent { race = h.arg } } } } }
+    -- the title's id: memory and a title against the same race do not stack (the stronger one applies)
+    eff = { T.effect { apply_to = "attack", T.set_specials { mode = "append", T.damage { id = "bfw_title_" .. h.arg, name = "память",
+      description = "+" .. pct .. "% к урону против " .. (HEIR_RACE[h.arg] or h.arg) .. ". С титулом против них не складывается: действует больший бонус.", multiply = up and 1.15 or 1.1, T.filter_opponent { race = h.arg } } } } }
     if up then desc = mem .. "+15% к урону против " .. (HEIR_RACE[h.arg] or h.arg) .. "." end
   elseif h.kind == "scar" then
     local res = {}
@@ -2757,16 +2875,18 @@ local function champ_relic_drop(k, rid)
   if k.side ~= 1 then return end   -- not carried by a non-campaign side: the relic stays in the village pool
   local r = bfw.relic_def(rid) or RELIC_BY_ID[rid]
   local who
-  if not k.variables.bfw_has_relic and not outsider(k) then
+  if not k.variables.bfw_has_relic and not outsider(k) and bfw.slot_free(k) then
     who = k
   else
     for _, n in ipairs(wesnoth.units.find_on_map { side = k.side, T.filter_adjacent { id = k.id } }) do
-      if not n.variables.bfw_has_relic and not outsider(n) then who = n break end
+      if not n.variables.bfw_has_relic and not outsider(n) and bfw.slot_free(n) then who = n break end
     end
   end
   if not who then
+    -- nobody near can take it (no free relic hand or «Отличия» full) -> glory; the relic stays in the village pool
     label(k, "реликвия затерялась", "#c0c0c0")
     bfw.chron("Реликвия «" .. r.name .. "» затерялась на поле боя — может, ещё найдётся в деревнях.")
+    if not outsider(k) then bfw.glory(1) end
     return
   end
   wml.variables.bfw_relics_taken = taken .. "," .. rid
@@ -2805,7 +2925,7 @@ local function heirloom(dead, had_bond)
   if n >= 3 then return end
   local heir
   for _, a in ipairs(wesnoth.units.find_on_map { side = 1, T.filter_adjacent { x = dead.x, y = dead.y } }) do
-    if a.id ~= dead.id and not a.variables.bfw_has_relic and not outsider(a) then heir = a break end
+    if a.id ~= dead.id and not a.variables.bfw_has_relic and not outsider(a) and bfw.slot_free(a) then heir = a break end
   end
   if not heir then return end
   local nm = uname(dead)
@@ -2818,7 +2938,7 @@ local function heirloom(dead, had_bond)
   end
   local desc
   if kind == "race" then
-    desc = "Память о бойце по имени " .. esc(nm) .. ": +10% к урону против " .. (HEIR_RACE[arg] or arg) .. "."
+    desc = "Память о бойце по имени " .. esc(nm) .. ": +10% к урону против " .. (HEIR_RACE[arg] or arg) .. " (с титулом против них не складывается)."
   elseif dead.variables.bfw_scar then
     kind, arg = "scar", dead.variables.bfw_scar
     desc = "Память о бойце по имени " .. esc(nm) .. ": +10% к сопротивлению " .. (SCAR_RES[arg] or arg) .. " — тому, что едва не убило " .. g(dead, "его", "её") .. " когда-то."
@@ -2859,7 +2979,7 @@ function bfw.banner()
   for _, u in ipairs(wesnoth.units.find_on_map { side = 1, T.filter_location { x = leader.x, y = leader.y, radius = 1 } }) do
     wesnoth.units.add_modification(u, "object", { id = "bfw_banner", duration = "turn", silent = true, take_only_once = false,
       T.effect { apply_to = "attack", T.set_specials { mode = "append", T.damage { id = "bfw_aura", unique_id = "bfw_banner", name = "знамя",
-        description = "+15% к урону до следующего хода армии. Боевые ауры урона (песнь, знамя, залп, клятва) не складываются: действует самая сильная.", multiply = 1.15 } } } })
+        description = "+15% к урону до следующего хода армии. Не складывается с другими такими же бонусами: действует самый сильный.", multiply = 1.15 } } } })
     label(u, "знамя!", "#ffd080")
     n = n + 1
   end
@@ -2890,12 +3010,12 @@ function bfw.medal()
   end
   local cands = {}
   for _, u in ipairs(wesnoth.units.find_on_map { side = 1 }) do
-    if not u.variables.bfw_medal and not outsider(u) then cands[#cands + 1] = u end
+    if not u.variables.bfw_medal and not outsider(u) and bfw.slot_free(u) then cands[#cands + 1] = u end
   end
   table.sort(cands, function(a, b) return a.level * 1000 + a.experience > b.level * 1000 + b.experience end)
   while #cands > 10 do table.remove(cands) end
   if #cands == 0 then
-    wesnoth.wml_actions.message { speaker = "narrator", image = "wesnoth-icon.png", caption = "Орден", message = "Все бойцы на поле уже награждены." }
+    wesnoth.wml_actions.message { speaker = "narrator", image = "wesnoth-icon.png", caption = "Орден", message = "Наградить некого: у каждого бойца на поле уже есть орден или три отличия." }
     return false
   end
   local opts = {}
@@ -3614,7 +3734,9 @@ local function doll_stats(u)
     "Здоровье: " .. u.hitpoints .. " из " .. u.max_hitpoints .. (bhp and (" (у типа «" .. tname .. "» — " .. bhp .. ")") or "") .. ".\n"
     .. "Ходы: " .. u.moves .. " из " .. u.max_moves .. (bmv and (" (у типа — " .. bmv .. ")") or "") .. ".\n"
     .. "Опыт: " .. xp .. ". Уровень: " .. u.level .. ". Атак за ход: " .. tostring(u.attacks_left) .. ".\n\n"
-    .. "В скобках — разница с обычным бойцом этого типа: её дают особенности, вещи, награды и мастерство.")
+    .. "В скобках — разница с обычным бойцом этого типа: её дают особенности, вещи, награды и мастерство.\n\n"
+    .. "Отличия: " .. bfw.slots_used(u) .. " из " .. bfw.SLOTS .. ". Черта ветерана, титулы, шрам, трофей, реликвия или наследие, орден, дар и выучка — "
+    .. "у бойца их может быть не больше трёх. Когда места нет, новые не появляются, а трофей или реликвия достаётся соседу или приносит славу.")
 
   head("Сопротивляемость")
   for _, dt in ipairs(DT_ORDER) do
@@ -3825,6 +3947,7 @@ function bfw.doll_wml(u, slots, stats, nav)
   local tname = ut and tostring(ut.name) or u.type
   local head = "<b>" .. esc(uname(u)) .. "</b>" .. ((tostring(u.name or "") ~= "") and (" — " .. mk(tname)) or "")
     .. (u.variables.bfw_kills and u.variables.bfw_kills > 0 and ("  <span color='" .. C_DIM .. "'>побед: " .. u.variables.bfw_kills .. "</span>") or "")
+    .. "  <span color='" .. C_DIM .. "'>отличия: " .. bfw.slots_used(u) .. "/" .. bfw.SLOTS .. "</span>"
     .. (u.valid == "recall" and ("  <span color='" .. C_DIM .. "'>(в запасе)</span>") or "")
   -- ◀ ▶: previous / next fighter of side 1 (bfw.gear reopens the dialog for the neighbour)
   local head_cell = T.column { horizontal_alignment = "left", border = "all", border_size = 6, grow_factor = 1,
@@ -4127,7 +4250,7 @@ function rivals_end()
   if kb > ka then wid, wn, ln = r.b, r.bn, r.an end
   local w = wesnoth.units.find_on_map { id = wid }[1]
   if w then
-    w.experience = math.min(w.max_experience - 1, w.experience + math.floor(w.max_experience * 0.2))
+    w.experience = math.max(w.experience, math.min(w.max_experience - 1, w.experience + math.floor(w.max_experience * 0.2)))   -- bugfix: never lowers XP
     speak(w, "Ну? Кто теперь главный герой?")
   end
   bfw.chron(esc(wn) .. " выигрывает спор у бойца по имени " .. esc(ln) .. " (" .. math.max(ka, kb) .. ":" .. math.min(ka, kb) .. ") и получает опыт.")
@@ -4260,7 +4383,7 @@ function bfw.on_victory()
     if d and d.scn == wesnoth.scenario.id and not d.done then
       local u = wesnoth.units.find_on_map { id = d.id, side = 1 }[1]
       if u then
-        u.experience = math.min(u.max_experience - 1, u.experience + math.floor(u.max_experience / 6))
+        u.experience = math.max(u.experience, math.min(u.max_experience - 1, u.experience + math.floor(u.max_experience / 6)))   -- bugfix: never lowers XP
         bfw.chron("Поединок так и не состоялся: соперник уцелел. " .. bfw_uname(u) .. " получает немного опыта.")
       end
     end
@@ -4629,7 +4752,7 @@ function bfw.duel_death(dead, k)
     if k and k.id == d.id and k.side == 1 then
       d.done = "won"
       wml.variables.bfw_duel = d
-      k.experience = math.min(k.max_experience - 1, k.experience + math.floor(k.max_experience / 3))
+      k.experience = math.max(k.experience, math.min(k.max_experience - 1, k.experience + math.floor(k.max_experience / 3)))   -- bugfix: never lowers XP
       bfw.glory(2)
       sfx("bfw/vengeance.ogg")
       label(k, "поединок выигран!", "#ffd700")
