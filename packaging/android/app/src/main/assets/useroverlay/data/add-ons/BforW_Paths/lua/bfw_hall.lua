@@ -271,6 +271,208 @@ local function pick_dialog(cands)
   return {}
 end
 
+-- ===================================================================
+-- the pick window (gui2, lua/bfw_gui.lua; BforW backlog «окно выбора героев»): a tile per candidate (portrait, name,
+-- class, level, ✓ when marked), the tapped one's details (big portrait, class, level, legend, kills, masteries, relic,
+-- trophy, order, titles) with «Вписать» / «Убрать», and «Записать (n)» / «Не записывать». The first three are marked
+-- at the start, as in the list. Shown locally inside wesnoth.sync.evaluate_single: only the marked candidates'
+-- numbers are synced (the candidate list is built synced before). No window (mock MSG_ONLY, a headless engine that
+-- never runs the preshow, a layout failure): the [message] list above. Back/Escape reopens the window (the final
+-- victory is the only chance to enrol), at most 3 times, then nobody is written.
+-- ===================================================================
+local PK_COLS = 5
+local function cand_portrait(u)
+  local p = ""
+  pcall(function() p = tostring(u.portrait or "") end)
+  if p ~= "" and not p:find("unit_image", 1, true) then return (p:gsub("~RIGHT%(%)", "")) end
+  local img = u.__cfg and u.__cfg.image
+  if img and tostring(img) ~= "" then return tostring(img) .. "~RC(magenta>red)" end
+  return "units/unknown-unit.png"
+end
+-- the details of a candidate (Pango markup): head (class, level, kills, people), body (legend, masteries, relic, …)
+local function cand_details(u, G)
+  local C = G.C
+  local v = u.variables
+  local L = {}
+  local function add(s) L[#L + 1] = s end
+  local function names(list, n)
+    -- the name only (an unnamed AMLA shows the first line of its description: «Путь силы: +15% …» -> «Путь силы»)
+    local o, cnt = {}, {}
+    for _, it in ipairs(list or {}) do
+      local nm = G.cut((tostring(it.name):gsub("<[^>]*>", ""):match("^%s*([^:]+)") or it.name), 32)
+      if not cnt[nm] then o[#o + 1] = nm cnt[nm] = 0 end
+      cnt[nm] = cnt[nm] + (it.count or 1)
+    end
+    local out = {}
+    for i = 1, math.min(#o, n or 6) do out[i] = esc(o[i]) .. (cnt[o[i]] > 1 and (" ×" .. cnt[o[i]]) or "") end
+    if #o > (n or 6) then out[#out + 1] = "…" end
+    return table.concat(out, ", ")
+  end
+  local k = tonumber(v.bfw_kills) or 0
+  local head = esc(type_name(u)) .. ", ур.\u{A0}" .. u.level .. "\n" .. G.col("note", "Побед: " .. k
+    .. (tostring(u.race or "") ~= "" and (" · " .. esc(race_name(u.race))) or ""))
+  local ln = legend_name(u)
+  if ln then add(G.col("legend", "★ Легенда армии: " .. esc(ln))) end
+  if u.canrecruit then add("Ведёт армию в бой.") end
+  local okd, slots = false, nil
+  if bfw.doll_items then okd, slots = pcall(bfw.doll_items, u) end
+  if okd and type(slots) == "table" then
+    local rows = { { "mastery", "Мастерство" }, { "relic", "Реликвия" }, { "trophy", "Трофей" }, { "medal", "Орден" },
+      { "title", "Титул" }, { "lesson", "Выучка" } }
+    for _, r in ipairs(rows) do
+      local t = names(slots[r[1]])
+      if t ~= "" then add(G.col("gold", r[2] .. ":") .. " " .. t) end
+    end
+  else
+    local tl = titles(u)
+    if #tl > 0 then add(G.col("gold", "Отличия:") .. " " .. esc(table.concat(tl, ", "))) end
+  end
+  local dl = deeds(u)
+  if #dl > 0 then
+    add("")
+    for _, l in ipairs(dl) do add(G.col("note", "• " .. l)) end   -- chronicle text is already escaped
+  end
+  if #L == 0 then L[1] = G.col("note", "Ни мастерства, ни реликвий пока нет.") end
+  return head, table.concat(L, "\n")
+end
+
+function bfw.hall_pick_wml(cands, G)
+  local S = G.SIZES
+  local tiles = {}
+  for i, u in ipairs(cands) do
+    local legend = u.variables.bfw_legend ~= nil
+    local nm = u.name and tostring(u.name) ~= "" and tostring(u.name) or type_name(u)
+    tiles[#tiles + 1] = T.toggle_panel { id = "pk_" .. i, definition = legend and "bfw_card_gold" or "bfw_card", G.vbox {
+      { w = G.image(nil, cand_portrait(u), "bfw_hero"), o = { align = "center", b = 6 } },
+      { w = G.label(nil, "<b>" .. G.col("gold", esc(G.cut(nm, 13))) .. "</b>", "bfw_body"), o = { border = "left,right", b = 8 } },
+      { w = G.label(nil, esc(G.cut(type_name(u), 18)), "bfw_note"), o = { border = "left,right", b = 8 } },
+      { w = G.label("pk_" .. i .. "_s", "ур. " .. u.level .. (legend and " ★" or ""), "bfw_title"), o = { border = "left,right,bottom", b = 8 } } } }
+  end
+  local rows = {}
+  for i = 1, #tiles, PK_COLS do
+    local r = {}
+    for j = i, i + PK_COLS - 1 do r[#r + 1] = G.column(tiles[j] or G.spacer(), { b = 3, valign = "top" }) end
+    rows[#rows + 1] = T.row(r)
+  end
+  local head = G.hbox {
+    { w = G.image(nil, G.icon("hall"), "bfw_icon64"), o = { b = 6 } },
+    { w = G.vbox { { w = G.label(nil, "Чертог героев", "bfw_h1"), o = { border = "left,right", b = 6 } },
+      { w = G.label(nil, "Поход окончен. Кого из героев навсегда запомнит Чертог? Отметьте до трёх: нажмите на героя, затем «Вписать» или «Убрать».",
+        "bfw_note", { wrap = true }), o = { h = true, border = "left,right", b = 6 } } }, o = { h = true, grow = 1 } },
+    { w = G.chip("pk_count", "0 из " .. MAX_PICK), o = { b = 6 } } }
+  local details = G.panel("bfw_frame_vet", G.vbox {
+    { w = G.hbox {
+      { w = G.image("pk_img", cand_portrait(cands[1]), "bfw_hero"), o = { b = 8, valign = "top" } },
+      { w = G.vbox {
+        { w = G.label("pk_name", " ", "bfw_h2", { wrap = true }), o = { h = true, border = "right,top", b = 8 } },
+        { w = G.label("pk_head", " ", "bfw_body", { wrap = true }), o = { h = true, border = "right,top", b = 8 } } }, o = { h = true, grow = 1, valign = "top" } } },
+      o = { h = true } },
+    { w = T.scroll_label { id = "pk_text", definition = "default", use_markup = true, wrap = true,
+        vertical_scrollbar_mode = "auto", horizontal_scrollbar_mode = "never", label = " " }, o = { h = true, v = true, b = 10 }, rgrow = 1 },
+    { w = G.btn("pk_mark", "✓ Вписать"), o = { h = true, b = 8 } },
+    { w = G.spacer(S.details_w - 16, 1) } })
+  local body = G.hbox {
+    { w = G.scroll("pk_scroll", T.grid(rows)), o = { h = true, v = true, grow = 1 } },
+    -- fixed width (size_lock, height from the row, as «Боец»): the text never widens it, the tiles never jump
+    { w = G.lock(S.details_w, 0, details), o = { v = true, border = "left", b = 8 } } }
+  local foot = G.hbox {
+    { w = G.btn("pk_skip", "Не записывать"), o = { b = 4 } },
+    { w = G.spacer(), o = { grow = 1, h = true } },
+    { w = G.btn("pk_write", "Записать", "bfw_primary"), o = { b = 4 } } }
+  local w = G.window(G.vbox {
+    { w = head, o = { h = true, b = 4 } },
+    { w = body, o = { h = true, v = true, b = 4 }, rgrow = 1 },
+    { w = foot, o = { h = true, b = 4 } } })
+  return w
+end
+
+-- preshow: res.marks = { [i] = true }, res.order = { i, ... }, res.act = "write" / "skip"
+function bfw.hall_pick_preshow(dialog, ctx, cands, res, G)
+  res.shown = true
+  local cur
+  local function refresh()
+    local n = #res.order
+    dialog.pk_count.marked_up_text = n .. " из " .. MAX_PICK
+    dialog.pk_write.label = n > 0 and ("Записать (" .. n .. ")") or "Записать"
+    dialog.pk_write.enabled = n > 0
+    for i, u in ipairs(cands) do
+      dialog["pk_" .. i .. "_s"].marked_up_text = (res.marks[i] and G.col("up", "✓ ") or "") .. "ур. " .. u.level
+        .. (u.variables.bfw_legend and " ★" or "")
+    end
+    if cur then
+      local m = res.marks[cur]
+      dialog.pk_mark.label = m and "✕ Убрать" or (n >= MAX_PICK and "Уже трое" or "✓ Вписать")
+      dialog.pk_mark.enabled = m or n < MAX_PICK
+    end
+  end
+  local function show(i)
+    cur = i
+    for j = 1, #cands do dialog["pk_" .. j].selected = (j == i) end
+    local u = cands[i]
+    dialog.pk_img.label = cand_portrait(u)
+    dialog.pk_name.marked_up_text = "<b>" .. esc(uname_raw(u)) .. "</b>"
+    local head, body = cand_details(u, G)
+    dialog.pk_head.marked_up_text = head
+    dialog.pk_text.marked_up_text = body
+    refresh()
+  end
+  for i = 1, #cands do G.on(ctx, "pk_" .. i, function() show(i) end) end
+  G.on(ctx, "pk_mark", function()
+    if not cur then return end
+    if res.marks[cur] then
+      res.marks[cur] = nil
+      for k = #res.order, 1, -1 do if res.order[k] == cur then table.remove(res.order, k) end end
+    elseif #res.order < MAX_PICK then
+      res.marks[cur] = true
+      res.order[#res.order + 1] = cur
+    end
+    refresh()
+  end)
+  G.on(ctx, "pk_write", function() if #res.order > 0 then res.act = "write" G.close(ctx) end end)
+  G.on(ctx, "pk_skip", function() res.act = "skip" G.close(ctx) end)
+  show(1)
+end
+
+-- the window; returns the chosen units, {} (skip), or nil = no window (the caller takes the [message] list)
+local function pick_window(cands)
+  local G = bfw.gui
+  if not (G and G.show) or G.MSG_ONLY or not (gui and gui.show_dialog) then return nil end
+  local marks, order = {}, {}
+  for i = 1, math.min(MAX_PICK, #cands) do marks[i] = true order[#order + 1] = i end
+  for _ = 1, 3 do
+    local res = wesnoth.sync.evaluate_single(function()
+      local r = { marks = {}, order = {} }
+      for i in pairs(marks) do r.marks[i] = true end
+      for k, i in ipairs(order) do r.order[k] = i end
+      local ok, err = G.show(bfw.hall_pick_wml(cands, G), function(dialog, ctx) bfw.hall_pick_preshow(dialog, ctx, cands, r, G) end)
+      if not ok then
+        G.failed("Чертог героев", err)
+        return { act = "fallback" }
+      end
+      if not r.shown then return { act = "fallback" } end   -- a headless engine returns without building the window
+      local l = {}
+      for _, i in ipairs(r.order) do l[#l + 1] = tostring(i) end
+      return { act = r.act or "none", picks = table.concat(l, ",") }
+    end)
+    res = res or { act = "none" }
+    if res.act == "fallback" then return nil end
+    if res.act == "skip" then return {} end
+    -- keep what was marked for a reopened window
+    marks, order = {}, {}
+    for x in tostring(res.picks or ""):gmatch("%d+") do
+      local i = tonumber(x)
+      if cands[i] and not marks[i] and #order < MAX_PICK then marks[i] = true order[#order + 1] = i end
+    end
+    if res.act == "write" then
+      local out = {}
+      for _, i in ipairs(order) do out[#out + 1] = cands[i] end
+      return out
+    end
+  end
+  return {}
+end
+bfw.hall_pick_window = pick_window
+
 -- opts.pick = list of unit ids (no dialog: tests); returns number of heroes written (0: skipped or failed)
 function bfw.hall_offer(opts)
   opts = opts or {}
@@ -284,7 +486,8 @@ function bfw.hall_offer(opts)
       if u and #chosen < MAX_PICK then chosen[#chosen + 1] = u end
     end
   else
-    chosen = pick_dialog(cands)
+    chosen = pick_window(cands)
+    if chosen == nil then chosen = pick_dialog(cands) end
   end
   if #chosen == 0 then return 0 end
   local heroes = {}

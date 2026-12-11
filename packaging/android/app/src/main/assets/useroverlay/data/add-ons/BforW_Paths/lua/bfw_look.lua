@@ -445,7 +445,34 @@ end
 function bfw.lvl_advance()
   local c = wesnoth.current.event_context
   local u = c.x1 and wesnoth.units.get(c.x1, c.y1)
-  if u then u.variables.bfw_lvfrom = u.type end
+  if u then
+    u.variables.bfw_lvfrom = u.type
+    u.variables.advance_portrait = nil   -- the advancement window has been answered (bfw.adv_portrait)
+  end
+end
+
+-- pre advance (event bfw_adv_portrait, priority -100: after every handler that adds options, incl. the hidden L3 of
+-- bfw_hb_offer and the legend offer): the portrait each option will really wear, for the engine's advancement window.
+-- Android fork, src/gui/dialogs/unit_advance.cpp: the window shows each option's own portrait (gender, custom
+-- portrait); an option that would show its type's portrait takes [advance_portrait] type= image= from the unit's
+-- variables instead. Here: the veteran portrait of a level-3 option the veteran look will switch on for
+-- (bfw.vet_wanted after the level-up; a woman without her own veteran portrait keeps her normal one). Display only.
+function bfw.adv_portrait()
+  local c = wesnoth.current.event_context
+  local u = c.x1 and wesnoth.units.get(c.x1, c.y1)
+  if not u then return end
+  local list = {}
+  for _, t in ipairs(u.advances_to) do
+    local v, ut = VET[t], wesnoth.unit_types[t]
+    if v and ut and ut.level >= 3 then
+      local p
+      if u.gender == "female" then p = v.f and v.fp else p = v.m and v.mp end
+      if p and p ~= "" then list[#list + 1] = { type = t, image = p } end
+    end
+  end
+  u.variables.advance_portrait = nil
+  -- one [advance_portrait] child per option (a unit variable takes a WML table or a scalar, not an array: by index)
+  for i, x in ipairs(list) do u.variables["advance_portrait[" .. (i - 1) .. "]"] = x end
 end
 
 -- post advance (level-up, mastery, hidden branch, «Задатки»): the moment for a mastery, then the look.
