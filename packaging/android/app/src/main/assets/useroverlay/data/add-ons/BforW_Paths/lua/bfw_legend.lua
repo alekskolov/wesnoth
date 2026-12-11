@@ -46,7 +46,7 @@ local function yes(v) return v == true or v == "yes" end
 
 local HINTS = {
   { id = "bfw_hint_asc", title = "Вознесение",
-    text = "Ветеран третьего уровня, освоивший несколько мастерств, может стать легендой армии (четвёртый уровень). Вознесение предлагается при повышении вместе с обычными бонусами: отказаться — значит выбрать обычный бонус, предложение вернётся при следующем.\n\nЛегендам армии нужно всё больше мастерства: первой — два, следующим двум — три, потом двум — четыре, потом пять… (в коротких кампаниях на одно меньше, но не меньше двух). Легенды появляются не раньше, чем пройдено 40% боёв кампании. Павшая легенда облегчает путь следующей. Одинаковых легенд в армии не бывает.",
+    text = "Ветеран третьего уровня, освоивший несколько мастерств, может стать легендой армии (четвёртый уровень). Вознесение предлагается при повышении вместе с обычными бонусами: отказаться — значит выбрать обычный бонус, предложение вернётся при следующем.\n\nЛегендам армии нужно всё больше мастерства: первой — два, следующим двум — три, потом двум — четыре, потом пять… (в коротких кампаниях следующим легендам нужно меньше, но не меньше двух). Легенды появляются не раньше, чем пройдено 40% боёв кампании. В коротких кампаниях и опыта на мастерство нужно меньше: полоска опыта последнего уровня короче. Павшая легенда облегчает путь следующей. Одинаковых легенд в армии не бывает.",
     more = { title = "Легенды",
       text = "Легенда сохраняет отличия (сама легенда отличие не занимает) и сразу получает первый бонус легенды по своему пути: «Славу» или «Плоть». Её содержание — 4 золотых за ход, у верных бойцов — без содержания.\n\nГерои сюжета, которых нельзя переименовать, получают «мантию легенды»: тип, уровень и содержание остаются прежними, а боец становится сильнее (+8 ЗД, +10% к урону и одна способность легенды)." } },
   { id = "bfw_hint_asc_full", title = "Вознесение: путь занят",
@@ -163,15 +163,35 @@ local function record()
   return type(r) == "table" and r or {}
 end
 
+-- ===================================================================
+-- balance r12: campaign pace. Short campaigns (TB 4 battles, PaP 5, TSG 6, TDG 7) reach the same milestones as long
+-- ones: pace = clamp(PACE_REF / bfw_campaign_len, 1, PACE_MAX). Campaigns of PACE_REF battles or more, and campaigns
+-- of unknown length (no generated bfw_campaign_len), have pace 1: every rule exactly as in r11.
+-- Read by: hidden-branch needs (bfw_hidden.lua need_of), the AMLA bar discount (bfw.pace_xp_sync below), the legend
+-- curve (bfw.asc_need), «Удача!» (bfw_random.lua luck_p).
+-- Only the campaign's stated length counts (gen.py campaign_len_events), never battles fought, the XP the army got or
+-- its size: reloads, retries, fighters carried over (TDG Part II: recomputed at every prestart) and replays of a short
+-- campaign gain nothing beyond that campaign.
+-- ===================================================================
+bfw.PACE_REF = 12
+bfw.PACE_MAX = 3
+function bfw.pace()
+  local len = tonumber(wml.variables.bfw_campaign_len)
+  if not len or len <= 0 then return 1 end
+  return math.max(1, math.min(bfw.PACE_MAX, bfw.PACE_REF / len))
+end
+
 -- mastery picks the next legend needs (balance r11 curve): 2, 3, 3, 4, 4, 5 … = 2 + floor((L + 1) / 2), L = living
--- legends + half the fallen ones (a fallen legend leaves the living count: half a legend stays on the books); short
--- campaigns −1, min 2. (r10 was 3 + floor(L / 2): real-engine HttT runs ended with 0–1 legends.)
+-- legends + half the fallen ones (a fallen legend leaves the living count: half a legend stays on the books).
+-- (r10 was 3 + floor(L / 2): real-engine HttT runs ended with 0–1 legends.)
+-- r12: minus round(pace − 1) (TDG/Liberty/TSG −1, PaP/TB −2), min 2: the first legend always takes two masteries (it
+-- comes sooner in a short campaign through the shorter AMLA bars, bfw.pace_xp_sync), the later ones flatten.
+-- Replaces r11's bfw_short_campaign −1 (a fixed list of four campaigns that missed TB).
 function bfw.asc_need(living)
   if living == nil then living = #army_legends() end
   local fallen = tonumber(record().fallen) or 0
   local l = living + math.floor(fallen / 2)
-  local need = 2 + math.floor((l + 1) / 2)
-  if yes(wml.variables.bfw_short_campaign) then need = need - 1 end
+  local need = 2 + math.floor((l + 1) / 2) - math.floor(bfw.pace() - 1 + 0.5)
   return math.max(need, 2)
 end
 
@@ -188,6 +208,58 @@ local function asc_early()
   local first = bfw.asc_gate()
   if not first then return false end
   return (tonumber(wml.variables.bfw_scn_count) or 0) + 1 < first
+end
+
+-- ===================================================================
+-- balance r12: the AMLA bar discount of a paced campaign. A player fighter with nothing left to advance to (level 3,
+-- dead-end level 2, legends) carries object bfw_pace_xp: max_experience −pct% (pct = 1 − max(PACE_XP_MIN, pace^−
+-- PACE_XP_EXP); TB −42%, PaP −35%, TSG −29%, TDG −24%, pace 1: no object). duration=scenario: the engine drops it at
+-- the scenario's end, prestart puts it back from the current campaign's pace, so it never travels between campaigns
+-- (TDG Part II, a stored fighter) at the wrong size. Multiplies with the +10% of every mastery pick (engine percent
+-- effects are multiplicative), so the whole bar ladder shrinks by the same factor.
+-- ===================================================================
+bfw.PACE_XP_EXP = 0.5
+bfw.PACE_XP_MIN = 0.55
+local PACE_XP_ID = "bfw_pace_xp"
+function bfw.pace_xp_pct(p)
+  p = p or bfw.pace()
+  if p <= 1 then return 0 end
+  return math.floor(100 * (1 - math.max(bfw.PACE_XP_MIN, p ^ (-bfw.PACE_XP_EXP))) + 0.5)
+end
+local function pace_xp_obj(u)
+  local mods = wml.get_child(u.__cfg, "modifications")
+  for o in wml.child_range(mods or {}, "object") do
+    if o.id == PACE_XP_ID then return o end
+  end
+  return nil
+end
+function bfw.pace_xp_sync(u)
+  if not u or not u.valid then return end
+  local pct = 0
+  if player_side(u.side) and #u.advances_to == 0 and not (bfw.outsider and bfw.outsider(u)) then pct = bfw.pace_xp_pct() end
+  local o = pace_xp_obj(u)
+  if (o and tonumber(o.bfw_pct) or 0) == pct then return end
+  if o then wesnoth.units.remove_modifications(u, { id = PACE_XP_ID }, "object") end
+  if pct > 0 then
+    wesnoth.units.add_modification(u, "object", { id = PACE_XP_ID, bfw_pct = pct, duration = "scenario", silent = true,
+      T.effect { apply_to = "max_experience", increase = tostring(-pct) .. "%" } })
+  end
+end
+function bfw.pace_xp_all()
+  for _, s in ipairs(wesnoth.sides) do
+    if player_side(s.side) then
+      for _, u in ipairs(wesnoth.units.find_on_map { side = s.side }) do bfw.pace_xp_sync(u) end
+      for _, u in ipairs(wesnoth.units.find_on_recall { side = s.side }) do bfw.pace_xp_sync(u) end
+    end
+  end
+end
+do
+  local _pre = bfw.on_prestart
+  function bfw.on_prestart()
+    if _pre then _pre() end
+    local ok, err = pcall(bfw.pace_xp_all)
+    if not ok then pcall(wesnoth.log, "error", "BforW pace: " .. tostring(err), true) end
+  end
 end
 
 -- free forms for u: list of form slugs, or nil + reason ("full" = both forms of the path are taken)
@@ -369,10 +441,8 @@ local LINES = {
 }
 
 local function announce(u, form)
-  sfx("magic-holy-1.ogg")
-  local have = false
-  pcall(function() have = filesystem.have_file("~add-ons/BforW_Paths/sounds/bfw/legend.ogg") end)
-  if have then sfx("bfw/legend.ogg") end
+  -- the sound comes with the legend moment (bfw_look.lua bfw.MOMENT_SFX.legend); off the map: the sound alone
+  if u.valid ~= "map" and bfw.moment_sfx then bfw.moment_sfx("legend") end
   local x, y, halo_ok = u.x, u.y, false
   if u.valid == "map" then
     -- Codex legend-ascension pillar (bfw_look.lua bfw.moment), then a beam of light on the hex while the fighter
@@ -477,6 +547,9 @@ function bfw.on_post_advance()
   local u = c.x1 and wesnoth.units.get(c.x1, c.y1)
   if _post then _post() end
   if u and u.valid then bfw.asc_post(u) end
+  -- r12: a fighter who just reached his last level (or a legend) gets the paced AMLA bar at once
+  u = c.x1 and wesnoth.units.get(c.x1, c.y1)
+  if u and u.valid then pcall(bfw.pace_xp_sync, u) end
 end
 
 -- ===================================================================

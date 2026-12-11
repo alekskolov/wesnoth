@@ -52,6 +52,30 @@ local function no_battle()
   return #wesnoth.units.find_on_map { T.filter_side { T.enemy_of { side = 1 } } } == 0
 end
 
+-- r12: is this the campaign's last battle? No next scenario, or the next one is a side-less final story page
+-- (BFW_FINAL_EPILOGUES, generated: PaP 06_Epilogue, WoF 12_Epilogue — no victory event fires there, so the saga,
+-- the Чертог and the memory would never come)
+function bfw.is_last_battle()
+  local ok, nxt = pcall(function() return tostring(wesnoth.scenario.next or "") end)
+  if not ok then return false end
+  if nxt == "" or nxt == "null" then return true end
+  return (BFW_FINAL_EPILOGUES or {})[nxt] == true
+end
+
+-- balance r12 (campaign pace, bfw.pace in bfw_legend.lua; loaded later, read at call time):
+-- glory per won battle: 5 in a paced campaign (pace >= 1.5: TB, DoD, PaP, TSG, Liberty, TDG), 3 otherwise
+-- (r11: a fixed list of four campaigns that missed TB and DoD)
+function bfw.victory_glory()
+  return (bfw.pace and bfw.pace() >= 1.5) and 5 or 3
+end
+-- a per-carrier threshold (relic / trophy / heirloom awakening) in this campaign: round(n / pace^0.5), min 1, the same
+-- scaling as the hidden-branch needs (bfw_hidden.lua need_of)
+function bfw.pace_need(n)
+  local p = bfw.pace and bfw.pace() or 1
+  if p <= 1 then return n end
+  return math.max(1, math.floor(n / p ^ (bfw.HB_PACE_EXP or 0.5) + 0.5))
+end
+
 -- number of the current battle: battles won so far + 1 (bfw_scn_count is raised at a fought victory)
 local function battle_no()
   return (tonumber(wml.variables.bfw_scn_count) or 0) + 1
@@ -127,7 +151,7 @@ local HINTS = {
   { id = "bfw_hint_rescap", title = "Предел стойкости",
     text = "Прибавки к сопротивлениям от черт, наград, вещей, шрамов и путей развития складываются, но не больше чем на +25% к природной стойкости бойца и не выше 70%. Лишнее не действует. Что срезано, видно в окне «Боец» → «Характеристики» → строка сопротивления.\n\nВременные эффекты (заклинания, приказы и прочее до конца хода или боя) и вещи из лавки WesMart в этот предел не входят." },
   { id = "bfw_hint_awaken", title = "Пробуждение вещей",
-    text = "Реликвия, трофей или наследие пробуждается и становится немного сильнее. Обычно для этого владельцу нужно сразить 8 врагов, но у многих вещей своё условие: оно написано в описании вещи («Пробуждение: …»)." },
+    text = "Реликвия, трофей или наследие пробуждается и становится немного сильнее. Обычно для этого владельцу нужно сразить 8 врагов, но у многих вещей своё условие: оно написано в описании вещи («Пробуждение: …»). В коротких кампаниях условия мягче." },
   { id = "bfw_hint_threat", title = "Сила врага",
     text = "Чем больше славы принесли армии победы и лавры и чем больше у вас бойцов 3-го уровня, тем серьёзнее враг: у него появляются бывалые бойцы, чаще выходят чемпионы, командиры держат военный совет, а казна чуть богаче.\n\nТекущая сила врага (0–8) и что она даёт — в «Штаб → Испытание». Там же можно сделать походы легче или тяжелее." },
 }
@@ -197,6 +221,8 @@ function bfw_uname(u)
 end
 
 local function sfx(name) pcall(wesnoth.audio.play, name) end
+-- a moment's sound without its effect (bfw_look.lua bfw.MOMENT_SFX: the one table)
+local function msfx(name) if bfw.moment_sfx then bfw.moment_sfx(name) end end
 -- event handlers that change nothing irreversible keep the action undoable
 local function undo_api(name)
   local x = wesnoth.experimental and wesnoth.experimental.game_events
@@ -513,7 +539,7 @@ TROPHIES = {
 }
 
 -- content C1: trophies II (lua/bfw_more_data.lua): kin trophies (fam), awakening after 4 kills of that kin
-for _, t in ipairs(TROPHIES) do t.description = t.description .. "\n\nПробуждение: сразить 8 врагов." end
+for _, t in ipairs(TROPHIES) do t.description = t.description .. "\n\nПробуждение: сразить 8 врагов (в коротких кампаниях меньше)." end
 if BFW_MORE and BFW_MORE.trophies then
   for _, t in ipairs(BFW_MORE.trophies) do
     local x = {}
@@ -581,7 +607,6 @@ local function give_title(u, race)
   local cfg, name = bfw.title_trait(race)
   wesnoth.units.add_modification(u, "trait", cfg)
   flash(u)
-  sfx("fanfare-short.wav")
   bfw.chron_v("title", u, { x = name })
   bfw.glory(1)
   u.variables.bfw_titles = (u.variables.bfw_titles or 0) + 1
@@ -1143,7 +1168,6 @@ function bfw.on_capture()
   end
   wml.variables.bfw_relics_taken = taken .. "," .. r.id
   give_relic(u, r)
-  sfx("bfw/relic.ogg")
   if bfw.chron_v then bfw.chron_v("relic", u, { x = r.name }) else bfw.chron(bfw_uname(u) .. " находит реликвию «" .. r.name .. "».") end
   if bfw.moment then bfw.moment(u, "relic") end
   if bfw.say then bfw.say(bfw_uname(u) .. " находит реликвию «" .. r.name .. "».", "#80c0ff") end
@@ -1470,6 +1494,7 @@ function bfw.road_decision()
     labels[#labels + 1] = { label = l or o, description = rest }
   end
   local text = type(d.text) == "function" and d.text(side) or d.text
+  msfx("road")
   local i = gui.get_user_choice({ speaker = "narrator", image = bfw.gui and bfw.gui.icon("road") or "items/flower4.png",
     caption = "В пути — " .. d.caption, message = text }, labels)
   d.apply(side, i)
@@ -1781,7 +1806,7 @@ bfw._road = {
     wml.variables.bfw_relics_taken = (wml.variables.bfw_relics_taken or "") .. "," .. r.id
     give_relic(best, r)
     bfw.mark_gear(best)
-    sfx("bfw/relic.ogg")
+    msfx("relic")
     if bfw.chron_v then bfw.chron_v("relic", best, { x = r.name }) end
     wesnoth.wml_actions.message { speaker = "narrator", image = popup_image(r.image, r.id), caption = "Реликвия — " .. r.name,
       message = (msg or "") .. " Её получает боец по имени " .. bfw_uname(best) .. ".\n\n" .. r.description .. bfw.gear_tail() }
@@ -1804,7 +1829,7 @@ function bfw.road_decision()
     local pb = wml.variables.bfw_pending_bandits
     if pb and battle_no() >= pb and bandits_return(1) then
       wml.variables.bfw_pending_bandits = nil
-      sfx("fanfare-short.wav")
+      msfx("road")
       narr("Старые знакомые", "Отпущенные когда-то разбойники вернулись помочь. После боя они уйдут.")
     end
   end
@@ -2340,7 +2365,7 @@ function bfw.on_victory()
   end
   _victory()
   if player_side(1) then
-    bfw.glory(wml.variables.bfw_short_campaign and 5 or 3, true)
+    bfw.glory(bfw.victory_glory(), true)
     if not wml.variables.bfw_glory_told then
       wml.variables.bfw_glory_told = true
       bfw.chron("Победа приносит армии славу. Всего славы: " .. (wml.variables.bfw_glory or 0) .. " (её тратят в штабе — долгое нажатие на лидера → «Штаб»).")
@@ -2365,7 +2390,7 @@ function bfw.show_chronicle(with_saga)
   for _, p in ipairs(wml.array_access.get("bfw_chron_list")) do pages[#pages + 1] = { title = p.title, text = p.text } end
   local cur = wml.variables.bfw_chron_scn or ""
   if cur ~= "" then pages[#pages + 1] = { title = "Этот бой", text = cur } end
-  sfx("bfw/chronicle.ogg")
+  msfx("chronicle")
   if #pages == 0 and not with_saga then
     wesnoth.wml_actions.message { speaker = "narrator", image = "items/book3.png", caption = "Летопись отряда",
       message = "Пока летописцу нечего записать. Сражайтесь — и о ваших бойцах сложат истории." }
@@ -2653,7 +2678,7 @@ function reserves()
     end
   end
   if placed == 0 then return false end
-  sfx("fanfare-short.wav")
+  msfx("reserves")
   return true
 end
 
@@ -2711,7 +2736,7 @@ function bfw.council_buy(id)
       wml.variables.bfw_glory = glory - n.cost
       wml.variables.bfw_council = (wml.variables.bfw_council or ",") .. n.id .. ","
       bfw.apply_army_all()
-      sfx("fanfare-short.wav")
+      msfx("council")
       bfw.chron("Военный совет принимает доктрину «" .. n.name .. "».")
       if bfw.ord_sync then bfw.ord_sync() end
       return true
@@ -2816,7 +2841,7 @@ function bfw.council()
         wml.variables.bfw_glory = glory - a.node.cost
         wml.variables.bfw_council = (wml.variables.bfw_council or ",") .. a.node.id .. ","
         bfw.apply_army_all()
-        sfx("fanfare-short.wav")
+        msfx("council")
         bfw.chron("Военный совет принимает доктрину «" .. a.node.name .. "».")
       end
     else
@@ -3164,7 +3189,7 @@ function bfw.relic_awaken(k, id)
   if full then k.moves = k.max_moves end
   rescap(k)
   flash(k)
-  sfx("bfw/relic.ogg")
+  msfx("relic_awake")
   label(k, "реликвия пробудилась!", "#80c0ff")
   hint_once("bfw_hint_awaken", k)
   if bfw.chron_v then bfw.chron_v("relic_awake", k, { x = RELIC_BY_ID[id].name })
@@ -3178,7 +3203,7 @@ local function relic_kill(k)
   local key = "bfw_rk_" .. id
   local n = (k.variables[key] or 0) + 1
   k.variables[key] = n
-  if n < (base and base.wake and base.wake.n or 8) then return end
+  if n < bfw.pace_need(base and base.wake and base.wake.n or 8) then return end
   bfw.relic_awaken(k, id)
 end
 -- content C1: the other awakening conditions (counters of lua/bfw_hidden.lua minus the baseline at pickup, or
@@ -3195,7 +3220,7 @@ function bfw.relic_wake_check(u)
   else
     v = (bfw.hb_val and bfw.hb_val(u, wk.c) or tonumber(u.variables[wk.c]) or 0) - (tonumber(u.variables.bfw_rwb) or 0)
   end
-  if v >= wk.n then bfw.relic_awaken(u, id) end
+  if v >= bfw.pace_need(wk.n) then bfw.relic_awaken(u, id) end
 end
 
 -- a relic carried by a slain champion goes to the killer (or a neighbour of his without a relic)
@@ -3224,7 +3249,7 @@ local function champ_relic_drop(k, rid)
   wml.variables.bfw_relics_taken = taken .. "," .. rid
   give_relic(who, r)
   bfw.mark_gear(who)
-  sfx("bfw/relic.ogg")
+  msfx("relic")
   bfw.chron(bfw_uname(who) .. " забирает у павшего чемпиона реликвию «" .. r.name .. "».")
   wesnoth.wml_actions.message { speaker = "narrator", image = popup_image(r.image, r.id), caption = r.name,
     message = "При вражеском чемпионе была реликвия. Теперь она у бойца по имени " .. bfw_uname(who) .. ".\n\n" .. r.description
@@ -3313,7 +3338,7 @@ function bfw.banner()
     label(u, "знамя!", "#ffd080")
     n = n + 1
   end
-  sfx("fanfare-short.wav")
+  msfx("banner")
   bfw.chron("Лидер поднимает знамя.")
   return n > 0
 end
@@ -3423,7 +3448,7 @@ bfw.THREAT_DIV = 16
 local function threat_glory()
   local tg = tonumber(wml.variables.bfw_threat_glory)
   if tg then return math.floor(tg) end
-  local per = wml.variables.bfw_short_campaign and 5 or 3
+  local per = bfw.victory_glory()
   return math.min(math.floor(tonumber(wml.variables.bfw_glory_total) or 0), (tonumber(wml.variables.bfw_scn_count) or 0) * (per + 1))
 end
 
@@ -4958,7 +4983,6 @@ end
 
 -- last: the final battle's chronicle page { title, text } (bfw.on_victory), shown at the top of the final saga
 function bfw.saga(final, last)
-  sfx("bfw/chronicle.ogg")
   sfx("bfw/saga.ogg")
   wesnoth.wml_actions.message { speaker = "narrator", image = "items/book5.png", caption = "Сага отряда", message = bfw.saga_text(final, last) }
 end
@@ -5024,8 +5048,7 @@ function bfw.on_victory()
     rivals_end()
   end
   wml.variables.bfw_duel = nil
-  local ok, nxt = pcall(function() return tostring(wesnoth.scenario.next or "") end)
-  local last = ok and (nxt == "" or nxt == "null") and player_side(1) and not wml.variables.bfw_saga_done
+  local last = bfw.is_last_battle() and player_side(1) and not wml.variables.bfw_saga_done
   -- one window at the end of the campaign: the saga, with the last battle's chronicle in it
   bfw.chron_hold, bfw.chron_held = last or nil, nil
   local okv, err = pcall(_vic2)
@@ -5343,7 +5366,7 @@ local function rebuild(u, id, cfg)
   u.moves = full and u.max_moves or math.min(moves, u.max_moves)
   rescap(u)
   flash(u)
-  sfx("bfw/relic.ogg")
+  msfx("relic_awake")
 end
 
 local function gear_awaken_kill(k, dead)
@@ -5358,7 +5381,7 @@ local function gear_awaken_kill(k, dead)
     local key = t.fam and "bfw_tfk" or "bfw_tk"
     local n = (tonumber(v[key]) or 0) + 1
     v[key] = n
-    if n >= (t.fam and 4 or AWAKE_KILLS) then
+    if n >= bfw.pace_need(t.fam and 4 or AWAKE_KILLS) then
       v.bfw_trophy_awake = true
       rebuild(k, tid, trophy_cfg(t, true))
       label(k, "трофей пробудился!", "#80c0ff")
@@ -5373,7 +5396,7 @@ local function gear_awaken_kill(k, dead)
     local key = "bfw_rk_" .. hid
     local n = (tonumber(v[key]) or 0) + 1
     v[key] = n
-    if n >= AWAKE_KILLS then
+    if n >= bfw.pace_need(AWAKE_KILLS) then
       wml.variables["bfw_awake_" .. hid] = true
       local r = bfw.relic_def(hid)
       rebuild(k, hid, relic_object(r))

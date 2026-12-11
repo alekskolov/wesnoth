@@ -296,7 +296,15 @@ end
 -- ===================================================================
 -- «Удача!»
 -- ===================================================================
-local function luck_p(base, step, cap, misses) return math.min(cap, base + step * (tonumber(misses) or 0)) end
+-- balance r12: the odds per level-up do not depend on the campaign's length (real-engine r12, ×2 XP: «Удача!» on 5.7% of
+-- TB level-ups, 5.6% in PaP, 8.6% in HttT; the model gives 5–6% everywhere). A short campaign only has more level-ups
+-- per battle. RA_PACE_EXP > 0 scales the odds by pace^−exp in short campaigns (bfw.pace, bfw_legend.lua); off.
+bfw.RA_PACE_EXP = bfw.RA_PACE_EXP or 0
+local function luck_p(base, step, cap, misses)
+  local x = math.min(cap, base + step * (tonumber(misses) or 0))
+  if bfw.RA_PACE_EXP > 0 and bfw.pace then x = x * bfw.pace() ^ (-bfw.RA_PACE_EXP) end
+  return x
+end
 local function limited(u) return has_object(u, "bfw_advancement_limiter") or has_object(u, "advancement_limiter") end
 
 -- a peer class at a type change: list of candidate types (may be empty)

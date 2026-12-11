@@ -304,13 +304,12 @@ function bfw.hall_offer(opts)
   return #heroes
 end
 
--- final victory of a campaign (same test as the final saga in bfw.lua: no next scenario); TDG Part I is not the end
+-- final victory of a campaign (same test as the final saga in bfw.lua: bfw.is_last_battle); TDG Part I is not the end
 function bfw.hall_is_final()
   if not player_side(1) then return false end
   local okt, typ = pcall(function() return wesnoth.scenario.type end)
   if okt and typ and typ ~= "scenario" then return false end
-  local ok, nxt = pcall(function() return tostring(wesnoth.scenario.next or "") end)
-  if not ok or not (nxt == "" or nxt == "null") then return false end
+  if not (bfw.is_last_battle and bfw.is_last_battle()) then return false end   -- r12: also before a side-less epilogue
   if bfw.is_tdg and bfw.is_tdg() and wesnoth.scenario.id == "06_Ring_of_Swords" then return false end
   return wml.variables.bfw_hall_done ~= bfw.hall_key()
 end
@@ -440,6 +439,14 @@ end
 local _pre = bfw.on_prestart
 function bfw.on_prestart()
   if _pre then _pre() end
+  -- r12 save protection: the mod version this campaign started with and the one now running (BFW_VERSION, generated
+  -- in bfw_xlink.lua; the same string as _info.cfg); a later migration can compare them
+  if BFW_VERSION then
+    if wml.variables.bfw_mod_version_first == nil then
+      wml.variables.bfw_mod_version_first = wml.variables.bfw_mod_version or BFW_VERSION
+    end
+    wml.variables.bfw_mod_version = BFW_VERSION
+  end
   if bfw.hq_mark and player_side(1) then
     local ok, new = pcall(function() return bfw.hall_n() > bfw.hall_seen() end)
     if ok then bfw.hq_mark("hall", new) end
@@ -496,5 +503,74 @@ do
   function bfw.on_prestart()
     if _preM then _preM() end
     if player_side(1) and not wml.variables.bfw_meta_last then pcall(bfw.meta_last, "road") end
+  end
+end
+
+-- ===================================================================
+-- r12: help memory between campaigns. The help topics a player has seen (campaign variables bfw_hint_* = true, set by
+-- bfw.hint_note and the layers' hint_once) live in global variable "help" of the same namespace (",id,id,"), so
+-- «Штаб → Справка» keeps them and their notes do not come again in the next campaign. Per-campaign stays per campaign:
+-- bfw_hint_told (the campaign's first big note), bfw_hint_unread (● marks of this campaign).
+-- Read once per campaign at prestart (synced); written at a won battle when something new was seen.
+-- ===================================================================
+local HVAR, HTMP = "help", "bfw_help_tmp"
+local HELP_SKIP = { bfw_hint_told = true, bfw_hint_unread = true }
+local function help_read()
+  local ok, err = pcall(wesnoth.wml_actions.get_global_variable,
+    { namespace = bfw.hall_ns(), from_global = HVAR, to_local = HTMP, side = 1 })
+  local v = ok and wml.variables[HTMP] or nil
+  wml.variables[HTMP] = nil
+  if not ok then log_err(err) end
+  return type(v) == "string" and v or ","
+end
+local function seen_now()
+  local out = {}
+  local okv, all = pcall(function() return wml.all_variables end)
+  if not okv or type(all) ~= "table" then return out end
+  for k, v in pairs(all) do
+    if type(k) == "string" and k:sub(1, 9) == "bfw_hint_" and not HELP_SKIP[k] and (v == true or v == "yes") then out[#out + 1] = k end
+  end
+  table.sort(out)
+  return out
+end
+function bfw.help_meta_load()
+  if not player_side(1) or wml.variables.bfw_help_meta then return end
+  local g = help_read()
+  wml.variables.bfw_help_meta = g
+  for id in g:gmatch("[^,]+") do
+    if id:sub(1, 9) == "bfw_hint_" and not HELP_SKIP[id] and not wml.variables[id] then wml.variables[id] = true end
+  end
+end
+function bfw.help_meta_save()
+  if not player_side(1) then return end
+  local g = tostring(wml.variables.bfw_help_meta or ",")
+  local add = false
+  for _, id in ipairs(seen_now()) do
+    if not g:find("," .. id .. ",", 1, true) then g = g .. id .. "," add = true end
+  end
+  if not add then return end
+  local cur = help_read()   -- another campaign may have added topics meanwhile
+  for id in cur:gmatch("[^,]+") do if not g:find("," .. id .. ",", 1, true) then g = g .. id .. "," end end
+  wml.variables[HTMP] = g
+  local ok, err = pcall(wesnoth.wml_actions.set_global_variable,
+    { namespace = bfw.hall_ns(), from_local = HTMP, to_global = HVAR, side = 1, immediate = true })
+  wml.variables[HTMP] = nil
+  if not ok then log_err(err) return end
+  wml.variables.bfw_help_meta = g
+end
+do
+  local _preH = bfw.on_prestart
+  function bfw.on_prestart()
+    if _preH then _preH() end
+    local ok, err = pcall(bfw.help_meta_load)
+    if not ok then log_err(err) end
+  end
+  local _vicH = bfw.on_victory
+  function bfw.on_victory()
+    local ok, err = true, nil
+    if _vicH then ok, err = pcall(_vicH) end
+    local okh, e2 = pcall(bfw.help_meta_save)
+    if not okh then log_err(e2) end
+    if not ok then error(err, 0) end
   end
 end

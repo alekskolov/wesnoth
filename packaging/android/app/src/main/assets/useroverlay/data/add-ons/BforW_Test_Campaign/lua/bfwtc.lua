@@ -562,18 +562,29 @@ end
 
 -- the Iron Lancers are the modification's own type: placed only when it is active (without it the scenario still
 -- loads, and turn 1 says to enable the modification)
-local LANCERS = { { "sr_lancer", "Ратмир", 3, 3 }, { "sr_vet", "Святогор", 2, 10 }, { "sr_plain", "Добрыня", 3, 10 } }
+-- r12: the veteran look comes with level 3 itself, so Ратмир is a level-2 Lancer (mainline, the normal look) whose
+-- one way up is the Iron Lancer (the other Lancer paths taken away by a showroom object): his fight ends in the
+-- veteran look without an advancement dialog. Святогор and Добрыня are Iron Lancers, both veterans now.
+local LANCERS = { { "sr_lancer", "Ратмир", 3, 3, "Lancer" }, { "sr_vet", "Святогор", 2, 10, "BFW Iron Lancer" },
+  { "sr_plain", "Добрыня", 3, 10, "BFW Iron Lancer" } }
 function X.sr_prestart()
   if wesnoth.unit_types["BFW Iron Lancer"] then
     for _, l in ipairs(LANCERS) do
       if not wesnoth.units.get(l[1]) then
-        wesnoth.units.to_map({ type = "BFW Iron Lancer", side = 1, id = l[1], name = l[2], gender = "male",
+        wesnoth.units.to_map({ type = l[5], side = 1, id = l[1], name = l[2], gender = "male",
           random_traits = false }, l[3], l[4])
       end
     end
+    local r = wesnoth.units.get("sr_lancer")
+    if r and r.type == "Lancer" and #r.advances_to > 1 then
+      local other = {}
+      for _, t in ipairs(r.advances_to) do if t ~= "BFW Iron Lancer" then other[#other + 1] = t end end
+      wesnoth.units.add_modification(r, "object", { id = "bfwtc_one_path", silent = true,
+        T.effect { apply_to = "remove_advancement", types = table.concat(other, ",") } })
+    end
   end
   if not G("bfw") then return end
-  -- Ратмир: one experience point short of his first mastery; the dummy above him dies at one hit
+  -- Ратмир: one experience point short of level 3 (the veteran look); the dummy above him dies at one hit
   local r = wesnoth.units.get("sr_lancer")
   if r then r.experience = r.max_experience - 1 end
   -- every dummy as placed (the hint list's «повторить шаг» puts back the ones that died)
@@ -673,7 +684,7 @@ end
 
 local STEPS = {
   { key = "vet", title = "Ветеран",
-    text = "Ратмиром (слева вверху) атакуйте манекен над ним и выберите мастерство.",
+    text = "Ратмиром (слева вверху) атакуйте манекен над ним: он дорастёт до 3-го уровня.",
     look = "Смотрите: вспышка, новый облик и строка вверху экрана.",
     done = function() local r = wesnoth.units.get("sr_lancer") return r ~= nil and r.variation == VET() end,
     again = function()

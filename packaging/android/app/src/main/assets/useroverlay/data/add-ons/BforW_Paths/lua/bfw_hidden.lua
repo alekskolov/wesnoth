@@ -125,6 +125,23 @@ local function hb_val(u, c)
 end
 bfw.hb_val = hb_val
 
+-- balance r12: the need of an entry in this campaign. Paced campaign (bfw.pace > 1, bfw_legend.lua): n' = max(1,
+-- round(n / s)), s = pace^HB_PACE_EXP; the teaser at round(tz / s) inside 1 … n'−1 (none when n' = 1). Pace 1: the
+-- generated n / tz. Square root, not the full pace: counters grow with fights like XP does, so the chance per level-up
+-- hardly depends on the campaign's length (real-engine TB r12: 4–7 offers in 4 battles); only the slow counters
+-- (hold, heals, villages: per turn, lifetime of the fighter) are battle-bound. Counters themselves are never touched.
+bfw.HB_PACE_EXP = 0.5
+local function need_of(e)
+  local p = bfw.pace and bfw.pace() or 1
+  if p <= 1 then return e.n, e.tz end
+  local s = p ^ bfw.HB_PACE_EXP
+  local n = math.max(1, math.floor(e.n / s + 0.5))
+  local tz = 0
+  if e.tz > 0 and n >= 2 then tz = math.max(1, math.min(n - 1, math.floor(e.tz / s + 0.5))) end
+  return n, tz
+end
+bfw.hb_need = need_of
+
 -- 0: nothing, 1: half way (teaser), 2: met — for the entries of u's current type
 local function stage(u)
   local list = P[u.type]
@@ -133,8 +150,9 @@ local function stage(u)
   for _, e in ipairs(list) do
     if entry_ok(e, u) then
       local v = hb_val(u, e.c)
-      if v >= e.n then best = 2
-      elseif e.tz > 0 and v >= e.tz and best < 1 then best = 1 end
+      local n, tz = need_of(e)
+      if v >= n then best = 2
+      elseif tz > 0 and v >= tz and best < 1 then best = 1 end
     end
   end
   return best
@@ -156,8 +174,7 @@ function bfw.hb_tease(u)
   v.bfw_hb_seen_at = u.type
   if st == 2 then
     label(u, "путь пробудился!", "#c080ff")
-    if have_sound("bfw/awaken.ogg") then sfx("bfw/awaken.ogg") end
-    if bfw.moment then bfw.moment(u, "awaken") end
+    if bfw.moment then bfw.moment(u, "awaken") end   -- with its sound (bfw_look.lua bfw.MOMENT_SFX.awaken)
     if bfw.say then bfw.say(uname(u) .. ": путь пробудился!", "#c080ff") end
   else
     label(u, "что-то пробуждается…", "#c080ff")
@@ -537,7 +554,7 @@ function bfw.hb_offer(u)
   local have, add = {}, {}
   for _, t in ipairs(u.advances_to) do have[t] = true end
   for _, e in ipairs(list) do
-    if not have[e.t] and entry_ok(e, u) and hb_val(u, e.c) >= e.n then
+    if not have[e.t] and entry_ok(e, u) and hb_val(u, e.c) >= (need_of(e)) then
       add[#add + 1] = e.t
       have[e.t] = true
     end

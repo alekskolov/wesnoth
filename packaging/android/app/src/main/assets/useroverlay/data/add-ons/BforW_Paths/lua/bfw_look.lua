@@ -4,7 +4,7 @@
 --                            display (headless runs, replays being skipped) = no line.
 --   bfw.moment(u, kind)      a one-shot Codex effect on the unit's hex (MOMENTS: mastery, title, legend, awaken,
 --                            veteran, luck, glow); kind names are the single place to swap art (redraws drop in here).
---   veteran look             a level-3 fighter with at least one mastery (bfw.asc_picks) whose type has veteran art for
+--   veteran look             a level-3 fighter (r12: no mastery needed any more) whose type has veteran art for
 --                            its gender (BFW_VET, gen.py vet_variation) wears the [variation] variation_id=bfw_vetlook:
 --                            unit:transform(type, variation) -- no events, HP/XP/moves/states kept by the engine
 --                            (advance_to's stats_storage_resetter), traits/objects/AMLAs re-applied. A type change
@@ -143,10 +143,47 @@ function bfw.moment_halo(u, kind)
   return string.format("%s-[1~%d].png%s:[%s]", path, a[2], crop, a[3]), total
 end
 
+-- moment sounds (gap analysis #8): ONE table, the sound of every moment. Codex bforw-sfx-moments-01 (levels set by
+-- the coordinator: peaks ≈ −10.5 dBFS, road / chronicle ≈ −14 as they are frequent) in sounds/bforw/moments/: two
+-- variants as a comma list (the engine picks one). council / banner / reserves / legend: the mod's own or core sounds
+-- (no stock fanfare-short any more). A sound of this add-on that is missing: silence.
+local MS = "bforw/moments/moment-"
+local function pair(n) return MS .. n .. "-1.ogg," .. MS .. n .. "-2.ogg" end
+bfw.MOMENT_SFX = {
+  veteran = pair("veteran"), mastery = pair("mastery"), luck = pair("luck"), trophy = pair("trophy"),
+  title = pair("title"), relic = pair("relic"), relic_awake = pair("relic-awake"), awaken = pair("hidden"),
+  road = pair("road"), chronicle = pair("chronicle"),
+  legend = "bfw/legend.ogg", council = "horn-signals/horn-4.ogg", banner = "horn-signals/horn-6.ogg",
+  reserves = "horn-signals/horn-7.ogg",
+}
+local SFX_HAVE = {}
+local function mod_sound(p)
+  if SFX_HAVE[p] == nil then
+    local ok, have = pcall(function() return filesystem.have_file("~add-ons/BforW_Paths/sounds/" .. p) end)
+    SFX_HAVE[p] = (ok and have) and true or false
+  end
+  return SFX_HAVE[p]
+end
+-- what a moment plays (nil: silence): the table entry, if its first file of this add-on is present
+function bfw.moment_sfx_file(name)
+  local p = bfw.MOMENT_SFX[name]
+  if not p then return nil end
+  local first = p:match("^[^,]+")
+  if (first:sub(1, 4) == "bfw/" or first:sub(1, 6) == "bforw/") and not mod_sound(first) then return nil end
+  return p
+end
+function bfw.moment_sfx(name)
+  if skipping() then return end
+  local p = bfw.moment_sfx_file(name)
+  if p then pcall(wesnoth.audio.play, p) end
+end
+
 local moment_n = 0
 function bfw.moment(u, kind, x, y)
   pcall(function()
-    if not u or (u.valid ~= "map" and not x) or skipping() or not has_display() then return end
+    if not u or (u.valid ~= "map" and not x) or skipping() then return end
+    bfw.moment_sfx(kind)
+    if not has_display() then return end
     local h, ms = bfw.moment_halo(u, kind)
     if not h then return end
     x, y = x or u.x, y or u.y
@@ -178,8 +215,9 @@ function bfw.vet_art(u)
   return v.m == true
 end
 
+-- r12 (user decision): the look comes with level 3 itself, no mastery needed (was: level 3 + at least one mastery)
 function bfw.vet_wanted(u)
-  return u.level >= 3 and bfw.vet_art(u) and picks(u) >= 1
+  return u.level >= 3 and bfw.vet_art(u)
 end
 
 -- the unit config without the variation: the engine rebuilds it from type + modifications (as on load)
