@@ -3669,7 +3669,7 @@ local function doll_items(u)
       name = (v.bfw_oath and "Клятва: " or "Побратим: ") .. esc(p and uname(p) or tostring(v.bfw_bond)),
       text = "Рядом с побратимом боец попадает на 10% чаще." .. (v.bfw_oath and " Клятва: ещё и бьёт на 10% сильнее." or ""), count = 1 })
   end
-  if bfw.hb_doll_item then   -- lua/bfw_hidden.lua: «В бойце что-то пробуждается…» / «Пробудилось!» (no class named)
+  if bfw.hb_doll_item then   -- lua/bfw_hidden.lua: «В бойце что-то пробуждается…» / «Путь пробудился!» (no class named)
     local ok, it = pcall(bfw.hb_doll_item, u)
     if ok and it then table.insert(slots.mark, it) end
   end

@@ -5,7 +5,7 @@
 --
 --   counters  u.variables.bfw_hb_* (+ the existing bfw_race_undead / bfw_race_troll of bfw.on_die), kept for the
 --             fighter's whole life: die (kills), attack end (fights), side turn -> turn refresh (heals), capture.
---   teaser    a floating note once per stage (half the need: «что-то пробуждается…», met: «пробудилось!») and a line /
+--   teaser    a floating note once per stage (half the need: «что-то пробуждается…», met: «путь пробудился!») and a line /
 --             a sign in «Боец». The class is never named.
 --   offer     pre advance (player sides only): the object bfw_hb_offer (bfw.offer_once, new_advancement types=…);
 --             bfw.on_post_advance removes it again (no sticky advances_to), the prestart sweep too.
@@ -51,7 +51,7 @@ local function no_undo()
   if f then pcall(f, false) end
 end
 local function have_sound(p)
-  local ok, have = pcall(function() return filesystem.have_file("sounds/" .. p) end)
+  local ok, have = pcall(function() return filesystem.have_file("~add-ons/BforW_Paths/sounds/" .. p) end)
   return ok and have
 end
 
@@ -135,7 +135,7 @@ function bfw.hb_tease(u)
   v.bfw_hb_seen = st
   v.bfw_hb_seen_at = u.type
   if st == 2 then
-    label(u, "пробудилось!", "#c080ff")
+    label(u, "путь пробудился!", "#c080ff")
     if have_sound("bfw/awaken.ogg") then sfx("bfw/awaken.ogg") end
   else
     label(u, "что-то пробуждается…", "#c080ff")
@@ -239,10 +239,17 @@ function bfw.hb_fight(c, ctx)
   end
   if d and not ctx.ainert and countable(d) then
     if d.hitpoints < ctx.dhp and d.hitpoints * 4 <= d.max_hitpoints then inc(d, "bfw_hb_lowhp") out[d.id] = d end
-    -- evade: the attacker swung 3+ strikes and not one drew blood
-    if ctx.strikes >= 3 and d.hitpoints >= ctx.dhp then inc(d, "bfw_hb_evade") out[d.id] = d end
-    -- hold: defended a village or a castle and is still standing
-    if d:matches { T.filter_location { terrain = "C*,K*,*^V*" } } then inc(d, "bfw_hb_hold") out[d.id] = d end
+    -- evade: the attacker swung 2+ strikes and not one drew blood
+    if ctx.strikes >= 2 and d.hitpoints >= ctx.dhp then inc(d, "bfw_hb_evade") out[d.id] = d end
+    -- hold: defended a village or a castle and is still standing; at most once per enemy side turn (r10: a swarm of
+    -- weak attacks in one turn is one held assault)
+    if d:matches { T.filter_location { terrain = "C*,K*,*^V*" } } then
+      local stamp = wesnoth.current.turn .. "/" .. ctx.as
+      if d.variables.bfw_hb_hold_at ~= stamp then
+        d.variables.bfw_hb_hold_at = stamp
+        inc(d, "bfw_hb_hold") out[d.id] = d
+      end
+    end
   end
   for _, u in pairs(out) do pcall(bfw.hb_tease, u) end
 end
@@ -260,7 +267,8 @@ end
 -- ===================================================================
 -- counters: heals (side turn snapshot -> turn refresh, after the engine's healing)
 -- ===================================================================
--- wml.variables.bfw_hb_heal = "turn/side|hx,hy:px,py=hp[p];…|…" (patients wounded or poisoned before healing)
+-- wml.variables.bfw_hb_heal = "turn/side|hx,hy:px,py=hp[p];…|…" (r10: only badly wounded patients — at most a third
+-- of their health left before healing; a poisoned one among them also counts when cured)
 function bfw.hb_heal_snap()
   local side = wesnoth.current.side
   wml.variables.bfw_hb_heal = nil
@@ -270,7 +278,7 @@ function bfw.hb_heal_snap()
     if countable(h) then
       local list = {}
       for _, a in ipairs(wesnoth.units.find_on_map { side = side, T.filter_adjacent { id = h.id } }) do
-        if a.id ~= h.id and (a.hitpoints < a.max_hitpoints or a.status.poisoned) then
+        if a.id ~= h.id and a.hitpoints * 3 <= a.max_hitpoints then
           list[#list + 1] = a.x .. "," .. a.y .. "=" .. a.hitpoints .. (a.status.poisoned and "p" or "")
         end
       end
@@ -326,14 +334,15 @@ end
 -- counters: villages (capture)
 -- ===================================================================
 -- Counted only while the fighter's type is a point that needs it (the village counter's users are level-1 points):
--- the count makes the move irreversible, so every other capture stays undoable.
+-- the count makes the move irreversible, so every other capture stays undoable. r10: only villages taken from an
+-- enemy (the previous owner was an enemy side of the fighter); neutral villages no longer count.
 local function wants(u, key)
   for _, e in ipairs(P[u.type] or {}) do if e.c == key then return true end end
   return false
 end
 function bfw.hb_capture(u, owner)
   if not u or not countable(u) or not wants(u, "bfw_hb_villages") then return end
-  if owner == u.side or (owner > 0 and not wesnoth.sides.is_enemy(u.side, owner)) then return end
+  if owner <= 0 or owner == u.side or not wesnoth.sides.is_enemy(u.side, owner) then return end
   inc(u, "bfw_hb_villages")
   no_undo()
   bfw.hb_tease(u)
@@ -407,7 +416,7 @@ end
 local TXT = {
   { line = "В бойце что-то пробуждается…",
     text = "Этот боец сражается по-особенному. Если продолжит в том же духе, при повышении уровня ему может открыться иной путь." },
-  { line = "Пробудилось!",
+  { line = "Путь пробудился!",
     text = "При следующем повышении уровня этому бойцу откроется особый путь. Выбирать его или нет — решать вам." },
 }
 local ICON = "misc/bfw/icons/hidden.png"

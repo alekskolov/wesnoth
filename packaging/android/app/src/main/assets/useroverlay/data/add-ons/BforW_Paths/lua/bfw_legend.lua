@@ -46,9 +46,9 @@ local function yes(v) return v == true or v == "yes" end
 
 local HINTS = {
   { id = "bfw_hint_asc", title = "Вознесение",
-    text = "Ветеран третьего уровня с несколькими мастерствами может стать легендой армии (четвёртый уровень). Вознесение предлагается при повышении вместе с обычными бонусами: отказаться — значит выбрать обычный бонус, предложение вернётся при следующем.\n\nКаждая следующая легенда требует больше мастерства (3, 4, 5…; в коротких кампаниях на одно меньше). Павшая легенда облегчает путь следующей. Одинаковых легенд в армии не бывает. Легенда сохраняет отличия, но её содержание — 4 золотых за ход.\n\nГерои сюжета, которых нельзя переименовать, получают «мантию легенды»: тип и уровень остаются, а сила растёт." },
+    text = "Ветеран третьего уровня, освоивший три мастерства и больше, может стать легендой армии (четвёртый уровень). Вознесение предлагается при повышении вместе с обычными бонусами: отказаться — значит выбрать обычный бонус, предложение вернётся при следующем.\n\nЛегендам армии нужно всё больше мастерства: первым двум — три, следующим двум — четыре, потом пять… (в коротких кампаниях на одно меньше). Павшая легенда облегчает путь следующей. Одинаковых легенд в армии не бывает. Легенда сохраняет отличия и сразу получает первый бонус легенды по своему пути: «Славу» или «Плоть». Её содержание — 4 золотых за ход, у верных бойцов — без содержания.\n\nГерои сюжета, которых нельзя переименовать, получают «мантию легенды»: тип, уровень и содержание остаются прежними, а боец становится сильнее (+8 ЗД, +10% к урону и одна способность легенды)." },
   { id = "bfw_hint_asc_full", title = "Вознесение: путь занят",
-    text = "Обе легенды этого пути уже в армии. Новая станет возможна, когда место освободится." },
+    text = "Легенды этого пути, доступные бойцу, уже в армии. Новая станет возможна, когда место освободится." },   -- r9: not «обе» (a female-only form may be the one missing)
 }
 local HINT_BY = {}
 do
@@ -99,6 +99,43 @@ local function pick_mods(u)
 end
 function bfw.asc_picks(u) return #pick_mods(u) end
 
+-- r10: which mastery branch the veteran walked: "flesh" (Путь стойкости / a group tree's B side) or "glory" (Путь
+-- силы / A side; also on a tie or with plain AMLAs only). Each pick follows its require_amla chain to the tier-1 root.
+local function root_branch(id)
+  if id == "bfw_perk_might" or id:match("^bfw_gm_.+_a$") then return "glory" end
+  if id == "bfw_perk_endure" or id:match("^bfw_gm_.+_b$") then return "flesh" end
+  return nil
+end
+function bfw.asc_branch(u)
+  local mods = wml.get_child(u.__cfg, "modifications")
+  if not mods then return "glory" end
+  local req, list = {}, {}
+  for a in wml.child_range(mods, "advancement") do
+    if is_pick(a.id) then
+      local id = tostring(a.id)
+      req[id] = tostring(a.require_amla or ""):match("^([^,]+)")
+      list[#list + 1] = id
+    end
+  end
+  local n = { glory = 0, flesh = 0 }
+  for _, id in ipairs(list) do
+    local x, b = id, nil
+    for _ = 1, 8 do
+      b = root_branch(x)
+      if b or not req[x] then break end
+      x = req[x]
+    end
+    if not b and not req[id] then
+      -- an older save may lack require_amla in the stored copy: by name
+      if id:match("_might$") or id:match("_m$") or id == "bfw_perk_mastery" then b = "glory"
+      elseif id:match("_endure$") or id:match("_e$") or id == "bfw_perk_bulwark" then b = "flesh" end
+    end
+    if b then n[b] = n[b] + 1 end
+  end
+  return n.flesh > n.glory and "flesh" or "glory"
+end
+local BRANCH_NAME = { glory = "Слава легенды", flesh = "Плоть легенды" }
+
 local function all_units()
   local out = {}
   for _, l in ipairs({ wesnoth.units.find_on_map {}, wesnoth.units.find_on_recall {} }) do
@@ -119,12 +156,13 @@ local function record()
   return type(r) == "table" and r or {}
 end
 
--- mastery picks the next legend needs: 1st 3, 2nd 4, 3rd 5 …; a fallen legend refunds half a step; short campaigns −1
+-- mastery picks the next legend needs (r10 curve): 3, 3, 4, 4, 5 … = 3 + floor(L / 2), L = living legends + half the
+-- fallen ones (a fallen legend leaves the living count: half a legend stays on the books); short campaigns −1, min 2
 function bfw.asc_need(living)
   if living == nil then living = #army_legends() end
   local fallen = tonumber(record().fallen) or 0
-  local n = 1 + living + math.floor(fallen / 2)
-  local need = 2 + n
+  local l = living + math.floor(fallen / 2)
+  local need = 3 + math.floor(l / 2)
   if yes(wml.variables.bfw_short_campaign) then need = need - 1 end
   return math.max(need, 2)
 end
@@ -180,7 +218,6 @@ local function form_name(u, slug)
   return g(u, f.m, f.f)
 end
 
--- «96 ЗД, 4 МП; боевой молот 15-3, удар щитом 17-2; стойкий, стена щитов+»
 local function type_line(tid)
   local t = wesnoth.unit_types[tid]
   local cfg = t and t.__cfg
@@ -197,53 +234,83 @@ local function type_line(tid)
       ab[#ab + 1] = nm
     end
   end
-  return tostring(cfg.hitpoints) .. " ЗД, " .. tostring(cfg.movement) .. " МП; " .. table.concat(at, ", ")
-    .. (#ab > 0 and ("; " .. table.concat(ab, ", ")) or "")
+  -- two parts: «96 ЗД, 4 МП; боевой молот 15-3, удар щитом 17-2» and «стойкий, стена щитов+» (nil: no abilities)
+  return tostring(cfg.hitpoints) .. " ЗД, " .. tostring(cfg.movement) .. " МП; " .. table.concat(at, ", "),
+    #ab > 0 and table.concat(ab, ", ") or nil
 end
 
+-- a loyal fighter keeps its loyalty (the trait is re-applied on the new type): no upkeep then
+local function upkeep_text(u)
+  local k = u.upkeep
+  if k == "loyal" or k == 0 then return "Без содержания (верность)." end
+  return "Содержание 4."
+end
+
+-- bugfix (r9): the advancement dialog row is one unwrapped label; a one-line text of ~160 characters made the
+-- dialog wider than a phone screen. Three short lines instead.
 local function type_option(u, slug)
   local tid = target_type(u, slug)
   local f = D.forms[slug]
+  local stats, abil = type_line(tid)
   return { id = "bfw_asc_" .. slug, strict_amla = false, max_times = 1, always_display = true,
     image = (f.image and f.image ~= "") and f.image or "icons/amla-default.png",
-    description = "Вознесение: " .. form_name(u, slug) .. ", ур. 4 — " .. type_line(tid)
-      .. ". Предание: «" .. f.sig .. "». Содержание 4.",
+    description = "Вознесение: " .. form_name(u, slug) .. ", ур. 4. " .. upkeep_text(u) .. "\n" .. stats
+      .. "\n" .. (abil and (abil .. ". ") or "") .. "Предание: «" .. f.sig .. "»."
+      .. "\nСразу: «" .. BRANCH_NAME[bfw.asc_branch(u)] .. "».",
     T.filter { level = 3 } }
 end
 
+-- r10: the mantle is lighter than the type change (the hero keeps the whole L3 tree): +8 HP, +10% damage and ONE
+-- ability — the form's first one that is not the «живая легенда» marker (which comes along) — plus the crown
 local function mantle_option(u, slug)
   local tid = target_type(u, slug)
   local t = wesnoth.unit_types[tid]
   local abs = t and wml.get_child(t.__cfg, "abilities") or {}
-  local names = {}
+  local one, name, myth = nil, nil, nil
   for _, c in ipairs(abs) do
     local x = c[2]
-    if type(x) == "table" and x.id ~= "bfw_lg_mythic" and x.name and tostring(x.name) ~= "" and #names < 3 then
-      names[#names + 1] = (tostring(x.name):gsub("^навык: ", ""))
+    if type(x) == "table" and x.id == "bfw_lg_mythic" then myth = c
+    elseif not one and type(x) == "table" then
+      one = c
+      if x.name and tostring(x.name) ~= "" then name = (tostring(x.name):gsub("^навык: ", "")) end
     end
   end
   local f = D.forms[slug]
-  return { id = "bfw_mantle_" .. slug, strict_amla = false, max_times = 1, always_display = true,
+  local opt = { id = "bfw_mantle_" .. slug, strict_amla = false, max_times = 1, always_display = true,
     image = (f.image and f.image ~= "") and f.image or "icons/amla-default.png",
-    description = "Мантия легенды: " .. form_name(u, slug) .. " — +12 ЗД, +15% к урону всех атак"
-      .. (#names > 0 and (", " .. table.concat(names, ", ")) or "") .. ". Тип и уровень остаются.",
+    description = "Мантия легенды: " .. form_name(u, slug) .. ". Тип и уровень остаются.\n+8 ЗД, +10% к урону всех атак"
+      .. (name and (";\nспособность: " .. name) or "") .. ".",   -- short lines (see type_option)
     T.filter { level = 3 },
-    T.effect { apply_to = "hitpoints", increase_total = 12 },
-    T.effect { apply_to = "attack", increase_damage = "15%" },
-    T.effect { apply_to = "new_ability", T.abilities(abs) },
+    T.effect { apply_to = "hitpoints", increase_total = 8 },
+    T.effect { apply_to = "attack", increase_damage = "10%" } }
+  -- the «живая легенда» marker (uniqueness note, glory) comes along; it is no combat ability
+  local give = {}
+  if one then give[#give + 1] = one end
+  if myth then give[#give + 1] = myth end
+  if #give > 0 then opt[#opt + 1] = T.effect { apply_to = "new_ability", T.abilities(give) } end
+  for _, e in ipairs {
     T.effect { apply_to = "overlay", add = "misc/bfw/legend-crown.png" },
     T.effect { apply_to = "status", add = "unplagueable" },
     -- as {AMLA_EFFECTS_HEAL_AND_RAISE_XP}
     T.effect { apply_to = "max_experience", increase = "20%" },
     T.effect { apply_to = "hitpoints", heal_full = true },
     T.effect { apply_to = "status", remove = "poisoned" },
-    T.effect { apply_to = "status", remove = "slowed" } }
+    T.effect { apply_to = "status", remove = "slowed" } } do opt[#opt + 1] = e end
+  return opt
 end
 
 function bfw.asc_pre_advance()
   local c = wesnoth.current.event_context
   local u = c.x1 and wesnoth.units.get(c.x1, c.y1)
   if not u then return end
+  -- bugfix (r9): a pre advance handler may take the XP away (XP Bank «deposit all», priority 0). The engine then
+  -- aborts the advancement without a post advance event, so the offers made at priority 0 (relink, hidden branch)
+  -- would stick until the next scenario (the hidden class showing in the unit's «advances to»). This handler runs
+  -- last (priority -50): drop them and make no new one.
+  if u.experience < u.max_experience then
+    bfw.offer_clear(u)
+    return
+  end
   local forms, why = bfw.asc_forms(u)
   if not forms then
     if why == "full" then hint_once("bfw_hint_asc_full", u) end
@@ -274,13 +341,13 @@ end
 local LINES = {
   { "Песни о тебе споют и через сто лет. Сегодня начинается легенда.", "Песни о тебе споют и через сто лет. Сегодня начинается легенда." },
   { "Из старого ветерана рождается легенда. Враги запомнят это имя.", "Из старой воительницы рождается легенда. Враги запомнят это имя." },
-  { "Кто пережил столько битв, уже не просто боец. Встань, %s, — легенда армии!", "Кто пережила столько битв, уже не просто боец. Встань, %s, — легенда армии!" },
+  { "Тот, кто пережил столько битв, — уже не просто боец. Встань, %s, — легенда армии!", "Та, что пережила столько битв, — уже не просто боец. Встань, %s, — легенда армии!" },
 }
 
 local function announce(u, form)
   sfx("magic-holy-1.ogg")
   local have = false
-  pcall(function() have = filesystem.have_file("sounds/bfw/legend.ogg") end)
+  pcall(function() have = filesystem.have_file("~add-ons/BforW_Paths/sounds/bfw/legend.ogg") end)
   if have then sfx("bfw/legend.ogg") end
   local x, y, halo_ok = u.x, u.y, false
   if u.valid == "map" then
@@ -321,6 +388,7 @@ function bfw.asc_post(u)
     -- 1. drop the mod-tree picks (and the scenario group-tree object that re-offers them): their effects and the
     --    +20% XP raises would be re-applied to the new type; the legend's numbers already include a veteran's edge
     local picks = pick_mods(u)
+    local branch = bfw.asc_branch(u)   -- before the picks go
     local names, seen = {}, {}
     for _, p in ipairs(picks) do
       if not seen[p.id] then
@@ -343,7 +411,24 @@ function bfw.asc_post(u)
     v.bfw_legend = slug
     v.bfw_legend_from = from
     v.bfw_legend_picks = table.concat(names, ", ")
-    -- 3. immune to plague (the engine's and bfw.plague_raise), full health as on any advancement
+    -- 3. r10: the legend tree's tier-1 pick of the veteran's branch comes for free (glory +10% damage / flesh +8 HP
+    --    and +5% resistances), so the numbers never drop below the veteran's; without the XP raise of an AMLA
+    local lg_id = branch == "flesh" and "bfw_lg_flesh" or "bfw_lg_glory"
+    local tcfg = wesnoth.unit_types[u.type] and wesnoth.unit_types[u.type].__cfg
+    for a in wml.child_range(tcfg or {}, "advancement") do
+      if a.id == lg_id then
+        local adv = {}
+        for k, x in pairs(a) do if type(k) == "string" then adv[k] = x end end
+        for _, c in ipairs(a) do
+          if not (c[1] == "effect" and type(c[2]) == "table" and c[2].apply_to == "max_experience") then adv[#adv + 1] = c end
+        end
+        wesnoth.units.add_modification(u, "advancement", adv)
+        v = u.variables
+        v.bfw_legend_branch = branch
+        break
+      end
+    end
+    -- 4. immune to plague (the engine's and bfw.plague_raise), full health as on any advancement
     wesnoth.units.add_modification(u, "object", { id = "bfw_legend", silent = true, duration = "forever",
       take_only_once = false, T.effect { apply_to = "status", add = "unplagueable" } })
     u.hitpoints = u.max_hitpoints
