@@ -1,4 +1,4 @@
--- BforW UI layer, loaded last (preload): «Штаб → Справка» in sections, «Штаб → Отчёт об ошибках»,
+-- BforW UI layer (preload): «Штаб → Справка» in sections, «Штаб → Ошибки мода»,
 -- and «откуда цифра» in the «Боец» dialog (bfw.ui_why, called from bfw.lua doll_stats).
 -- Display only: nothing here changes a unit; the help only keeps its unread list (bfw_hint_unread).
 local T = wml.tag
@@ -13,9 +13,9 @@ local function esc(x) return (tostring(x):gsub("&", "&amp;"):gsub("<", "&lt;"):g
 -- «Справка»: six sections, two levels, at most 7 topics each. Pages marked always are shown from the start;
 -- the others appear with their hint (wml.variables[id]). New topics (bfw_hint_unread) are marked ●.
 -- ===================================================================
-local START = "• Долгое нажатие на своего бойца → «Боец»: всё, что у него есть, и откуда взялись его цифры.\n"
-  .. "• Долгое нажатие на бойца с приказом → «Приказ: …»; на лидера → «Приказы армии…».\n"
-  .. "• Долгое нажатие на лидера → «Штаб»: Военный совет, Летопись и сага, Справка, Испытание (и Чертог героев, если он есть).\n"
+local START = "• Долгое нажатие на своего бойца → «Боец»: всё, что у него есть, и откуда взялись его цифры. Там же — «Передать реликвию» и орден.\n"
+  .. "• Долгое нажатие на бойца с приказом → «Приказ: …».\n"
+  .. "• Долгое нажатие на лидера → «Штаб»: Совет, Приказы, Летопись, Чертог, Справка, Испытание. «Штаб ●» — в Летописи или Чертоге есть новое.\n"
   .. "• Штаб → Справка → «Механики BforW» — короткий рассказ о каждой системе мода.\n"
   .. "• Подвиги приносят армии славу. На военном совете её тратят на доктрины и ордена.\n"
   .. "• У бойца ограничено число отличий (◆ в окне «Боец»): титул, трофей, реликвия и другие.\n"
@@ -27,12 +27,12 @@ local SLOTS = function() return "У бойца может быть не боль
   .. "В окне «Боец» счёт «отличия 2/3» — в шапке, а ячейки, которые занимают отличие, помечены ◆." end
 
 local GEAR = "Долгое нажатие на своего бойца → «Боец». Две вкладки:\n\n"
-  .. "<b>Снаряжение</b> — ячейки вокруг портрета: реликвия, трофей, орден, титул, вещи из лавки, узы, дар, шрамы, знаки, выучка, мастерство, прошлое. "
-  .. "Тусклая ячейка — пустая, ◆ — занимает отличие.\n\n"
+  .. "<b>Снаряжение</b> — карточки в трёх группах: «Отличия» (реликвия, трофей, орден, титул, шрамы, выучка, дар), «Путь бойца» (мастерство, прошлое, узы, знаки, задатки) и «Лавка». "
+  .. "Пустые ячейки свёрнуты в строку названий: нажмите — узнаете, как их получить. ◆ — занимает отличие.\n\n"
   .. "<b>Характеристики</b> — настоящие значения бойца. Зелёным — лучше, чем у обычного бойца этого типа, красным — хуже. "
   .. "Нажмите на атаку, сопротивление или защиту — справа видно, откуда цифра: у типа → каждая прибавка → итог. "
   .. "★ — прибавка действует, · — только при условии.\n\n"
-  .. "◀ ▶ листают армию. Отсюда же можно передать реликвию и вручить орден (ячейки «Реликвия» и «Орден»)."
+  .. "◀ ▶ листают армию. Отсюда же можно передать реликвию и вручить орден (карточка «Реликвия», ячейка «Орден»)."
 
 local LEVELUP = "Что бывает при повышении уровня, по порядку:\n\n"
   .. "1. <b>Удача!</b> — если выпала удача, перед выбором появляется короткое окно.\n"
@@ -112,7 +112,7 @@ local MECH = {
         .. "Счёт и ◆ — в окне «Боец»."
     end },
   { title = "Реликвии и пробуждение", text = "Реликвии изредка находят в деревнях; их немного на весь поход, иногда их носит вражеский чемпион.\n"
-    .. "У бойца — одна реликвия. Её можно передать соседу со свободным отличием (долгое нажатие → «Передать реликвию» или кнопка в «Бойце»).\n"
+    .. "У бойца — одна реликвия. Её можно передать соседу со свободным отличием: «Боец» → «Передать реликвию».\n"
     .. "Вещь пробуждается, когда владелец сразит 8 врагов: становится немного сильнее. Так же пробуждаются трофеи и наследие." },
   { title = "Титулы, трофеи, наследие, ордена, шрамы", text = "• Титул — за пятерых сражённых врагов одного народа: прибавка к урону против них.\n"
     .. "• Трофей — с поверженного вражеского лидера, изредка с чемпиона.\n"
@@ -120,8 +120,8 @@ local MECH = {
     .. "• Орден — вручают за славу на военном совете или в «Бойце».\n"
     .. "• Шрам — тому, кто чудом выжил: стойкость к тому, что его чуть не убило.\nКаждое из них — отличие." },
   { title = "Слава, совет, доктрины, приказы", text = "Слава — за победы, лавры, титулы, реликвии, месть, чемпионов, легенд.\n"
-    .. "Штаб → Военный совет: доктрины (три ветви по порядку и общая вершина) и ордена.\n"
-    .. "Доктрины-приказы (знамя, молитва, резервы) отдаёт лидер раз за бой: долгое нажатие → «Приказы армии…».\n"
+    .. "Штаб → Совет: доктрины (три ветви по порядку и общая вершина) и ордена.\n"
+    .. "Приказы армии (Знамя, Молитва, Резервы короны) — раз за бой: Штаб → Приказы.\n"
     .. "Личные приказы бойцов — «Приказ: …» в их меню, пока есть атака." },
   { title = "Побратимы, клятвы, характеры, соперники", text = "Бойцы, не раз вместе бившие одного врага, становятся побратимами: рядом попадают чаще.\n"
     .. "Через три боя вместе — клятва: рядом ещё и бьют сильнее.\n"
@@ -160,8 +160,8 @@ local SECTIONS = {
     { ids = { "bfw_hint_winter" } } } },
   { title = "Армия", pages = {
     { ids = { "bfw_hint_glory" } },
-    { title = "Военный совет", always = true, fn = function() if bfw.council_guide then bfw.council_guide() end end },
-    { title = "Древо доктрин", always = true, fn = function() if bfw.council_tree then bfw.council_tree() end end },
+    { title = "Военный совет", always = true, text = function() return bfw.council_guide_text and bfw.council_guide_text() or "" end },
+    { title = "Древо доктрин", always = true, text = function() return bfw.council_tree_text and bfw.council_tree_text() or "" end },
     { ids = { "bfw_hint_orders" } }, { ids = { "bfw_hint_threat" } }, { ids = { "bfw_hint_mentor" } }, { ids = { "bfw_hint_healers" } } } },
   { title = "Поход", pages = {
     { title = "Реликвии и трофеи", ids = { "bfw_hint_relic" } }, { ids = { "bfw_hint_awaken" } }, { ids = { "bfw_hint_champion" } },
@@ -291,11 +291,31 @@ function bfw.help()
     end
   end
 end
-bfw.ui_help = { SECTIONS = SECTIONS, visible = page_visible, text = page_text, title = page_title }
+bfw.ui_help = { SECTIONS = SECTIONS, visible = page_visible, text = page_text, title = page_title, START = START,
+  pages = function(i) return section_pages(SECTIONS[i], i) end, unread = unread_set, is_new = page_new, mark_read = mark_read }
 
 -- ===================================================================
--- «Штаб → Отчёт об ошибках» (bfw.report in bfw.lua keeps the counter and the last lines in the save)
+-- «Штаб → Ошибки мода» (bfw.report in bfw.lua keeps the counter and the last lines in the save); bfw.err_text for the
+-- Штаб window, bfw.err_page for its [message] fallback
 -- ===================================================================
+function bfw.err_text()
+  local n = tonumber(wml.variables.bfw_err_n) or 0
+  local log = tostring(wml.variables.bfw_err_log or "")
+  local lines = {}
+  for l in log:gmatch("[^\n]+") do lines[#lines + 1] = "• " .. esc(l) end
+  return "Ошибок в моде за поход: " .. n .. ".\n\n"
+    .. (#lines > 0 and ("Последние:\n" .. table.concat(lines, "\n") .. "\n\n") or "")
+    .. (BFW_LOAD_ERR and ("Не загрузились файлы: " .. esc(BFW_LOAD_ERR) .. ".\n\n") or "")
+    .. "Игра продолжается: ошибка задевает только одну механику. Сделайте снимок экрана и перешлите его автору мода."
+end
+function bfw.err_clear(all)
+  wml.variables.bfw_err_seen = tonumber(wml.variables.bfw_err_n) or 0
+  if all then
+    wml.variables.bfw_err_n = nil
+    wml.variables.bfw_err_log = nil
+    wml.variables.bfw_err_seen = nil
+  end
+end
 function bfw.err_page()
   local n = tonumber(wml.variables.bfw_err_n) or 0
   local log = tostring(wml.variables.bfw_err_log or "")
@@ -306,8 +326,8 @@ function bfw.err_page()
     .. (BFW_LOAD_ERR and ("Не загрузились файлы: " .. esc(BFW_LOAD_ERR) .. ".\n\n") or "")
     .. "Игра продолжается: ошибка задевает только одну механику. Сделайте снимок экрана и перешлите его автору мода."
   wml.variables.bfw_err_seen = n
-  local i = gui.get_user_choice({ speaker = "narrator", image = "wesnoth-icon.png", caption = "Отчёт об ошибках", message = msg },
-    { { label = "Понятно" }, { label = "Очистить отчёт" } })
+  local i = gui.get_user_choice({ speaker = "narrator", image = "misc/red-x.png", caption = "Ошибки мода", message = msg },
+    { { label = "Назад" }, { label = "Очистить отчёт" } })
   if i == 2 then
     wml.variables.bfw_err_n = nil
     wml.variables.bfw_err_log = nil
@@ -497,7 +517,8 @@ local function why_attack(u, b, a, ba)
   return cut(L)
 end
 
-local DT_CAP = { blade = "Клинок", pierce = "Остриё", impact = "Удар", fire = "Огонь", cold = "Холод", arcane = "Мистический" }
+-- the game's own names (as in «Характеристики»): режущий, колющий, крушащий, огонь, холод, мистический
+local DT_CAP = { blade = "Режущий", pierce = "Колющий", impact = "Крушащий", fire = "Огонь", cold = "Холод", arcane = "Мистический" }
 local TEMP = { turn = true, ["turn end"] = true, scenario = true }
 local function why_resistance(u, b, dt, cur, base)
   if not base then return nil end

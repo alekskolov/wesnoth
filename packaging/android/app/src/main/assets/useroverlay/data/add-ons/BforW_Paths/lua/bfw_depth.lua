@@ -842,16 +842,14 @@ local function lessons_levelup(u)
     learn(u, cands[1], nil)
     return
   end
-  local lines = {}
-  for _, l in ipairs(cands) do lines[#lines + 1] = "• <b>" .. l.name .. "</b>: " .. l.desc end
-  local msg = uname(u) .. (u.gender == "female" and " присматривалась" or " присматривался") .. " к товарищам и может перенять приём.\n\n" .. table.concat(lines, "\n")
-  if cur then msg = msg .. "\n\nСейчас: <b>" .. cur.name .. "</b> — новый приём его заменит." end
-  msg = msg .. "\n\nПриём может быть только один."
+  -- UI redesign §4.4 (mock_09): portrait, «Выучка — имя», 1–2 lines; what a lesson does is the option's second line
+  local msg = uname(u) .. (u.gender == "female" and " присматривалась" or " присматривался") .. " к товарищам и может перенять один приём"
+    .. (cur and (" (прежний, «" .. cur.name .. "», заменится).") or ".")
   local opts = {}
-  for _, l in ipairs(cands) do opts[#opts + 1] = { label = l.name } end
-  opts[#opts + 1] = { label = "Оставить как есть" }
-  local i = gui.get_user_choice({ speaker = "narrator", image = u.__cfg.image or "wesnoth-icon.png",
-    caption = "Выучка", message = msg, side_for = 1 }, opts)
+  for _, l in ipairs(cands) do opts[#opts + 1] = { image = bfw.gui and (bfw.gui.icon("lesson") .. "~SCALE_INTO(64,64)") or "misc/bfw/icons/lesson.png", label = "Перенять: " .. l.name, description = l.desc } end
+  opts[#opts + 1] = { label = "Оставить как есть", description = "приём предложат снова, когда боец подсмотрит его заново" }
+  local i = gui.get_user_choice({ speaker = "narrator", image = u.portrait or u.__cfg.image or "wesnoth-icon.png",
+    caption = "Выучка — " .. uname(u), message = msg, side_for = 1 }, opts)
   local pick = cands[i]
   if pick then learn(u, pick, cur) return end
   -- declined (UX pass): the offered lessons are not asked again at the next level-up / AMLA; each comes back only

@@ -299,7 +299,7 @@ function bfw.hall_offer(opts)
     sfx("bfw/saga.ogg")
     wesnoth.wml_actions.message { speaker = "narrator", image = "items/altar.png", caption = "Чертог героев",
       message = "В Чертог героев " .. (#heroes == 1 and "вписан" or "вписаны") .. ": " .. table.concat(names, ", ")
-        .. ".\nИх можно увидеть в любой кампании: долгое нажатие на лидера → «Штаб» → «Чертог героев»." }
+        .. ".\nИх можно увидеть в любой кампании: долгое нажатие на лидера → «Штаб» → «Чертог»." }
   end
   return #heroes
 end
@@ -396,5 +396,52 @@ function bfw.hall_page()
     if not x or i > 90 then return end
     wesnoth.wml_actions.message { speaker = "narrator", image = hero_img(x.h):gsub("~SCALE_INTO%(48,48%)", ""),
       caption = cap, message = hero_text(x.h, x.r) }
+  end
+end
+
+-- ===================================================================
+-- for the Штаб window (lua/bfw_hq.lua): hero card data, and «new in the Hall» (the «Штаб ●» marker)
+-- ===================================================================
+local function hero_portrait(h)
+  local t = h.type and wesnoth.unit_types[tostring(h.type)]
+  local c = t and t.__cfg
+  local p = c and c.profile and tostring(c.profile) or ""
+  if h.gender == "female" and c then
+    local f = wml.get_child(c, "female")
+    if f and f.profile and tostring(f.profile) ~= "" then p = tostring(f.profile) end
+  end
+  if p ~= "" and not p:find("unit_image", 1, true) then return (p:gsub("~RIGHT%(%)", "")) end
+  local img = c and c.image and tostring(c.image) or ""
+  if img ~= "" then return img .. "~RC(magenta>red)" end
+  return "units/unknown-unit.png"
+end
+bfw.hall_view = { text = hero_text, portrait = hero_portrait, ns_test = function() return bfw.hall_ns() ~= NS_DEFAULT end }
+
+-- the number of runs ever enrolled (the Hall's own counter) and the number the player has seen (a second global
+-- variable in the same namespace): more runs than seen = new heroes since the player last opened the Чертог
+local SEEN = "hall_seen"
+function bfw.hall_n()
+  return tonumber(bfw.hall_read().n) or 0
+end
+function bfw.hall_seen()
+  local ok = pcall(wesnoth.wml_actions.get_global_variable, { namespace = bfw.hall_ns(), from_global = SEEN, to_local = TMP, side = 1 })
+  local v = ok and tonumber(wml.variables[TMP]) or 0
+  wml.variables[TMP] = nil
+  return v or 0
+end
+function bfw.hall_mark_seen(n)
+  if (tonumber(n) or 0) <= bfw.hall_seen() then return end
+  wml.variables[TMP] = tonumber(n)
+  local ok, err = pcall(wesnoth.wml_actions.set_global_variable,
+    { namespace = bfw.hall_ns(), from_local = TMP, to_global = SEEN, side = 1, immediate = true })
+  wml.variables[TMP] = nil
+  if not ok then log_err(err) end
+end
+local _pre = bfw.on_prestart
+function bfw.on_prestart()
+  if _pre then _pre() end
+  if bfw.hq_mark and player_side(1) then
+    local ok, new = pcall(function() return bfw.hall_n() > bfw.hall_seen() end)
+    if ok then bfw.hq_mark("hall", new) end
   end
 end

@@ -328,7 +328,7 @@ local function luck_message(u, t)
   local ut = wesnoth.unit_types[t]
   local tn = esc(ut and tostring(ut.name) or t)
   wesnoth.wml_actions.message { speaker = "narrator", image = u.portrait or u.__cfg.image or "wesnoth-icon.png",
-    caption = "Удача!", message = "Удача! " .. uname(u) .. " " .. g(u, "многому научился", "многому научилась")
+    caption = "Удача! — " .. uname(u), message = uname(u) .. " " .. g(u, "многому научился", "многому научилась")
       .. " у товарищей. Среди путей — необычный: «" .. tn .. "».\nВыбирать или нет — решать вам: в другой раз его может не быть." }
   return true
 end
