@@ -118,7 +118,15 @@ local function entry_ok(e, u)
 end
 -- a counter's value toward a need. Balance r11: villages = enemy-owned captures (bfw_hb_villages, 1 each) + half the
 -- neutral ones (bfw_hb_vneutral, ½ each, rounded down) — two counters, so older saves keep their count as it was.
+-- HBL3: rows with the pseudo-counter PATH offer the hidden L3 of a hidden L2 (standing on that L2 is the proof):
+-- always met, never teased (the surprise of that level-up), and they silence the teaser of a counter row to the same type
+local PATH = "bfw_hb_path"
+local function path_to(list, t)
+  for _, e in ipairs(list) do if e.c == PATH and e.t == t then return true end end
+  return false
+end
 local function hb_val(u, c)
+  if c == PATH then return 1000000 end
   local v = tonumber(u.variables[c]) or 0
   if c == "bfw_hb_villages" then v = v + math.floor((tonumber(u.variables.bfw_hb_vneutral) or 0) / 2) end
   return v
@@ -148,7 +156,7 @@ local function stage(u)
   if not list or not bfw.hb_eligible(u) then return 0 end
   local best = 0
   for _, e in ipairs(list) do
-    if entry_ok(e, u) then
+    if entry_ok(e, u) and not path_to(list, e.t) then
       local v = hb_val(u, e.c)
       local n, tz = need_of(e)
       if v >= n then best = 2
@@ -576,12 +584,13 @@ end
 function bfw.hb_post(u)
   local v = u.variables
   if D.types[u.type] and v.bfw_hb_got ~= u.type and player_side(u.side) then
+    local crown = (v.bfw_hb_got or "") ~= ""   -- HBL3: a second hidden class in one life = the hidden path's crown
     v.bfw_hb_got = u.type
     local t = wesnoth.unit_types[u.type]
     local tn = esc(t and tostring(t.name) or u.type)
     label(u, "скрытый путь!", "#c080ff")
     sfx("bfw/gift.ogg")
-    if bfw.chron_v then bfw.chron_v("hidden", u, { x = tn }) else bfw.chron(uname(u) .. " открывает скрытый путь: «" .. tn .. "».") end
+    if bfw.chron_v then bfw.chron_v(crown and "hidden_crown" or "hidden", u, { x = tn }) else bfw.chron(uname(u) .. " открывает скрытый путь: «" .. tn .. "».") end
     if bfw.say then bfw.say(uname(u) .. " открывает скрытый путь: «" .. tn .. "».", "#c080ff") end
     hint_once("bfw_hint_hidden", u)
   end

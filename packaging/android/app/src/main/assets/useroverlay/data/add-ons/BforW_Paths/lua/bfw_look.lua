@@ -179,7 +179,14 @@ function bfw.moment_sfx(name)
 end
 
 local moment_n = 0
+-- Inside an advancement (post advance: the engine fires it between the levelout and the levelin animation) the unit
+-- is hidden while its moment plays: the fighter dissolves (levelout), the moment flares on its hex, the new fighter
+-- fades in (levelin). Otherwise the new unit popped in at full colour for the moment's second and then faded in
+-- again, and after a mastery pick (an AMLA: the engine clones the unit with its finished levelout animation) it
+-- flickered white the whole time.
+local adv_depth = 0
 function bfw.moment(u, kind, x, y)
+  local hid = nil
   pcall(function()
     if not u or (u.valid ~= "map" and not x) or skipping() then return end
     bfw.moment_sfx(kind)
@@ -189,10 +196,16 @@ function bfw.moment(u, kind, x, y)
     x, y = x or u.x, y or u.y
     moment_n = moment_n + 1
     local name = "bfw_moment_" .. moment_n
+    if adv_depth > 0 and u.valid == "map" and not u.hidden then
+      u.hidden = true   -- unit::set_hidden invalidates nothing: redraw, or the cached map keeps drawing it
+      hid = u
+      pcall(wesnoth.wml_actions.redraw, {})
+    end
     wesnoth.wml_actions.item { x = x, y = y, halo = h, name = name }
     wesnoth.interface.delay(ms)
     wesnoth.interface.remove_item(x, y, name)
   end)
+  if hid then pcall(function() if hid.valid then hid.hidden = false wesnoth.wml_actions.redraw {} end end) end
 end
 
 -- ===================================================================
@@ -435,25 +448,38 @@ function bfw.lvl_advance()
   if u then u.variables.bfw_lvfrom = u.type end
 end
 
--- post advance (level-up, mastery, hidden branch, «Задатки»): the moment for a mastery, then the look
+-- post advance (level-up, mastery, hidden branch, «Задатки»): the moment for a mastery, then the look.
+-- The picks count of the last sync is read BEFORE the earlier post-advance handlers run: one of them (bfw_legend.lua
+-- bfw.on_post_advance -> bfw.asc_post, wrapped below) used to sync the look silently first, so neither the veteran
+-- moment nor the mastery moment ever played (found with the screenshot pipeline, 11.12.2026: catalogue 14_veteran_moment).
 local _post = bfw.on_post_advance
-function bfw.on_post_advance()
-  if _post then _post() end
+local function post_advance()
   local c = wesnoth.current.event_context
+  local u0 = c.x1 and wesnoth.units.get(c.x1, c.y1)
+  local before = u0 and tonumber(u0.variables.bfw_look_picks)
+  if _post then _post() end
   local u = c.x1 and wesnoth.units.get(c.x1, c.y1)
   if not u then return end
-  local before = tonumber(u.variables.bfw_look_picks)
   local now = picks(u)
   if before and now > before and not u.variables.bfw_legend then bfw.moment(u, "mastery") end
   bfw.look_sync(u, true)
 end
+function bfw.on_post_advance()
+  adv_depth = adv_depth + 1   -- every moment of this post advance (luck, legend, mastery, veteran) hides the unit
+  local ok, e = pcall(post_advance)
+  adv_depth = adv_depth - 1
+  if not ok then error(e, 0) end
+end
 
--- legend ascension changes the type (wesnoth.units.transform): the look follows the legend's own art
+-- legend ascension changes the type (wesnoth.units.transform): the look follows the legend's own art, silently (the
+-- legend has its own moment). Only when this call made the legend: asc_post runs on every post advance, and a silent
+-- sync there swallowed the veteran / mastery moments of bfw.on_post_advance above.
 local _asc = bfw.asc_post
 if _asc then
   function bfw.asc_post(u)
+    local was = u and u.valid and u.variables.bfw_legend
     _asc(u)
-    if u and u.valid then bfw.look_sync(u) end
+    if u and u.valid and not was and u.variables.bfw_legend then bfw.look_sync(u) end
   end
 end
 
