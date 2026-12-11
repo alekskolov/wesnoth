@@ -3713,6 +3713,7 @@ local function doll_items(u)
   end
   return slots
 end
+bfw.doll_items = doll_items   -- read-only; engine tests check which doll slot an item shows in
 
 -- a bare copy of the unit's type (same variation and gender): the reference for the differences
 local DOLL_BASE = {}

@@ -39,7 +39,12 @@ end
 
 function X.call(name, ...)
   local f = X[name]
-  if type(f) ~= "function" or name == "call" then return end
+  if type(f) ~= "function" or name == "call" then
+    -- never silent: a menu item naming no function (e.g. a macro argument left unexpanded) says so
+    pcall(wesnoth.log, "error", "BforW test: no function " .. tostring(name), true)
+    pcall(say, "Тест BforW: ошибка", "Нет функции проверки «" .. esc(tostring(name)) .. "».")
+    return
+  end
   local ok, err = pcall(f, ...)
   if not ok then
     pcall(wesnoth.log, "error", "BforW test: " .. tostring(name) .. ": " .. tostring(err), true)
@@ -504,6 +509,10 @@ local function step_anims(u, cfg, mt)
 end
 -- showroom only: a mainline unit gets the mod's hit / special / magic-school / death layers (in campaigns only BforW's
 -- own classes have them, built into their anims by gen.py): copies of its attack anims + the layers, base_score +100
+-- dummies that die at one hit (deaths on each terrain, Ратмир's first mastery)
+local ONE_HIT = { "sr_d_first", "sr_d_die_snow", "sr_d_die_sand", "sr_d_die_water", "sr_d_undead", "sr_d_corpse",
+  "sr_d_drake", "sr_d_spirit", "sr_d_ember", "sr_d_troll", "sr_d_wose", "sr_d_bat", "sr_d_cav", "sr_d_ogre",
+  "sr_d_gryph", "sr_d_die_cave" }
 function X.fx_dress(u)
   if not (G("BFW_VFX") and bfw.look_type_cfg) or u.type:sub(1, 4) == "BFW " or has_obj(u, "bfwtc_fx") then return end
   local cfg = bfw.look_type_cfg(u)
@@ -551,14 +560,29 @@ function X.fx_dress(u)
   end
 end
 
+-- the Iron Lancers are the modification's own type: placed only when it is active (without it the scenario still
+-- loads, and turn 1 says to enable the modification)
+local LANCERS = { { "sr_lancer", "Ратмир", 3, 3 }, { "sr_vet", "Святогор", 2, 10 }, { "sr_plain", "Добрыня", 3, 10 } }
 function X.sr_prestart()
+  if wesnoth.unit_types["BFW Iron Lancer"] then
+    for _, l in ipairs(LANCERS) do
+      if not wesnoth.units.get(l[1]) then
+        wesnoth.units.to_map({ type = "BFW Iron Lancer", side = 1, id = l[1], name = l[2], gender = "male",
+          random_traits = false }, l[3], l[4])
+      end
+    end
+  end
   if not G("bfw") then return end
   -- Ратмир: one experience point short of his first mastery; the dummy above him dies at one hit
   local r = wesnoth.units.get("sr_lancer")
   if r then r.experience = r.max_experience - 1 end
-  for _, id in ipairs({ "sr_d_first", "sr_d_die_snow", "sr_d_die_sand", "sr_d_die_water", "sr_d_undead", "sr_d_corpse",
-      "sr_d_drake", "sr_d_spirit", "sr_d_ember", "sr_d_troll", "sr_d_wose", "sr_d_bat", "sr_d_cav", "sr_d_ogre",
-      "sr_d_gryph", "sr_d_die_cave" }) do
+  -- every dummy as placed (the hint list's «повторить шаг» puts back the ones that died)
+  local list = {}
+  for _, d in ipairs(wesnoth.units.find_on_map { side = 2 }) do
+    if tostring(d.id):sub(1, 5) == "sr_d_" then list[#list + 1] = { id = d.id, type = d.type, x = d.x, y = d.y } end
+  end
+  wml.array_access.set("bfwtc_dummies", list)
+  for _, id in ipairs(ONE_HIT) do
     local d = wesnoth.units.get(id)
     if d then d.hitpoints = 1 end
   end
@@ -575,10 +599,279 @@ function X.sr_prestart()
   if k and #pool > 0 then
     bfw.give_relic(k, pool[1])
     wml.variables.bfw_relics_taken = (wml.variables.bfw_relics_taken or "") .. "," .. pool[1].id
+    wml.variables.bfwtc_keeper_relic = pool[1].id
   end
   wml.variables.bfw_relic_promise = 1
   -- hit / special / death effects on the mainline units of the showroom
   for _, u in ipairs(wesnoth.units.find_on_map {}) do X.fx_dress(u) end
+end
+
+
+-- ===================================================================
+-- «Демо-зал»: hints step by step (like the core tutorial). One short hint at a time in a panel at the bottom of the
+-- map (and in «Цели»); the step ends on the player's own action (events in utils/showroom.cfg -> X.tut_ev), then
+-- «Готово» in the event line and the next hint. Long press: «Подсказка: повторить шаг» (the hint again, and what the
+-- step needs is put back: dummy, XP, the marked village, a relic) / «Подсказка: пропустить шаг».
+-- State in variables (saved): bfwtc_tut_step, bfwtc_tut_seen (",key," list of what the player did).
+-- ===================================================================
+local VET = function() return G("BFW_VET_ID") or "bfw_vetlook" end
+local HIT_D = { "sr_d_blade", "sr_d_pierce", "sr_d_impact", "sr_d_fire", "sr_d_cold", "sr_d_arcane" }
+local SPEC_D = { "sr_d_poison", "sr_d_slow", "sr_d_drain" }
+local DIE_D = { "sr_d_die_snow", "sr_d_die_sand", "sr_d_die_water", "sr_d_die_cave", "sr_d_undead", "sr_d_corpse",
+  "sr_d_drake", "sr_d_spirit", "sr_d_ember", "sr_d_troll", "sr_d_wose", "sr_d_bat", "sr_d_cav", "sr_d_ogre", "sr_d_gryph" }
+local MAGES = { "sr_white", "sr_red", "sr_adept", "sr_mermaid" }
+local VILLAGE = { 3, 12 }
+
+local function seen(k) return (wml.variables.bfwtc_tut_seen or ""):find("," .. k .. ",", 1, true) ~= nil end
+local function mark(k)
+  if not seen(k) then wml.variables.bfwtc_tut_seen = (wml.variables.bfwtc_tut_seen or ",") .. k .. "," end
+end
+local function any_seen(prefix, ids)
+  for _, id in ipairs(ids) do if seen(prefix .. id) then return true end end
+  return false
+end
+local function relic_owners()
+  local o = {}
+  for _, u in ipairs(army()) do
+    if u.variables.bfw_has_relic and u.variables.bfw_relic then o[tostring(u.variables.bfw_relic)] = u.id end
+  end
+  return o
+end
+local function relic_of(u) return u and u.variables.bfw_has_relic and u.variables.bfw_relic or nil end
+
+-- give a unit a relic from the pool (the showroom puts a relic back for a repeated step)
+local function hand_relic(u)
+  if not (u and bfw.relic_pool) or u.variables.bfw_has_relic then return end
+  local pool = bfw.relic_pool()
+  if #pool == 0 then return end
+  wml.variables.bfw_relics_taken = (wml.variables.bfw_relics_taken or "") .. "," .. pool[1].id
+  bfw.give_relic(u, pool[1])
+end
+-- a dummy that died is put back where it stood (one hit again for the one-hit ones)
+local function respawn(ids)
+  local want = {}
+  for _, id in ipairs(ids) do want[id] = true end
+  for _, d in ipairs(wml.array_access.get("bfwtc_dummies")) do
+    if want[d.id] and not wesnoth.units.get(d.id) and not wesnoth.units.get(d.x, d.y) then
+      wesnoth.wml_actions.unit { side = 2, type = d.type, id = d.id, x = d.x, y = d.y, random_traits = false,
+        T.modifications { T.object { id = "bfwtc_dummy", silent = true, T.effect { apply_to = "movement", set = 0 } } } }
+      local n = wesnoth.units.get(d.id)
+      if n then
+        X.fx_dress(n)
+        for _, o in ipairs(ONE_HIT) do if o == d.id then n.hitpoints = 1 end end
+      end
+    end
+  end
+end
+-- the army may move and attack again (a showroom, not a battle)
+local function refresh()
+  for _, u in ipairs(wesnoth.units.find_on_map { side = 1 }) do
+    u.moves = u.max_moves
+    u.attacks_left = u.max_attacks
+  end
+end
+
+local STEPS = {
+  { key = "vet", title = "Ветеран",
+    text = "Ратмиром (слева вверху) атакуйте манекен над ним и выберите мастерство.",
+    look = "Смотрите: вспышка, новый облик и строка вверху экрана.",
+    done = function() local r = wesnoth.units.get("sr_lancer") return r ~= nil and r.variation == VET() end,
+    again = function()
+      local r = wesnoth.units.get("sr_lancer")
+      if r and r.variation ~= VET() then
+        respawn({ "sr_d_first" })
+        r.experience = math.max(r.experience, r.max_experience - 1)
+      end
+    end },
+  { key = "find", title = "Находка реликвии",
+    text = "Гонцом (внизу слева) займите деревню с меткой «реликвия».",
+    look = "Смотрите: блеск и кольцо у ног; «Боец» → ячейка «Реликвия».",
+    done = function() return seen("find") or relic_of(wesnoth.units.get("sr_rider")) ~= nil end,
+    again = function()
+      local rd = wesnoth.units.get("sr_rider")
+      if relic_of(rd) then return end
+      wesnoth.map.set_owner(VILLAGE[1], VILLAGE[2], 0)
+      wml.variables.bfw_relic_promise = 1
+      wml.variables.bfw_relic_scn = nil
+      if rd and rd.x == VILLAGE[1] and rd.y == VILLAGE[2] then
+        local x, y = wesnoth.paths.find_vacant_hex(2, 12, rd)
+        if x then rd:to_map(x, y) end
+      end
+    end },
+  { key = "pass", title = "Передать реликвию",
+    text = "Долгое нажатие на Хранителя → «Передать реликвию» — Лучнику рядом.",
+    look = "Смотрите: кольцо переходит к Лучнику.",
+    enter = function()
+      local k = wesnoth.units.get("sr_keeper")
+      if k and not relic_of(k) then hand_relic(k) end
+      local id = relic_of(wesnoth.units.get("sr_keeper"))
+      wml.variables.bfwtc_tut_relic = id
+      if id then wml.variables["bfw_relic_moved_" .. id] = nil end
+    end,
+    done = function()
+      local id = wml.variables.bfwtc_tut_relic
+      local o = id and relic_owners()[tostring(id)]
+      return o ~= nil and o ~= "sr_keeper"
+    end },
+  { key = "unrelic", title = "Забрать реликвию",
+    text = "Долгое нажатие на бойца с кольцом → «Демо · Забрать реликвию».",
+    look = "Смотрите: кольцо пропадает.",
+    enter = function()
+      if next(relic_owners()) == nil then hand_relic(wesnoth.units.get("sr_keeper")) end
+    end,
+    done = function() return seen("unrelic") end },
+  { key = "hits", title = "Попадания",
+    text = "Атакуйте манекен: у каждого бойца в верхних рядах свой манекен справа.",
+    look = "Смотрите: режущий, колющий, крушащий, огонь, холод, тайный — у каждого своё попадание.",
+    done = function() return any_seen("d:", HIT_D) end,
+    again = function() respawn(HIT_D) refresh() end },
+  { key = "spec", title = "Яд, замедление, иссушение",
+    text = "В пещере: выстрелите в ассасина или шаманку, ударьте летучую мышь.",
+    look = "Смотрите: эффект ложится на атакующего.",
+    done = function() return any_seen("d:", SPEC_D) end,
+    again = function() respawn(SPEC_D) refresh() end },
+  { key = "die", title = "Гибель",
+    text = "Добейте манекен на снегу, песке, в воде или пещере — или справа у края.",
+    look = "Смотрите: у каждой местности и расы свой вид гибели.",
+    done = function() return any_seen("x:", DIE_D) end,
+    again = function() respawn(DIE_D) refresh() end },
+  { key = "magic", title = "Школы магии",
+    text = "Маги внизу (Светлана, Ярополк, Морана, Ундина): атакуйте латника рядом.",
+    look = "Смотрите: у каждой школы свой снаряд и вспышка.",
+    done = function() return any_seen("a:", MAGES) end,
+    again = function() respawn({ "sr_d_magic", "sr_d_magic2" }) refresh() end },
+  { key = "step", title = "Пыль шагов",
+    text = "Пройдите любым бойцом по снегу, песку или мелководью.",
+    look = "Смотрите: облачко на каждом шаге, у конных — тяжёлое.",
+    done = function() return seen("step") end,
+    again = function() refresh() end },
+  { key = "demo", title = "Демо эффектов",
+    text = "Долгое нажатие на любую клетку → «Демо эффектов».",
+    look = "Там все эффекты по очереди; бойцы не меняются.",
+    done = function() return seen("demo") end },
+}
+X.TUT_STEPS = STEPS
+
+local function step_no() return tonumber(wml.variables.bfwtc_tut_step) or 0 end
+local tut_handle
+local function panel_text()
+  local n = step_no()
+  local s = STEPS[n]
+  if not s then
+    return "<b>Демо-зал пройден.</b> «Подсказка: повторить шаг» — подсказки с начала."
+  end
+  return "<b>Шаг " .. n .. "/" .. #STEPS .. " · " .. s.title .. "</b>\n" .. s.text .. "\n<i>" .. s.look .. "</i>"
+end
+-- the panel: a floating label (not saved: redrawn on load and on select); headless runs draw nothing
+function X.tut_show()
+  pcall(function()
+    if G("BFW_NO_DISPLAY") or not (wesnoth.interface and wesnoth.interface.add_overlay_text) then return end
+    if tut_handle then pcall(function() tut_handle:remove() end) tut_handle = nil end
+    if step_no() == 0 then return end
+    local txt = panel_text()
+    local lines = select(2, txt:gsub("\n", "\n")) + 1
+    tut_handle = wesnoth.interface.add_overlay_text(txt, {
+      duration = "unlimited", size = 16, color = "#f0e6c8", halign = "center", valign = "bottom",
+      location = { 0, 14 + (lines - 1) * 24 }, bgcolor = "#000000", bgalpha = 170, border = 8, max_width = "70%" })
+  end)
+end
+-- «Цели»: the list of steps, done ones ticked (silent: no window pops up)
+local function objectives()
+  local n = step_no()
+  local lines = {}
+  for i, s in ipairs(STEPS) do
+    local mark_ = (i < n or n > #STEPS) and "✓ " or (i == n and "▶ " or "• ")
+    lines[#lines + 1] = mark_ .. s.title .. (i == n and (": " .. s.text) or "")
+  end
+  wesnoth.wml_actions.objectives { side = 1, silent = true, summary = "Демо-зал: новые эффекты по шагам. Манекены не двигаются.",
+    T.objective { description = "Долгое нажатие на лидера → «Тест · Победа (следующий бой)»", condition = "win" },
+    T.note { description = table.concat(lines, "\n") },
+    T.note { description = "Долгое нажатие на любую клетку: «Подсказка: повторить шаг» / «Подсказка: пропустить шаг»." } }
+end
+local function enter(n)
+  wml.variables.bfwtc_tut_step = n
+  local s = STEPS[n]
+  if s and s.enter then s.enter() end
+  objectives()
+  X.tut_show()
+end
+-- the current step done? then «Готово» and the next one (a later step the player already did is passed at once)
+local function advance()
+  local moved = false
+  for _ = 1, #STEPS do
+    local s = STEPS[step_no()]
+    if not (s and s.done()) then break end
+    if bfw.say then bfw.say("Готово: " .. s.title, "#a0e0a0") end
+    enter(step_no() + 1)
+    moved = true
+  end
+  if moved then X.tut_show() end
+end
+
+function X.tut_start()
+  if not G("bfw") then return end
+  say("Демо-зал", "Новые эффекты — по шагам. Подсказка внизу экрана, список шагов — в «Целях».\nДолгое нажатие на любую клетку → «Подсказка: повторить шаг» или «пропустить шаг».")
+  wml.variables.bfwtc_tut_seen = ","
+  enter(1)
+  advance()
+end
+
+-- events (utils/showroom.cfg): attack (who fought whom), die, moveto; "check" = only look at the state
+function X.tut_ev(kind)
+  if not G("bfw") or step_no() == 0 then return end
+  local c = wesnoth.current.event_context
+  if kind == "attack" then
+    local a, d = c.x1 and wesnoth.units.get(c.x1, c.y1), c.x2 and wesnoth.units.get(c.x2, c.y2)
+    if a then mark("a:" .. a.id) end
+    if d then mark("d:" .. d.id) end
+    return   -- the step ends at attack end (after the strikes are seen)
+  elseif kind == "die" then
+    local u = c.x1 and wesnoth.units.get(c.x1, c.y1)
+    if u then mark("x:" .. u.id) end
+  elseif kind == "moveto" then
+    local u = c.x1 and wesnoth.units.get(c.x1, c.y1)
+    if u then
+      if c.x1 == VILLAGE[1] and c.y1 == VILLAGE[2] then X.sr_village(u) end
+      -- found here: the promise is used up (a carrier who only walks over the village keeps it)
+      if relic_of(u) and c.x1 == VILLAGE[1] and c.y1 == VILLAGE[2] and not wml.variables.bfw_relic_promise then mark("find") end
+      local t = wesnoth.current.map[{ c.x1, c.y1 }]
+      if t and (t:find("^A") or t:find("^D") or t:find("^W")) then mark("step") end
+    end
+  end
+  advance()
+end
+
+-- the marked village: the promised relic is found by the first fighter without one who steps on it, also when the
+-- village is already ours (taken earlier by the relic carrier or another fighter: then no capture event fires)
+function X.sr_village(u)
+  if relic_of(u) or not wml.variables.bfw_relic_promise or not bfw.on_capture then return end
+  if wesnoth.map.get_owner(VILLAGE[1], VILLAGE[2]) ~= u.side then return end
+  bfw.call("on_capture")
+end
+
+function X.tut_again()
+  if not G("bfw") then return end
+  no_undo()
+  if step_no() > #STEPS or step_no() == 0 then
+    wml.variables.bfwtc_tut_seen = ","
+    enter(1)
+  else
+    local s = STEPS[step_no()]
+    if s.again then s.again() end
+    if s.enter then s.enter() end
+  end
+  X.tut_show()
+  local s = STEPS[step_no()]
+  if s then say("Шаг " .. step_no() .. "/" .. #STEPS .. ": " .. s.title, s.text .. "\n" .. s.look) end
+  advance()
+end
+
+function X.tut_skip()
+  if not G("bfw") then return end
+  no_undo()
+  if step_no() == 0 or step_no() > #STEPS then return X.tut_again() end
+  enter(step_no() + 1)
+  advance()
 end
 
 
@@ -680,7 +973,11 @@ function X.demo(x, y, pick)
   opts[#opts + 1] = { label = "Назад" }
   local i = pick or gui.get_user_choice({ speaker = "narrator", caption = "Демо эффектов",
     message = "Эффект на этой клетке (" .. x .. "," .. y .. "). Только показ: бойцы не меняются." }, opts)
-  if i and items[i] then no_undo() items[i][2]() end
+  if i and items[i] then
+    no_undo()
+    items[i][2]()
+    if step_no() > 0 then mark("demo") if i == 17 then mark("step") end advance() end
+  end
 end
 
 -- the showroom: take the relic away (the ring goes with it)
@@ -693,6 +990,11 @@ function X.unrelic(u)
   u.variables.bfw_relic = nil
   u.variables.bfw_has_relic = nil
   if bfw.look_sync then bfw.look_sync(u) end
+  if id then
+    -- the relic goes back to the pool (the showroom can hand it out again)
+    wml.variables.bfw_relics_taken = (tostring(wml.variables.bfw_relics_taken or "")):gsub("," .. id:gsub("%p", "%%%0"), "", 1)
+    if step_no() > 0 then mark("unrelic") advance() end
+  end
 end
 
 return X
