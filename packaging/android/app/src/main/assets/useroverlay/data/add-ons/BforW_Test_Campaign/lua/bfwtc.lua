@@ -369,7 +369,9 @@ local function hit_if(dtype, sp, school)
 end
 -- magic schools (bforw-vfx-02) of mainline spells, by attack name (showroom only; BforW classes: gen specs_vfx2)
 local SCHOOL_BY_NAME = { fireball = "fire", lightbeam = "light", ["chill wave"] = "ice", ["chill tempest"] = "ice",
-  ["shadow wave"] = "shadow", curse = "ice", lightning = "storm" }
+  ["shadow wave"] = "shadow", curse = "shadow", lightning = "storm",
+  -- bforw-vfx-03 schools on mainline spells: water spray (Mermaid Initiate), entangle / thorns (Elvish Shaman / Druid)
+  ["water spray"] = "water", entangle = "nature", thorns = "nature" }
 -- the same layers as gen.py _school_block strips: the spell's projectile / target layers (caster-side ones stay)
 local SCH_LAYER = { "^missile$", "^missile_%d$", "^magic_missile$", "^magic_missile_trail_%d$", "^shadow$", "^impact$",
   "^fail$", "^meteor%d$", "^flame_burst_%d$" }
@@ -409,21 +411,29 @@ local function school_anim(anim, a, school)
     offset = "0.0~0.95" } }
   return c
 end
--- death overlays (gen specs_vfx2.death_kind): undead bones, spirits, flame elementals (ember), drakes, living (dust +
--- snow / water by terrain)
-local function death_kind(race, mt)
+-- death overlays (gen specs_vfx2.death_kind): undead bones, spirits, flame elementals (cinders), other elementals
+-- (ember), drakes, woses (splinters), trolls (rubble), bats (wing shreds), birds (feathers), living (dust, or the large
+-- dust of its silhouette; + snow / water / sand / cave by terrain)
+local function death_kind(race, mt, tid)
+  tid = tostring(tid or ""):lower()
   if race == "mechanical" or mt == "mechanical" then return nil end
-  if mt:find("flame") or race == "elemental" then return "ember" end
+  if mt:find("flame") or (race == "elemental" and tid:find("fire")) then return "cinders" end
+  if race == "elemental" then return "ember" end
   if (race == "undead" and mt:find("spirit")) or (race .. " " .. mt):find("spirit") or (race .. " " .. mt):find("wraith")
       or (race .. " " .. mt):find("ghost") then return "spirit" end
   if race == "undead" then return "bones" end
   if race == "drake" then return "dragon" end
+  if race == "wose" then return "wose" end
+  if race == "troll" then return "troll" end
+  if race == "bats" then return "bat" end
+  if race == "raven" or race == "bird" or race == "falcon" or tid:find("%f[%a]roc%f[%A]") or tid:find("raven") then return "bird" end
   return "living"
 end
-local function death_anims(u, kind)
+local function death_anims(u, kind, mt)
   local V = G("BFW_VFX")
   local foot = (G("BFW_FOOT") or {})[u.type] or { 20, 72 }
-  local art = foot[2] >= 96 and V.death_large or V.death
+  local large = foot[2] >= 96
+  local art = large and V.death_large or V.death
   local function one(k, terrain)
     local d = { start_time = 0, base_score = 100, terrain_type = terrain, { "frame", { duration = 1 } }, bfw_dust_start_time = 1 }
     if k == "dust" then
@@ -434,9 +444,63 @@ local function death_anims(u, kind)
     return { "death", d }
   end
   if kind == "living" then
-    return { one("dust"), one("snow", V.terrain.snow), one("water", V.terrain.water) }
+    local base = "dust"
+    if large then
+      base = (tostring(u.race) == "gryphon" and "dust_gryphon") or ((mt == "mounted" or mt == "dunehorse") and "dust_mounted")
+        or "dust_ogre"
+    end
+    return { one(base), one("snow", V.terrain.snow), one("water", V.terrain.water), one("sand", V.terrain.sand),
+      one("cave", V.terrain.cave) }
   end
   return { one(kind) }
+end
+-- step dust (gen step_dust, bforw-vfx-03): copies of the movement anims (or the engine's default one: the type image,
+-- 200 ms a hex) with one terrain branch per surface: a puff per 200 ms hex step on the hex being left
+local function step_anims(u, cfg, mt)
+  local V = G("BFW_VFX")
+  if not (V and V.step) or mt:find("fly") or mt:find("float") or mt:find("spirit") or mt:find("swimmer")
+      or mt:find("naga") or mt:find("glide") or tostring(u.race) == "bats" then return {} end
+  local foot = (G("BFW_FOOT") or {})[u.type] or { 20, 72 }
+  local surf = { { foot[2] >= 96 and "heavy" or "grass-mud", V.step_terrain["grass-mud"] }, { "snow", V.step_terrain.snow },
+    { "sand", V.step_terrain.sand }, { "shallow-water", V.step_terrain["shallow-water"] } }
+  local src = {}
+  for a in wml.child_range(cfg, "movement_anim") do
+    if not a.terrain_type and not a.layer then src[#src + 1] = a end
+  end
+  if #src == 0 then
+    src[1] = { start_time = 0, { "frame", { image = tostring(cfg.image) .. ":200" } } }
+  end
+  local out = {}
+  for _, a in ipairs(src) do
+    local c = deep(a)
+    c.base_score = (tonumber(c.base_score) or 0) + 100
+    local st = tonumber(c.start_time) or 0
+    local D = 0
+    for f in wml.child_range(c, "frame") do
+      local d = tonumber(f.duration)
+      if not d then
+        d = 0
+        for ms in tostring(f.image or ""):gmatch(":(%d+)") do d = d + tonumber(ms) end
+      end
+      D = D + d
+    end
+    if D >= 150 then
+      for i, s in ipairs(surf) do
+        local b = { terrain_type = s[2], bfw_step_start_time = st }
+        local t = 0
+        while D - t >= 100 do
+          local d = math.min(200, D - t)
+          b[#b + 1] = { "bfw_step_frame", { duration = d, halo = V.step[s[1]][1], halo_y = foot[1] - V.step[s[1]][2],
+            offset = 0, auto_vflip = false } }
+          t = t + d
+        end
+        c[#c + 1] = { i == 1 and "if" or "else", b }
+      end
+      c[#c + 1] = { "else", {} }
+      out[#out + 1] = { "movement_anim", c }
+    end
+  end
+  return out
 end
 -- showroom only: a mainline unit gets the mod's hit / special / magic-school / death layers (in campaigns only BforW's
 -- own classes have them, built into their anims by gen.py): copies of its attack anims + the layers, base_score +100
@@ -478,8 +542,10 @@ function X.fx_dress(u)
       end
     end
   end
-  local kind = G("BFW_VFX").death and death_kind(tostring(u.race), tostring(cfg.movement_type or ""))
-  for _, d in ipairs(kind and death_anims(u, kind) or {}) do eff[#eff + 1] = d end
+  local mt = tostring(cfg.movement_type or "")
+  local kind = G("BFW_VFX").death and death_kind(tostring(u.race), mt, u.type)
+  for _, d in ipairs(kind and death_anims(u, kind, mt) or {}) do eff[#eff + 1] = d end
+  for _, m in ipairs(step_anims(u, cfg, mt)) do eff[#eff + 1] = m end
   if #eff > 0 then
     wesnoth.units.add_modification(u, "object", { id = "bfwtc_fx", silent = true, duration = "forever", T.effect(eff) })
   end
@@ -491,7 +557,8 @@ function X.sr_prestart()
   local r = wesnoth.units.get("sr_lancer")
   if r then r.experience = r.max_experience - 1 end
   for _, id in ipairs({ "sr_d_first", "sr_d_die_snow", "sr_d_die_sand", "sr_d_die_water", "sr_d_undead", "sr_d_corpse",
-      "sr_d_drake", "sr_d_spirit", "sr_d_ember" }) do
+      "sr_d_drake", "sr_d_spirit", "sr_d_ember", "sr_d_troll", "sr_d_wose", "sr_d_bat", "sr_d_cav", "sr_d_ogre",
+      "sr_d_gryph", "sr_d_die_cave" }) do
     local d = wesnoth.units.get(id)
     if d then d.hitpoints = 1 end
   end
@@ -527,7 +594,23 @@ local function halo_ms(h)
   return t
 end
 local DEMO_SCHOOLS = { "ice", "fire", "blood", "light", "shadow", "storm" }
+local DEMO_SCHOOLS2 = { "nature", "earth", "water", "poison", "arcane", "sand", "stars" }
 local DEMO_DEATHS = { "bones", "spirit", "ember", "dragon", "snow", "water" }
+local DEMO_DEATHS2 = { "cinders", "wose", "troll", "bat", "bird", "sand", "cave" }
+local DEMO_DEATHS_LARGE = { "dust_ogre", "dust_mounted", "dust_gryphon" }
+local DEMO_STEPS = { "grass-mud", "snow", "sand", "shallow-water", "heavy" }
+-- a mainline unit (dressed like the showroom's) walks the bottom row across the terrain strip, then leaves
+local function walk(utype, y)
+  local id = "bfwtc_walker"
+  local w = wesnoth.units.get(id)
+  if w then wesnoth.units.erase(w) end
+  wesnoth.units.to_map({ type = utype, side = 1, id = id, random_traits = false }, 4, y)
+  w = wesnoth.units.get(id)
+  if not w then return end
+  X.fx_dress(w)
+  wesnoth.wml_actions.move_unit { id = id, to_x = 16, to_y = y, fire_event = false, check_passability = false }
+  wesnoth.units.erase(wesnoth.units.get(id))
+end
 local function play(x, y, h)
   if not h or G("BFW_NO_DISPLAY") then return end
   local name = "bfwtc_demo"
@@ -561,6 +644,22 @@ function X.demo(x, y, pick)
     end },
     { "Гибель: кости, дух, угли, драконьи угли, снег, вода", function()
       for _, k in ipairs(DEMO_DEATHS) do play(x, y, G("BFW_VFX").death[k][1]) wesnoth.interface.delay(250) end
+    end },
+    { "Школы магии II: природа, земля, вода, яд, тайная, песок, звёзды", function()
+      for _, k in ipairs(DEMO_SCHOOLS2) do play(x, y, G("BFW_VFX").school[k][3]) wesnoth.interface.delay(250) end
+    end },
+    { "Гибель II: пламя, щепки, камни, крылья, перья, песок, пещера", function()
+      for _, k in ipairs(DEMO_DEATHS2) do play(x, y, G("BFW_VFX").death[k][1]) wesnoth.interface.delay(250) end
+    end },
+    { "Гибель крупных: огр, всадник, грифон", function()
+      for _, k in ipairs(DEMO_DEATHS_LARGE) do play(x, y, G("BFW_VFX").death[k][1]) wesnoth.interface.delay(250) end
+    end },
+    { "Пыль шагов: трава, снег, песок, мелководье, тяжёлая", function()
+      for _, k in ipairs(DEMO_STEPS) do play(x, y, G("BFW_VFX").step[k][1]) wesnoth.interface.delay(250) end
+    end },
+    { "Прогулка по полосе: копейщик и конник (пыль шагов)", function()
+      walk("Spearman", 12)
+      walk("Cavalryman", 12)
     end },
     { "Строки вверху экрана (образцы)", function()
       local lines = {

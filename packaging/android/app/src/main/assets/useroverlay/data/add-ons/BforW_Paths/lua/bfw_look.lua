@@ -149,6 +149,10 @@ end
 local function drop_variation(u)
   local cfg = u.__cfg
   cfg.variation = ""
+  -- the veteran portrait is the variation's: a profile saved from it would stay as a custom one (unit::init)
+  for _, k in ipairs({ "profile", "small_profile" }) do
+    if cfg[k] and tostring(cfg[k]):find("+vet", 1, true) then cfg[k] = nil end
+  end
   if u.valid == "map" then
     wesnoth.units.to_map(cfg, u.x, u.y)
   elseif u.valid == "recall" then
@@ -302,7 +306,11 @@ function bfw.look_sync(u, show)
     local want = bfw.vet_wanted(u)
     local has = (u.variation or "") == VET_ID
     if want and not has then
+      -- the engine (unit::advance_to) applies a variation passed to transform from the base type, so a woman would
+      -- get the base [variation] (the man's veteran art and portrait). A second transform to the type itself
+      -- re-resolves gender, then the variation the unit now carries: her [female] [variation].
       wesnoth.units.transform(u, u.type, VET_ID)
+      wesnoth.units.transform(u, u.type)
       if show then
         bfw.moment(u, "veteran")
         bfw.say(uname(u) .. " — ветеран", "#e8d8a0")
