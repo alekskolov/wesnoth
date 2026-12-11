@@ -39,23 +39,60 @@ end
 -- headless runs (--nogui unit tests, simulations) have no game display to draw on: BFW_NO_DISPLAY (set by the
 -- test harness) or a failing call just means no line / no effect
 local function has_display()
-  return not BFW_NO_DISPLAY and wesnoth.interface ~= nil and wesnoth.interface.add_overlay_text ~= nil
+  -- rawget: the engine's strict globals make a plain read of an unset BFW_NO_DISPLAY an error, and inside the
+  -- callers' pcall that error meant «no display» in every real game (no event line, no moment effect: found with the
+  -- screenshot pipeline, 11.12.2026)
+  return not rawget(_G, "BFW_NO_DISPLAY") and wesnoth.interface ~= nil and wesnoth.interface.add_overlay_text ~= nil
 end
 
 -- ===================================================================
 -- 1. the event line
 -- ===================================================================
-local say_handle
-function bfw.say(text, color)
-  if not text or text == "" then return end
+local say_handle, say_last, say_at, say_color
+local function now_ms()
+  local ok, t = pcall(function() return wesnoth.ms_since_init() end)
+  return ok and t or nil
+end
+-- add = true: a second fact of the same moment (e.g. «задатки» right after the veteran line) joins the line still on
+-- screen as a second row instead of replacing it. Returns true when a line was drawn (the caller may then skip a
+-- floating label over the unit)
+function bfw.say(text, color, add)
+  if not text or text == "" then return false end
+  local drawn = false
   pcall(function()
     if skipping() or not has_display() then return end
+    local t = now_ms()
+    if add and say_handle and say_last and t and say_at and t - say_at < 3500 then
+      text = say_last .. "\n" .. tostring(text)
+      color = say_color
+    end
     if say_handle then pcall(function() say_handle:remove() end) say_handle = nil end
+    say_last, say_at, say_color = tostring(text), t, color or "#ffd700"
+    drawn = true
     say_handle = wesnoth.interface.add_overlay_text(tostring(text), {
       duration = 4000, fade_time = 800, size = 20, color = color or "#ffd700",
       halign = "center", valign = "top", location = { 0, 56 },
       bgcolor = "#000000", bgalpha = 150, border = 6, max_width = "80%" })
   end)
+  return drawn
+end
+
+-- the help note (bfw.hint_note): its own line under the event line, so a moment's line and the note never replace
+-- each other and nothing is drawn over the unit. Returns true when it was drawn (no display: the caller's fallback)
+local hint_handle
+function bfw.hint_line(text)
+  if not text or text == "" then return false end
+  local okd, disp = pcall(has_display)   -- strict globals: BFW_NO_DISPLAY may be undeclared (pcall, as bfw.say)
+  if not (okd and disp) then return false end
+  if skipping() then return true end
+  local ok = pcall(function()
+    if hint_handle then pcall(function() hint_handle:remove() end) hint_handle = nil end
+    hint_handle = wesnoth.interface.add_overlay_text(tostring(text), {
+      duration = 5000, fade_time = 800, size = 20, color = "#a0d0ff",
+      halign = "center", valign = "top", location = { 0, 104 },
+      bgcolor = "#000000", bgalpha = 150, border = 6, max_width = "80%" })
+  end)
+  return ok
 end
 
 -- ===================================================================

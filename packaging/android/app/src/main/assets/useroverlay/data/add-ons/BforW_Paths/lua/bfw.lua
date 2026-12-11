@@ -64,6 +64,15 @@ local function has_range(u, rng)
   return false
 end
 
+-- a popup's item picture in its 128 px redraw (bfw_gui.lua; loaded later, so looked up at call time)
+local function popup_image(path, id)
+  if bfw.popup_image then
+    local ok, p = pcall(bfw.popup_image, path, id)
+    if ok and p then return p end
+  end
+  return path
+end
+
 local function label(u, text, color)
   if not u or u.valid ~= "map" then return end
   wesnoth.interface.float_label(u.x, u.y, string.format("<span color='%s'>%s</span>", color or "#ffd700", text))
@@ -136,11 +145,14 @@ function bfw.hint_note(var, u, title)
   local at = u
   if not (at and at.valid == "map") then at = wesnoth.units.find_on_map { side = 1, canrecruit = true }[1] end
   if not at or not title then return end
-  if not wml.variables.bfw_hint_told then
-    wml.variables.bfw_hint_told = true
-    wesnoth.interface.float_label(at.x, at.y, "<span color='#a0d0ff'>новое в справке: " .. title .. "\nШтаб → Справка</span>")
-  else
-    wesnoth.interface.float_label(at.x, at.y, "<span color='#a0d0ff'><small>справка: " .. title .. "</small></span>")
+  -- not on the unit: a floating label there covered the sprite and the moment's own labels (real screenshots: relic
+  -- find, veteran flash). A line of its own under the event line (bfw_look.lua bfw.hint_line); the map label only
+  -- where that line cannot be drawn
+  local first = not wml.variables.bfw_hint_told
+  wml.variables.bfw_hint_told = true
+  local text = first and ("● Новое в справке: " .. title .. "  ·  Штаб → Справка") or ("● В справке: " .. title)
+  if not (bfw.hint_line and bfw.hint_line(text)) then
+    wesnoth.interface.float_label(at.x, at.y, "<span color='#a0d0ff'>" .. text .. "</span>")
   end
 end
 local function hint_once(var, u)
@@ -574,7 +586,7 @@ function give_trophy(u)
   rescap(u)
   if bfw.moment then bfw.moment(u, "trophy") end
   if bfw.say then bfw.say(bfw_uname(u) .. " получает трофей «" .. t.name .. "».", "#ffd080") end
-  wesnoth.wml_actions.message { speaker = "narrator", image = t.image,
+  wesnoth.wml_actions.message { speaker = "narrator", image = popup_image(t.image, t.id),
     caption = "Трофей — " .. t.name, message = "Над телом поверженного врага найден трофей."
       .. (winner and (" У победителя уже три отличия, и трофей достаётся бойцу по имени " .. bfw_uname(u) .. ".") or "")
       .. "\n\n" .. t.description .. bfw.gear_tail() }
@@ -1032,7 +1044,7 @@ function bfw.on_capture()
   if bfw.say then bfw.say(bfw_uname(u) .. " находит реликвию «" .. r.name .. "».", "#80c0ff") end
   bfw.glory(1)
   bfw.mark_gear(u)
-  wesnoth.wml_actions.message { speaker = "narrator", image = r.image, caption = "Реликвия — " .. r.name,
+  wesnoth.wml_actions.message { speaker = "narrator", image = popup_image(r.image, r.id), caption = "Реликвия — " .. r.name,
     message = (promised and "Картограф не обманул: в этой деревне его ждала находка." or "В деревне нашлась старинная вещь.")
       .. (finder and (" У нашедшего уже три отличия, и реликвия достаётся бойцу по имени " .. bfw_uname(u) .. ".") or "")
       .. "\n\n" .. r.description .. bfw.gear_tail() }
@@ -3030,7 +3042,7 @@ local function champ_relic_drop(k, rid)
   bfw.mark_gear(who)
   sfx("bfw/relic.ogg")
   bfw.chron(bfw_uname(who) .. " забирает у павшего чемпиона реликвию «" .. r.name .. "».")
-  wesnoth.wml_actions.message { speaker = "narrator", image = r.image, caption = r.name,
+  wesnoth.wml_actions.message { speaker = "narrator", image = popup_image(r.image, r.id), caption = r.name,
     message = "При вражеском чемпионе была реликвия. Теперь она у бойца по имени " .. bfw_uname(who) .. ".\n\n" .. r.description
       .. bfw.gear_tail() }
   hint_once("bfw_hint_relic", who)
@@ -4224,8 +4236,12 @@ function bfw.doll_wml(u, slots, stats, nav, compact)
   local cards = {}
   for _, k in ipairs(m.path) do cards[#cards + 1] = slot_card(k, false) end
   for _, en in ipairs(m.paths) do
-    cards[#cards + 1] = G.card("st_" .. en.i, G.icon(en.title == "Задатки" and "talents" or "mark"), G.esc(G.cut(en.title or "", 24)),
-      G.esc(G.cut(en.line or "", 30)), "bfw_card_cobalt")
+    -- the line repeats the title («Задатки: A / B»): drop it, and give the rest two lines (no hover on a phone)
+    local t = G.cut(en.title or "", 24)
+    local line = G.cut(en.line or "", 200)
+    if line:sub(1, #t + 1) == t .. ":" then line = line:sub(#t + 2):gsub("^%s+", "") end
+    cards[#cards + 1] = G.card("st_" .. en.i, G.icon(en.title == "Задатки" and "talents" or "mark"), G.esc(t),
+      G.esc(G.cut(line, 56)), "bfw_card_cobalt", { wrap = true, cpl = 30 })
   end
   if #cards > 0 then p1[#p1 + 1] = card_grid(cards) end
   if #m.path_free > 0 then
@@ -4240,6 +4256,8 @@ function bfw.doll_wml(u, slots, stats, nav, compact)
     for _, k in ipairs(m.shop) do sc[#sc + 1] = slot_card(k, false) end
     p1[#p1 + 1] = card_grid(sc)
   end
+
+  p1[#p1 + 1] = { w = G.spacer(1, 24) }
 
   -- page 2: Характеристики
   local p2 = {}
@@ -4296,6 +4314,7 @@ function bfw.doll_wml(u, slots, stats, nav, compact)
     for _, en in ipairs(m.abil) do c[#c + 1] = chip("st_" .. en.i, G.mk(G.cut(en.abil, 28))) end
     p2[#p2 + 1] = chips(c, 3)
   end
+  p2[#p2 + 1] = { w = G.spacer(1, 24) }
 
   -- left column: portrait in its frame, bars, traits
   local portrait = tostring(u.portrait or "")
@@ -4335,7 +4354,9 @@ function bfw.doll_wml(u, slots, stats, nav, compact)
   if nav then head[#head + 1] = { w = G.btn("doll_next", "▶", "bfw_square"), o = { b = 4 } } end
   head[#head + 1] = { w = G.spacer(), o = { grow = 1, h = true } }
   local function tabbtn(id, text)
-    return T2.toggle_panel { id = id, definition = "bfw_tab", G.hbox { { w = G.label(id .. "_t", text, "bfw_title"), o = { border = "left,right", b = 18, align = "center" } } } }
+    -- 64 px high (a toggle_panel is as high as its content: the spacer sets it)
+    return T2.toggle_panel { id = id, definition = "bfw_tab", G.hbox { { w = G.spacer(1, S.btn) },
+      { w = G.label(id .. "_t", text, "bfw_title"), o = { border = "left,right", b = 18, align = "center" } } } }
   end
   head[#head + 1] = { w = tabbtn("tab_gear", "Снаряжение"), o = { b = 4 } }
   head[#head + 1] = { w = tabbtn("tab_stats", "Характеристики"), o = { b = 4 } }
@@ -4360,7 +4381,8 @@ function bfw.doll_wml(u, slots, stats, nav, compact)
   local body = T2.grid { T2.row { grow_factor = 1,
     G.column(G.vbox(left), { valign = "top", border = "right", b = 8 }),
     G.column(pages, { h = true, v = true, grow = 1, border = "left,right", b = 4 }),
-    G.column(details, { v = true, border = "left", b = 8 }) } }
+    -- fixed width (size_lock, height from the row): its text never widens it, so paging ◀ ▶ keeps every column in place
+    G.column(G.lock(dw, 0, details), { v = true, border = "left", b = 8 }) } }
   return G.window(T2.grid {
     T2.row { G.column(G.hbox(head), { h = true, border = "all", b = 6 }) },
     T2.row { grow_factor = 1, G.column(body, { h = true, v = true, border = "left,right,bottom", b = 8 }) } })
@@ -4465,7 +4487,7 @@ local function gear_fallback(u, slots, stats)
     else
       local it = items[i - 1]
       if not it then return end
-      wesnoth.wml_actions.message { speaker = "narrator", image = it.icon, caption = mk(it.name), message = mk(it.text) }
+      wesnoth.wml_actions.message { speaker = "narrator", image = popup_image(it.icon), caption = mk(it.name), message = mk(it.text) }
     end
   end
 end

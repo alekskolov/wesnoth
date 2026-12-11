@@ -229,7 +229,7 @@ function X.relic(u)
   if bfw.mark_gear then pcall(bfw.mark_gear, target) end
   if bfw.chron then pcall(bfw.chron, uname(target) .. " получает реликвию «" .. tostring(r.name) .. "» (тест).") end
   say("Тест: реликвия", (finder and (uname(finder) .. ": отличий уже " .. bfw.SLOTS .. ", реликвия досталась соседу — ") or "")
-    .. uname(target) .. ": «" .. tostring(r.name) .. "».\n\n" .. tostring(r.description or ""), r.image)
+    .. uname(target) .. ": «" .. tostring(r.name) .. "».\n\n" .. tostring(r.description or ""), bfw.popup_image and bfw.popup_image(r.image, r.id) or r.image)
 end
 
 local STAGE = { [0] = "признаков нет", [1] = "что-то пробуждается", [2] = "путь пробудился" }
@@ -684,7 +684,7 @@ local STEPS = {
       end
     end },
   { key = "find", title = "Находка реликвии",
-    text = "Гонцом (внизу слева) займите деревню с меткой «реликвия».",
+    text = "Гонцом (внизу слева) займите соседнюю деревню с золотым кольцом.",
     look = "Смотрите: блеск и кольцо у ног; «Боец» → ячейка «Реликвия».",
     done = function() return seen("find") or relic_of(wesnoth.units.get("sr_rider")) ~= nil end,
     again = function()
@@ -901,8 +901,28 @@ local function walk(utype, y)
   w = wesnoth.units.get(id)
   if not w then return end
   X.fx_dress(w)
-  wesnoth.wml_actions.move_unit { id = id, to_x = 16, to_y = y, fire_event = false, check_passability = false }
+  X.walk_real(id, 16, y)
   wesnoth.units.erase(wesnoth.units.get(id))
+end
+-- walks a unit along its row with ITS OWN movement anims, one hex at a time. [move_unit] draws a fake unit built from
+-- the type (move_unit_fake: type, gender, variation), so the anims fx_dress adds to a mainline unit (step dust) never
+-- show with it; [animate_unit] flag=movement plays the real unit's anim towards the next hex (offset 0~1 = one step)
+function X.walk_real(id, to_x, y)
+  local w = wesnoth.units.get(id)
+  if not w then return end
+  local x = w.x
+  local dir = to_x > x and 1 or -1
+  while w and x ~= to_x do
+    local nx = x + dir
+    if wesnoth.units.get(nx, y) then break end
+    if not G("BFW_NO_DISPLAY") then
+      wesnoth.wml_actions.animate_unit { flag = "movement", T.filter { id = id }, T.facing { x = nx, y = y } }
+    end
+    w:to_map(nx, y)
+    x = nx
+    w = wesnoth.units.get(id)
+  end
+  if w then wesnoth.wml_actions.redraw {} end
 end
 local function play(x, y, h)
   if not h or G("BFW_NO_DISPLAY") then return end

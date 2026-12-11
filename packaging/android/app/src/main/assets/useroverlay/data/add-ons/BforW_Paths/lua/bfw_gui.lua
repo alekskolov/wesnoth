@@ -39,7 +39,7 @@ G.SIZES = {
   list_w = 300,         -- Летопись / Справка list width
   hero = 150, hero_big = 230,
   bar_w = 150, bar_h = 18,
-  font = { h1 = 30, h2 = 20, title = 22, body = 22, note = 18, button = 22, square = 28 },
+  font = { h1 = 30, h2 = 20, title = 22, body = 22, note = 18, button = 22, square = 34 },
 }
 local S = G.SIZES
 
@@ -85,6 +85,22 @@ function G.hd(path)
   return path
 end
 function G.icon(key) return G.ICONS[key] or key end
+-- the picture of a [message] popup (relic, trophy, …): [message] draws its image at natural size, so the old 40 px
+-- item icon was a speck at the bottom of the portrait area. The 128 px redraw, shown at 160 lpx; other images as given
+G.POPUP_IMG = 160
+function bfw.popup_image(path, id)
+  -- by the thing's id first (relics keep a core items/ picture as image=; their own art is misc/bfw/icons/<id>.png)
+  local own = id and tostring(id):match("^bfw_((%a+)_[%w_]+)$")
+  if own then
+    local p = "misc/bfw/icons/" .. own .. ".png"
+    local hd = G.hd(p)
+    if hd ~= p then return hd .. "~SCALE(" .. G.POPUP_IMG .. "," .. G.POPUP_IMG .. ")" end
+  end
+  if not path or path == "" then return path end
+  local hd = G.hd(path)
+  if hd ~= path then return hd .. "~SCALE(" .. G.POPUP_IMG .. "," .. G.POPUP_IMG .. ")" end
+  return path
+end
 
 -- ===================================================================
 -- widget definitions (raw WML: no core macros; formulas written out)
@@ -94,10 +110,13 @@ local function rrect(fill, border, thick, r, inset)
   return T.round_rectangle { x = inset, y = inset, w = "(width - " .. (2 * inset) .. ")", h = "(height - " .. (2 * inset) .. ")",
     corner_radius = r or 8, border_thickness = thick or 1, border_color = border, fill_color = fill }
 end
+-- centred text (buttons): the whole width with centre alignment. A box of w = text_width squeezed the glyphs: the
+-- engine measures the label before the bold style is applied and blits the wider bold texture into it (real screenshots:
+-- condensed ~14 px button labels, ✕ drawn as a thin X)
 local function text_shape(size, bold, color, centred)
-  return T.text { x = centred and "(max((width - text_width) / 2, 0))" or 0,
+  return T.text { x = 0,
     y = centred and "(max((height - text_height) / 2, 0))" or 0,
-    w = centred and "(text_width)" or "(width)", h = "(text_height)", maximum_width = "(width)",
+    w = "(width)", h = "(text_height)", maximum_width = "(width)",
     font_size = size, font_style = bold and "bold" or "", color = color,
     text = "(text)", text_markup = "(text_markup)", text_alignment = centred and "center" or "(text_alignment)" }
 end

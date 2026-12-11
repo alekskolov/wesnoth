@@ -252,14 +252,17 @@ local function with_effects(adv, key)
   for _, e in ipairs(AMLA_HEAL) do adv[#adv + 1] = e end
   return adv
 end
+-- the advancement window's pictures (gen/masteries.py amla_image: the same icons, the engine's 60 px AMLA size)
+local RA_ICON = "misc/bfw/ui/icons/slot_mastery.png~SCALE(60,60)"
+local RA_ICON_AFTER = "misc/bfw/ui/icons/stat_hp.png~SCALE(60,60)"
 local function mastery_adv(id, key, req, excl, desc)
   local m = D.m[key]
   return with_effects({ id = id, strict_amla = true, max_times = 1, require_amla = req, exclude_amla = excl,
-    description = desc or (m.n .. ": " .. m.d), image = "icons/amla-default.png" }, key)
+    description = desc or (m.n .. ": " .. m.d), image = RA_ICON }, key)
 end
 local function after_adv(id, req)
   return { id = id, strict_amla = true, max_times = 100, require_amla = req,
-    description = "Здоровье +3, опыт до следующего бонуса +10%", image = "icons/amla-default.png",
+    description = "Здоровье +3, опыт до следующего бонуса +10%", image = RA_ICON_AFTER,
     { "effect", { apply_to = "hitpoints", increase_total = 3 } },
     AMLA_HEAL[1], AMLA_HEAL[2], AMLA_HEAL[3], AMLA_HEAL[4] }
 end
@@ -422,10 +425,12 @@ function bfw.ra_post(u, pend)
     if u.type == t then
       v.bfw_ra_cross = t
       local ut = wesnoth.unit_types[t]
-      label(u, "удача: новый путь!", "#e0c060")
       bfw.chron(uname(u) .. ": удача — " .. g(u, "выбрал", "выбрала") .. " необычный путь «" .. esc(ut and tostring(ut.name) or t) .. "».")
       if bfw.moment then bfw.moment(u, "luck") end
-      if bfw.say then bfw.say(uname(u) .. ": удача — необычный путь «" .. esc(ut and tostring(ut.name) or t) .. "»!", "#e0c060") end
+      -- the event line says it; a floating label over the unit only where that line cannot be drawn
+      if not (bfw.say and bfw.say(uname(u) .. ": удача — необычный путь «" .. esc(ut and tostring(ut.name) or t) .. "»!", "#e0c060")) then
+        label(u, "удача: новый путь!", "#e0c060")
+      end
       hint_once("bfw_hint_ra_luck", u)
     end
   elseif pend == "a-" then
@@ -436,10 +441,11 @@ function bfw.ra_post(u, pend)
     -- the engine adds the picked AMLA before post advance; the key was not taken at pre advance (pool filter)
     if (taken(u)["bfw_mast_" .. k] or 0) > 0 then
       v.bfw_ra_lucky = k
-      label(u, "★ удача: " .. mname(k), "#e0c060")
       bfw.chron(uname(u) .. ": удача — приём чужой школы «" .. mname(k) .. "».")
       if bfw.moment then bfw.moment(u, "luck") end
-      if bfw.say then bfw.say(uname(u) .. ": удача — приём чужой школы «" .. mname(k) .. "»!", "#e0c060") end
+      if not (bfw.say and bfw.say(uname(u) .. ": удача — приём чужой школы «" .. mname(k) .. "»!", "#e0c060")) then
+        label(u, "★ удача: " .. mname(k), "#e0c060")
+      end
       hint_once("bfw_hint_ra_luck", u)
     end
   end
@@ -449,7 +455,10 @@ function bfw.ra_post(u, pend)
     local m, e = rolled(u, key, p)
     remember(u, key, m, e)
     v.bfw_ra_shown = key
-    label(u, "задатки: " .. mname(m) .. " / " .. mname(e), "#e0c060")
+    -- a row under the moment's event line (veteran, mastery) rather than a label over the unit's flash
+    if not (bfw.say and bfw.say(uname(u) .. " — задатки: " .. mname(m) .. " / " .. mname(e), "#e0c060", true)) then
+      label(u, "задатки: " .. mname(m) .. " / " .. mname(e), "#e0c060")
+    end
     bfw.chron(uname(u) .. " раскрывает задатки: " .. tree_line(m, e) .. ".")
     hint_once("bfw_hint_ra_tree", u)
   end

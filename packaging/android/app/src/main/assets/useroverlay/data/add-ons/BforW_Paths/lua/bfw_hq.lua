@@ -144,18 +144,23 @@ local function page_council(D)
       { "c_guide", "Как устроен совет?", "bfw_big" } }), o = { v = true, border = "left", b = 8 } } }
 end
 
+local ORDER_W = 380   -- order card width (three fit the page at 1560 px; wider pages share the rest equally)
 local function page_orders(D)
   local cards = {}
   for _, o in ipairs(D.orders) do
     local label = ({ ok = "Отдать приказ", used = "Отдан в этом бою", wait = "Только в свой ход, в бою" })[o.state]
-      or ("Нужна доктрина «" .. o.name .. "»")
+      or "Нужна доктрина в Совете"   -- the card title is the doctrine's name
     local dim = o.state ~= "ok"
+    -- every card the same width (a spacer row; the text wraps inside it), the description from the top of its row,
+    -- titles and icons in colour even when the order is not available yet (the button says why): the page never
+    -- reads as switched off
     cards[#cards + 1] = { w = G.panel(dim and "bfw_box" or "bfw_frame", G.vbox {
-      { w = G.image(nil, G.icon(ORDER_ICON[o.kind]) .. (dim and "~GS()" or ""), "bfw_hero"), o = { align = "center", b = 8 } },
-      { w = G.label(nil, dim and G.col("note", "<b>" .. o.name .. "</b>") or o.name, "bfw_h1"), o = { border = "left,right", b = 10 } },
-      { w = G.label(nil, mk(o.text), "bfw_body", { wrap = true, cpl = 26 }), o = { h = true, border = "left,right,top", b = 10 }, rgrow = 1 },
+      { w = G.image(nil, G.icon(ORDER_ICON[o.kind]), "bfw_hero"), o = { align = "center", b = 8 } },
+      { w = G.label(nil, o.name, "bfw_h1"), o = { border = "left,right", b = 10 } },
+      { w = G.label(nil, mk(o.text), "bfw_body", { wrap = true, cpl = 26 }), o = { h = true, valign = "top", border = "left,right,top", b = 10 }, rgrow = 1 },
       { w = G.label(nil, "раз за бой", "bfw_note"), o = { border = "left,right", b = 10 } },
-      { w = G.btn("ord_" .. o.kind, label, "bfw_primary"), o = { h = true, b = 10 } } }), o = { h = true, v = true, grow = 1, b = 4 } }
+      { w = G.btn("ord_" .. o.kind, label, "bfw_primary"), o = { h = true, b = 10 } },
+      { w = G.spacer(ORDER_W, 1) } }), o = { h = true, v = true, grow = 1, b = 4 } }
   end
   return G.vbox { { w = G.label(nil, "Приказы армии — раз за бой, их отдаёт лидер. Нажмите «Отдать приказ».", "bfw_note"), o = { b = 4 } },
     { w = G.scroll("orders_scroll", G.hbox(cards)), o = { h = true, v = true }, rgrow = 1 } }
@@ -184,9 +189,11 @@ end
 
 local function page_hall(D)
   if not D.hall or #D.hall == 0 then
+    -- the last row takes the spare height (gui2 splits it between rows that all have grow 0: the two lines stood 250 px apart)
     return G.vbox { { w = G.label(nil, "Чертог пока пуст.", "bfw_h2"), o = { b = 8 } },
       { w = G.label(nil, "После победы в последнем бою кампании сюда можно вписать до трёх героев армии. Они останутся здесь навсегда, во всех кампаниях.",
-        "bfw_body", { wrap = true, cpl = 60 }), o = { h = true, b = 8 } } }
+        "bfw_body", { wrap = true, cpl = 60 }), o = { h = true, b = 8 } },
+      { w = G.spacer(1, 1), rgrow = 1 } }
   end
   local tiles = {}
   for i = 1, math.min(#D.hall, 48) do
@@ -246,8 +253,10 @@ local function page_challenge(D)
   if not c then return G.label(nil, "Нет данных.", "bfw_note") end
   local dials = {}
   for _, d in ipairs(DIALS) do
-    dials[#dials + 1] = { w = T.toggle_panel { id = d[2], definition = "bfw_tab", G.hbox { { w = G.label(d[2] .. "_t",
-      (c.dial == d[1] and "✓ " or "") .. d[3], "bfw_title"), o = { border = "left,right", b = 24, align = "center" } } } }, o = { b = 4 } }
+    -- a toggle_panel takes its height from its content (the definition's min_height is not applied): the spacer
+    -- makes these the 64 px touch targets they must be
+    dials[#dials + 1] = { w = T.toggle_panel { id = d[2], definition = "bfw_tab", G.hbox { { w = G.spacer(1, S.btn) },
+      { w = G.label(d[2] .. "_t", (c.dial == d[1] and "✓ " or "") .. d[3], "bfw_title"), o = { grow = 1, border = "left,right", b = 32, align = "center" } } } }, o = { b = 6 } }
   end
   local parts = "• слава побед и лавров: " .. c.gt .. " (каждые " .. c.div .. " — +1, не больше +5)\n"
     .. "• бойцы 3-го уровня и выше: " .. c.n3 .. " (каждые четверо — +1, не больше +1; герои и лидер не в счёт)\n"
