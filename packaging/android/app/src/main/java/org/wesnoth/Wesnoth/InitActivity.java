@@ -412,7 +412,7 @@ public class InitActivity extends Activity {
 	}
 
 	/** Add-ons that older builds asked to install by hand and that are now obsolete. */
-	private static final String[] OBSOLETE_ADDONS = { "Enable_Extra_Advancements", "BforW_Theme" };
+	private static final String[] OBSOLETE_ADDONS = { "Enable_Extra_Advancements", "BforW_Theme", "XP_Bank" };
 
 	/**
 	 * Installs the add-ons bundled in the APK under assets/useroverlay/ into the
