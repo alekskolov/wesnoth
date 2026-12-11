@@ -17,6 +17,7 @@
 #include "gui/dialogs/unit_advance.hpp"
 
 #include "gui/widgets/button.hpp"
+#include "gui/widgets/drawing.hpp"
 #include "gui/widgets/listbox.hpp"
 #include "gui/widgets/unit_preview_pane.hpp"
 #include "gui/widgets/window.hpp"
@@ -30,6 +31,32 @@ namespace gui2::dialogs
 {
 
 REGISTER_DIALOG(unit_advance)
+
+namespace
+{
+/**
+ * The portrait of an advancement option (Android fork): the sample's own portrait (gender, variation, a custom one
+ * kept across advancements). A sample that shows its type's portrait may get another one from the unit's variables:
+ * [advance_portrait] type=<type id> image=<path> (written by an add-on in a "pre advance" event, e.g. the look the
+ * unit will wear after the level-up). Empty when the unit has no portrait (its sprite is in the list already).
+ */
+std::string advance_portrait(const unit& sample)
+{
+	std::string img = sample.big_profile();
+	if(img == sample.type().big_profile() || img == sample.absolute_image()) {
+		for(const config& c : sample.variables().child_range("advance_portrait")) {
+			if(c["type"].str() == sample.type_id() && !c["image"].empty()) {
+				img = c["image"].str();
+				break;
+			}
+		}
+	}
+	if(img.empty() || img == sample.absolute_image()) {
+		return "";
+	}
+	return img;
+}
+} // namespace
 
 unit_advance::unit_advance(const std::vector<unit_const_ptr>& samples, std::size_t real)
 	: modal_dialog(window_id())
@@ -102,6 +129,13 @@ void unit_advance::list_item_clicked()
 
 	find_widget<unit_preview_pane>("advancement_details")
 		.set_display_data(*previews_[selected_row]);
+
+	// optional: only a window definition with this drawing shows portraits (Android overlay unit_advance.cfg)
+	if(auto portrait = find_widget<drawing>("advancement_portrait", false, false)) {
+		const std::string img = advance_portrait(*previews_[selected_row]);
+		portrait->set_label(img);
+		portrait->set_visible(img.empty() ? widget::visibility::hidden : widget::visibility::visible);
+	}
 }
 
 void unit_advance::show_help()
