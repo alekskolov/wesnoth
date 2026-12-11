@@ -813,7 +813,8 @@ end
 
 -- Heir to the Throne: winter power and Knalga's blessing (covers units on the map and on the recall list)
 local WINTER_TYPES = { ["BFW Frost Mage"]=true, ["BFW Frost Archmage"]=true, ["BFW Stormcaller"]=true,
-  ["BFW Storm Mistress"]=true, ["BFW Tidecaller"]=true, ["BFW Sea Witch"]=true, ["BFW Storm Priestess"]=true }
+  ["BFW Storm Mistress"]=true, ["BFW Tidecaller"]=true, ["BFW Sea Witch"]=true, ["BFW Storm Priestess"]=true,
+  ["BFW Ice Warden"]=true }   -- L3P: the ice-armoured frost mage (specs_l3paths.WINTER_ADD)
 
 function has_object(u, id)
   local mods = wml.get_child(u.__cfg, "modifications")
