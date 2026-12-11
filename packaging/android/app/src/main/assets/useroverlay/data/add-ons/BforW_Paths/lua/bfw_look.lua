@@ -426,6 +426,15 @@ wesnoth.units.remove_modifications = function(u, filter, kind, ...)
   return r
 end
 
+-- advance (event bfw_lvl_advance, right before the engine builds the advanced unit): remember the type. The level-up
+-- transformation (gen.py levelup_fx, Codex bforw-vfx-levelup-01) [levelin_anim] plays only if the type changed
+-- ([filter] formula wml_vars.bfw_lvfrom != type), so an AMLA / mastery pick keeps the engine's plain fade.
+function bfw.lvl_advance()
+  local c = wesnoth.current.event_context
+  local u = c.x1 and wesnoth.units.get(c.x1, c.y1)
+  if u then u.variables.bfw_lvfrom = u.type end
+end
+
 -- post advance (level-up, mastery, hidden branch, «Задатки»): the moment for a mastery, then the look
 local _post = bfw.on_post_advance
 function bfw.on_post_advance()

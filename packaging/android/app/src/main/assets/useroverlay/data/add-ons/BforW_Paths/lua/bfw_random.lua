@@ -252,13 +252,14 @@ local function with_effects(adv, key)
   for _, e in ipairs(AMLA_HEAL) do adv[#adv + 1] = e end
   return adv
 end
--- the advancement window's pictures (gen/masteries.py amla_image: the same icons, the engine's 60 px AMLA size)
+-- the advancement window's pictures (gen/masteries.py amla_image: the same icons, the engine's 60 px AMLA size);
+-- a mastery with its own picture (BFW_RA.m[key].i, misc/bfw/ui/mastery/mastery_<key>.png) shows that one
 local RA_ICON = "misc/bfw/ui/icons/slot_mastery.png~SCALE(60,60)"
 local RA_ICON_AFTER = "misc/bfw/ui/icons/stat_hp.png~SCALE(60,60)"
 local function mastery_adv(id, key, req, excl, desc)
   local m = D.m[key]
   return with_effects({ id = id, strict_amla = true, max_times = 1, require_amla = req, exclude_amla = excl,
-    description = desc or (m.n .. ": " .. m.d), image = RA_ICON }, key)
+    description = desc or (m.n .. ": " .. m.d), image = m.i and (m.i .. "~SCALE(60,60)") or RA_ICON }, key)
 end
 local function after_adv(id, req)
   return { id = id, strict_amla = true, max_times = 100, require_amla = req,
