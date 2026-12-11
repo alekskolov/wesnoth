@@ -127,7 +127,7 @@ local HINTS = {
   { id = "bfw_hint_rescap", title = "Предел стойкости",
     text = "Прибавки к сопротивлениям от черт, наград, вещей, шрамов и путей развития складываются, но не больше чем на +25% к природной стойкости бойца и не выше 70%. Лишнее не действует. Что срезано, видно в окне «Боец» → «Характеристики» → строка сопротивления.\n\nВременные эффекты (заклинания, приказы и прочее до конца хода или боя) и вещи из лавки WesMart в этот предел не входят." },
   { id = "bfw_hint_awaken", title = "Пробуждение вещей",
-    text = "Реликвия, трофей или наследие пробуждается, когда её владелец сразит 8 врагов: вещь становится немного сильнее." },
+    text = "Реликвия, трофей или наследие пробуждается и становится немного сильнее. Обычно для этого владельцу нужно сразить 8 врагов, но у многих вещей своё условие: оно написано в описании вещи («Пробуждение: …»)." },
   { id = "bfw_hint_threat", title = "Сила врага",
     text = "Чем больше славы принесли армии победы и лавры и чем больше у вас бойцов 3-го уровня, тем серьёзнее враг: у него появляются бывалые бойцы, чаще выходят чемпионы, командиры держат военный совет, а казна чуть богаче.\n\nТекущая сила врага (0–8) и что она даёт — в «Штаб → Испытание». Там же можно сделать походы легче или тяжелее." },
 }
@@ -512,6 +512,38 @@ TROPHIES = {
         T.affect_adjacent {}, T.filter_student { T.filter_weapon { range = "melee" } } } } } } },
 }
 
+-- content C1: trophies II (lua/bfw_more_data.lua): kin trophies (fam), awakening after 4 kills of that kin
+for _, t in ipairs(TROPHIES) do t.description = t.description .. "\n\nПробуждение: сразить 8 врагов." end
+if BFW_MORE and BFW_MORE.trophies then
+  for _, t in ipairs(BFW_MORE.trophies) do
+    local x = {}
+    for k, v in pairs(t) do x[k] = v end
+    x.awake, x.awake_def = nil, t.awake
+    if not t.noart then x.image = "misc/bfw/icons/" .. t.icon .. ".png" end
+    x.description = t.description .. "\n\nПробуждение: сразить 4 " .. (BFW_MORE.FAMILY_GEN[t.fam] or "врагов") .. "."
+    TROPHIES[#TROPHIES + 1] = x
+  end
+end
+bfw.TROPHIES = TROPHIES
+-- the map overlay of a trophy (no own art yet: the generic gear marker)
+function bfw.trophy_ov(t)
+  return t.noart and "misc/bfw/relic.png" or ("misc/bfw/ov/" .. t.id:gsub("^bfw_", "") .. ".png")
+end
+-- weighted pick: weight 3, or 1 for things the army found in its previous campaign (BforW_Meta memory, bfw_hall.lua)
+function bfw.c1_wpick(list, last)
+  last = last or ""
+  if last == "" then return list[mathx.random(1, #list)] end   -- no memory: the old uniform pick (same RNG use)
+  local w, total = {}, 0
+  for i, x in ipairs(list) do
+    w[i] = last:find(x.id, 1, true) and 1 or 3
+    total = total + w[i]
+  end
+  if total == 0 then return nil end
+  local r = mathx.random(1, total)
+  for i, x in ipairs(list) do r = r - w[i] if r <= 0 then return x end end
+  return list[#list]
+end
+
 function give_trait(u)
   if outsider(u) then return end   -- balance r11: the veteran trait takes no «отличие» slot
   local pool = {}
@@ -550,7 +582,7 @@ local function give_title(u, race)
   wesnoth.units.add_modification(u, "trait", cfg)
   flash(u)
   sfx("fanfare-short.wav")
-  bfw.chron(bfw_uname(u) .. " получает титул «" .. name .. "».")
+  bfw.chron_v("title", u, { x = name })
   bfw.glory(1)
   u.variables.bfw_titles = (u.variables.bfw_titles or 0) + 1
   label(u, "Титул: " .. name, "#ff9040")
@@ -559,7 +591,7 @@ local function give_title(u, race)
   hint_once("bfw_hint_title", u)
 end
 
-function give_trophy(u)
+function give_trophy(u, dead)
   if outsider(u) or u.variables.bfw_trophy or u.side ~= 1 then return end
   -- «Отличия»: a full winner leaves the trophy to a neighbour with a free slot, else it becomes glory
   local winner
@@ -569,21 +601,32 @@ function give_trophy(u)
     if not u then bfw.slot_glory(winner) return end
   end
   local taken = wml.variables.bfw_trophies or ""
-  local pool = {}
+  local kin, gen = {}, {}
   local has_cry = u:matches { ability = "bfw_warcry" }
+  local fam = dead and BFW_MORE and BFW_MORE.FAMILY and BFW_MORE.FAMILY[dead.race]
   for _, t in ipairs(TROPHIES) do
-    if not taken:find(t.id, 1, true) and not (has_cry and t.id == "bfw_trophy_horn") then pool[#pool + 1] = t end
+    if not taken:find(t.id, 1, true) and not (has_cry and t.id == "bfw_trophy_horn") then
+      if t.fam and t.fam == fam then kin[#kin + 1] = t elseif not t.fam then gen[#gen + 1] = t end
+    end
+  end
+  -- content C1: 75% a trophy of the fallen leader's kin, else the generic five, else any left
+  local pool = gen
+  if #kin > 0 and (#gen == 0 or roll_hash(wesnoth.scenario.id .. ":trophyfam:" .. tostring(dead and dead.id)) % 100 < 75) then pool = kin end
+  if #pool == 0 then
+    for _, t in ipairs(TROPHIES) do if not taken:find(t.id, 1, true) and not (has_cry and t.id == "bfw_trophy_horn") then pool[#pool + 1] = t end end
   end
   if #pool == 0 then return end
-  local t = pool[mathx.random(1, #pool)]
+  local t = bfw.c1_wpick(pool, bfw.meta_last and bfw.meta_last("trophy"))
   wml.variables.bfw_trophies = taken .. "," .. t.id
   u.variables.bfw_trophy = t.id
   u.variables.bfw_tk = -1   -- r6 awakening: the kill that brought the trophy does not count
+  u.variables.bfw_tfk = t.fam and -1 or nil
   local cfg = { id = t.id, name = t.name, description = t.description, image = t.image, duration = "forever" }
   for _, e in ipairs(t.effects) do cfg[#cfg + 1] = e end
-  cfg[#cfg + 1] = overlay("misc/bfw/ov/" .. t.id:gsub("^bfw_", "") .. ".png")
+  cfg[#cfg + 1] = overlay(bfw.trophy_ov(t))
   wesnoth.units.add_modification(u, "object", cfg)
   rescap(u)
+  if bfw.chron_v then bfw.chron_v("trophy", u, { x = t.name }) end
   if bfw.moment then bfw.moment(u, "trophy") end
   if bfw.say then bfw.say(bfw_uname(u) .. " получает трофей «" .. t.name .. "».", "#ffd080") end
   wesnoth.wml_actions.message { speaker = "narrator", image = popup_image(t.image, t.id),
@@ -625,7 +668,7 @@ function bfw.on_die()
     v[key] = rn
     if rn == 5 and (v.bfw_titles or 0) < 2 then give_title(k, r) end
   end
-  if dead.canrecruit then give_trophy(k) end
+  if dead.canrecruit then give_trophy(k, dead) end
   bfw.kill_extras(k, dead)
   bfw.pers_kill(k)
   bfw.pursuit(k, c)
@@ -952,8 +995,20 @@ local RELICS = {
         description = "Боец освещает всё вокруг: соседние бойцы сражаются как при более светлом времени суток." } } },
       T.effect { apply_to = "attack", range = "ranged", increase_damage = "-10%" } } },
 }
+-- content C1: relics II (lua/bfw_more_data.lua): themes, tiers, awakening conditions; the old 16 are theme "any"
+if BFW_MORE and BFW_MORE.relics then
+  for _, r in ipairs(BFW_MORE.relics) do
+    local x = {}
+    for k, v in pairs(r) do x[k] = v end
+    x.awake, x.awake_def = nil, r.awake   -- relic_object reads .awake as «this definition is the awakened one»
+    if not r.noart then x.image = "misc/bfw/icons/" .. r.icon .. ".png" end
+    x.description = r.description .. "\n\nПробуждение: " .. r.wake.text .. "."
+    RELICS[#RELICS + 1] = x
+  end
+end
 RELIC_BY_ID = {}
 for _, r in ipairs(RELICS) do RELIC_BY_ID[r.id] = r end
+bfw.RELIC_BY_ID = RELIC_BY_ID
 
 -- a relic carried by an enemy champion in this scenario is kept out of the village pool
 function relic_reserved()
@@ -971,6 +1026,49 @@ function relic_pool()
     if not taken:find(r.id, 1, true) and r.id ~= res then pool[#pool + 1] = r end
   end
   return pool
+end
+
+-- the theme of the village at x,y (lua/bfw_more_data.lua THEME_OF; first match)
+function bfw.relic_theme_at(x, y)
+  local M = BFW_MORE
+  if not (M and M.THEME_OF and x and y) then return nil end
+  for _, row in ipairs(M.THEME_OF) do
+    local ok, n = pcall(function() return #wesnoth.map.find { x = x, y = y, terrain = row[1] } end)
+    if ok and n > 0 then return row[2] end
+  end
+  return nil
+end
+-- content C1: which relic of the pool a find gives. Special villages (not "road"): THEME_SHARE% from their theme;
+-- weights: tier (common 3, rare 1), + CAMPAIGN_W for the campaign's theme, things found in the previous campaign
+-- (BforW_Meta memory) a third. h = the find's roll_hash: no RNG call (the capture stays undoable).
+function bfw.relic_pick(pool, h, x, y, theme)
+  local M = BFW_MORE or {}
+  theme = theme or bfw.relic_theme_at(x, y)
+  local ok, c = pcall(function() return wesnoth.scenario.campaign end)
+  local camp = M.CAMPAIGN_THEME and ok and type(c) == "table" and c.id and M.CAMPAIGN_THEME[tostring(c.id)]
+  local last = bfw.meta_last and bfw.meta_last("relic") or ""
+  local sub = pool
+  if theme and theme ~= "road" and (h % 100) < (M.THEME_SHARE or 60) then
+    local tl = {}
+    for _, r in ipairs(pool) do if r.theme == theme then tl[#tl + 1] = r end end
+    if #tl > 0 then sub = tl end
+  end
+  local tw = M.TIER_W or { 3, 1 }
+  local w, total = {}, 0
+  for i, r in ipairs(sub) do
+    local x1 = tw[r.tier or 1] or 3
+    if camp and r.theme == camp then x1 = x1 + (M.CAMPAIGN_W or 2) end
+    if last:find(r.id, 1, true) then x1 = math.max(1, x1 // 3) end
+    w[i] = x1
+    total = total + x1
+  end
+  if total <= 0 then return sub[(h // 100) % #sub + 1] end
+  local roll = (h // 100) % total
+  for i, r in ipairs(sub) do
+    roll = roll - w[i]
+    if roll < 0 then return r end
+  end
+  return sub[#sub]
 end
 
 function relic_object(r)
@@ -994,6 +1092,13 @@ function give_relic(u, r, keep_moves)
   elseif full then u.moves = u.max_moves end
   u.variables.bfw_relic = r.id
   u.variables.bfw_has_relic = true
+  -- content C1: an awakening condition counts from now (a new carrier starts again)
+  local base = RELIC_BY_ID[r.id]
+  local wk = base and base.wake
+  u.variables.bfw_rwb, u.variables.bfw_rv = nil, nil
+  if wk and wk.c ~= "kills" and wk.c ~= "victories" then
+    u.variables.bfw_rwb = bfw.hb_val and bfw.hb_val(u, wk.c) or (tonumber(u.variables[wk.c]) or 0)
+  end
   rescap(u)
   flash(u)
 end
@@ -1027,7 +1132,7 @@ function bfw.on_capture()
     return
   end
   wml.variables.bfw_relic_promise = nil
-  local r = pool[(h // 100) % #pool + 1]
+  local r = bfw.relic_pick(pool, h, c.x1, c.y1)
   wml.variables.bfw_relic_scn = wesnoth.scenario.id
   -- «Отличия»: a full finder hands it to a neighbour with a free slot; with nobody, it stays in the pool as glory
   local finder
@@ -1039,7 +1144,7 @@ function bfw.on_capture()
   wml.variables.bfw_relics_taken = taken .. "," .. r.id
   give_relic(u, r)
   sfx("bfw/relic.ogg")
-  bfw.chron(bfw_uname(u) .. " находит реликвию «" .. r.name .. "».")
+  if bfw.chron_v then bfw.chron_v("relic", u, { x = r.name }) else bfw.chron(bfw_uname(u) .. " находит реликвию «" .. r.name .. "».") end
   if bfw.moment then bfw.moment(u, "relic") end
   if bfw.say then bfw.say(bfw_uname(u) .. " находит реликвию «" .. r.name .. "».", "#80c0ff") end
   bfw.glory(1)
@@ -1219,6 +1324,7 @@ function gold_cut(pct)
   return want - cur
 end
 
+bfw._c1_sbuff, bfw._c1_add_xp = scenario_buff, add_xp   -- content C1: bfw._road (below, another scope)
 DECISIONS = {
   { id = "refugees", need_gold = 30, caption = "Беженцы у дороги",
     text = "У обочины сидят измождённые беженцы. Старейшина просит хоть немного золота на хлеб.",
@@ -1352,7 +1458,8 @@ function bfw.road_decision()
     wml.variables.bfw_dec_used = ""
     return
   end
-  local d = pool[mathx.random(1, #pool)]
+  -- content C1: weight 3, events of the previous campaign 1 (BforW_Meta memory, bfw_hall.lua)
+  local d = bfw.c1_wpick(pool, bfw.meta_last and bfw.meta_last("road"))
   wml.variables.bfw_dec_used = used .. "," .. d.id
   wml.variables.bfw_dec_last = n
   -- UI redesign §4.4: what each choice does is the option's second line (description), not a list in the text
@@ -1418,7 +1525,7 @@ function form_bond(a, b)
     if u.valid == "map" then flash(u) end
   end
   sfx("bfw/bond.ogg")
-  bfw.chron(bfw_uname(a) .. " и " .. bfw_uname(b) .. " становятся побратимами.")
+  bfw.chron_v("bond", a, { y = bfw_uname(b) })
   bfw.glory(1)
   label(a, "побратимы", "#80ff80")
   label(b, "побратимы", "#80ff80")
@@ -1477,7 +1584,7 @@ function bfw.oaths()
           x.variables.bfw_oath2 = true
         end
         sfx("bfw/oath.ogg")
-        bfw.chron(bfw_uname(u) .. " и " .. bfw_uname(p) .. " приносят клятву побратимов.")
+        bfw.chron_v("oath", u, { y = bfw_uname(p) })
         bfw.glory(1)
         label(u, "клятва", "#80ff80")
         label(p, "клятва", "#80ff80")
@@ -1643,10 +1750,57 @@ local DECISIONS2 = {
     end },
 }
 for _, d in ipairs(DECISIONS2) do DECISIONS[#DECISIONS + 1] = d end
+-- content C1: road events III (lua/bfw_more_data.lua); their apply / due functions use bfw._road
+if BFW_MORE and BFW_MORE.decisions then for _, d in ipairs(BFW_MORE.decisions) do DECISIONS[#DECISIONS + 1] = d end end
+bfw.DECISIONS = DECISIONS
+bfw._road = {
+  narr = narr, scenario_buff = bfw._c1_sbuff, add_xp = bfw._c1_add_xp, gold_cut = gold_cut, battle_no = battle_no, roll_hash = roll_hash,
+  form_bond = form_bond, relic_pool = relic_pool, uname = bfw_uname, esc = esc, g = g, label = label, flash = flash,
+  glory = function(n)
+    if n >= 0 then bfw.glory(n) return end
+    wml.variables.bfw_glory = math.max(0, (tonumber(wml.variables.bfw_glory) or 0) + n)
+    local l = wesnoth.units.find_on_map { side = 1, canrecruit = true }[1]
+    if l then label(l, n .. " славы", "#c0a080") end
+  end,
+  relic_pick = function(theme)
+    local pool = relic_pool()
+    if #pool == 0 then return nil end
+    return bfw.relic_pick(pool, roll_hash(wesnoth.scenario.id .. ":relicbuy"), nil, nil, theme)
+  end,
+  -- a bought / found relic to the leader's neighbour (or the most experienced fighter) with a free отличие
+  give_relic_to = function(side, r, msg)
+    local l = wesnoth.units.find_on_map { side = side, canrecruit = true }[1]
+    local best, bk
+    for _, u in ipairs(wesnoth.units.find_on_map { side = side }) do
+      if not u.variables.bfw_has_relic and not outsider(u) and bfw.slot_free(u) then
+        local k = u.level * 1000 + u.experience + ((l and wesnoth.map.distance_between(u.x, u.y, l.x, l.y) <= 1) and 100000 or 0)
+        if not bk or k > bk then best, bk = u, k end
+      end
+    end
+    if not best then return false end
+    wml.variables.bfw_relics_taken = (wml.variables.bfw_relics_taken or "") .. "," .. r.id
+    give_relic(best, r)
+    bfw.mark_gear(best)
+    sfx("bfw/relic.ogg")
+    if bfw.chron_v then bfw.chron_v("relic", best, { x = r.name }) end
+    wesnoth.wml_actions.message { speaker = "narrator", image = popup_image(r.image, r.id), caption = "Реликвия — " .. r.name,
+      message = (msg or "") .. " Её получает боец по имени " .. bfw_uname(best) .. ".\n\n" .. r.description .. bfw.gear_tail() }
+    return true
+  end,
+  bg_reveal = function(u) return bfw.depth_bg_reveal and bfw.depth_bg_reveal(u) or false end,
+  gift_awaken = function(u, why) return bfw.depth_gift_awaken and bfw.depth_gift_awaken(u, why) or false end,
+}
 
 local _road = bfw.road_decision
 function bfw.road_decision()
   if not no_battle() and player_side(1) and wesnoth.scenario.type == "scenario" then
+    -- content C1: delayed payoffs of road events (every scenario, before the pick)
+    for _, d in ipairs(DECISIONS) do
+      if d.due then
+        local ok, err = pcall(d.due, 1)
+        if not ok then pcall(wesnoth.log, "error", "BforW road due " .. tostring(d.id) .. ": " .. tostring(err), true) end
+      end
+    end
     local pb = wml.variables.bfw_pending_bandits
     if pb and battle_no() >= pb and bandits_return(1) then
       wml.variables.bfw_pending_bandits = nil
@@ -1667,7 +1821,7 @@ function bfw.on_any_death(dead, k)
     names[#names + 1] = uname(dead):gsub(",", " ") .. " (ур. " .. dead.level .. ")"
     while #names > 30 do table.remove(names, 1) end
     wml.variables.bfw_fallen_names = table.concat(names, ", ")
-    bfw.chron(g(dead, "Пал ", "Пала ") .. bfw_uname(dead) .. " (" .. esc(tostring(wesnoth.unit_types[dead.type] and wesnoth.unit_types[dead.type].name or dead.type)) .. ", ур. " .. dead.level .. ").")
+    bfw.chron_v("fallen", dead, { x = esc(tostring(wesnoth.unit_types[dead.type] and wesnoth.unit_types[dead.type].name or dead.type)), n = dead.level })
   end
   -- a fallen battle brother leaves his partner grieving (and seeking revenge)
   if player_side(dead.side) and dead.variables.bfw_bond then
@@ -1712,7 +1866,7 @@ function bfw.on_any_death(dead, k)
   if dead.variables.bfw_nemesis and player_side(k.side) and wesnoth.sides.is_enemy(k.side, dead.side) and not outsider(k) then
     label(k, "отмщение!", "#ffd700")
     sfx("bfw/vengeance.ogg")
-    bfw.chron(bfw_uname(k) .. " мстит за павшего: " .. esc(dead.variables.bfw_nemesis) .. ".")
+    bfw.chron_v("vengeance", k, { x = esc(dead.variables.bfw_nemesis) })
     bfw.glory(2)
     if not k.variables.bfw_vet then
       give_trait(k)
@@ -1791,7 +1945,7 @@ local function try_scar(u, before, dmg_type)
   rescap(u)
   label(u, "шрам (" .. SCAR_WORD[dmg_type] .. ")", "#ff9090")
   sfx("bfw/scar.ogg")
-  bfw.chron(bfw_uname(u) .. " чудом выживает и получает шрам: +10% к сопротивлению " .. SCAR_RES[dmg_type] .. ".")
+  bfw.chron_v("scar", u, { x = SCAR_RES[dmg_type] })
   flash(u)
   hint_once("bfw_hint_scar", u)
 end
@@ -2938,6 +3092,9 @@ local AWAKE = {
         affect_allies = true, affect_self = false, T.affect_adjacent {} } } } } },
 }
 
+-- content C1: awakened relics II
+if BFW_MORE and BFW_MORE.relics then for _, r in ipairs(BFW_MORE.relics) do AWAKE[r.id] = r.awake end end
+
 local HEIR_RACE = { human = "людей", elf = "эльфов", orc = "орков", troll = "троллей", undead = "нежити", drake = "дрейков",
   lizard = "ящеров", dwarf = "гномов", goblin = "гоблинов", merman = "водяных", naga = "наг", wolf = "волков",
   wose = "древней", bats = "летучих мышей", gryphon = "грифонов", monster = "чудовищ",
@@ -2948,6 +3105,9 @@ local HEIR_RACE = { human = "людей", elf = "эльфов", orc = "орко�
 do
   local AWAKE_WORD = { m = " (пробуждён)", f = " (пробуждена)", n = " (пробуждено)" }
   local RELIC_GENDER = { bfw_relic_branch = "f", bfw_relic_flask = "f", bfw_relic_bone = "n", bfw_relic_spear = "n", bfw_relic_orb = "n" }
+  for _, list in ipairs({ BFW_MORE and BFW_MORE.relics or {}, BFW_MORE and BFW_MORE.trophies or {} }) do
+    for _, r in ipairs(list) do RELIC_GENDER[r.id] = r.g end
+  end
   awake_word = function(id)
     if tostring(id):sub(1, 8) == "bfw_heir" then return AWAKE_WORD.n end
     return AWAKE_WORD[RELIC_GENDER[id] or "m"]
@@ -2993,13 +3153,9 @@ function bfw.relic_def(id)
     heir_awake = up }
 end
 
-local function relic_kill(k)
-  local id = k.variables.bfw_relic
-  if not id or not AWAKE[id] or wml.variables["bfw_awake_" .. id] then return end
-  local key = "bfw_rk_" .. id
-  local n = (k.variables[key] or 0) + 1
-  k.variables[key] = n
-  if n < 8 then return end
+-- the relic in k's hands awakens (all conditions)
+function bfw.relic_awaken(k, id)
+  if not AWAKE[id] or wml.variables["bfw_awake_" .. id] then return end
   wml.variables["bfw_awake_" .. id] = true
   local full = k.moves == k.max_moves
   wesnoth.units.remove_modifications(k, { id = id })
@@ -3011,7 +3167,35 @@ local function relic_kill(k)
   sfx("bfw/relic.ogg")
   label(k, "реликвия пробудилась!", "#80c0ff")
   hint_once("bfw_hint_awaken", k)
-  bfw.chron("Реликвия «" .. RELIC_BY_ID[id].name .. "» пробуждается в руках бойца по имени " .. bfw_uname(k) .. ".")
+  if bfw.chron_v then bfw.chron_v("relic_awake", k, { x = RELIC_BY_ID[id].name })
+  else bfw.chron("Реликвия «" .. RELIC_BY_ID[id].name .. "» пробуждается в руках бойца по имени " .. bfw_uname(k) .. ".") end
+end
+local function relic_kill(k)
+  local id = k.variables.bfw_relic
+  if not id or not AWAKE[id] or wml.variables["bfw_awake_" .. id] then return end
+  local base = RELIC_BY_ID[id]
+  if base and base.wake and base.wake.c ~= "kills" then return end
+  local key = "bfw_rk_" .. id
+  local n = (k.variables[key] or 0) + 1
+  k.variables[key] = n
+  if n < (base and base.wake and base.wake.n or 8) then return end
+  bfw.relic_awaken(k, id)
+end
+-- content C1: the other awakening conditions (counters of lua/bfw_hidden.lua minus the baseline at pickup, or
+-- victories carried); called after every counter change (bfw.hb_tease), at kills and at victory
+function bfw.relic_wake_check(u)
+  if not u or not u.valid then return end
+  local id = u.variables.bfw_relic
+  local base = id and RELIC_BY_ID[id]
+  local wk = base and base.wake
+  if not wk or wk.c == "kills" or not AWAKE[id] or wml.variables["bfw_awake_" .. id] then return end
+  local v
+  if wk.c == "victories" then
+    v = tonumber(u.variables.bfw_rv) or 0
+  else
+    v = (bfw.hb_val and bfw.hb_val(u, wk.c) or tonumber(u.variables[wk.c]) or 0) - (tonumber(u.variables.bfw_rwb) or 0)
+  end
+  if v >= wk.n then bfw.relic_awaken(u, id) end
 end
 
 -- a relic carried by a slain champion goes to the killer (or a neighbour of his without a relic)
@@ -3050,13 +3234,14 @@ end
 
 function bfw.kill_extras(k, dead)
   relic_kill(k)
+  pcall(bfw.relic_wake_check, k)   -- bfw_race_* conditions (counted by bfw.on_die before this)
   if dead.variables.bfw_champ_relic then champ_relic_drop(k, dead.variables.bfw_champ_relic) end
   if dead.variables.bfw_champion and not outsider(k) then
     bfw.glory(2)
     sfx("bfw/vengeance.ogg")
     label(k, "чемпион повержен!", "#ffd700")
-    bfw.chron(bfw_uname(k) .. " сражает вражеского чемпиона.")
-    if roll_hash(wesnoth.scenario.id .. ":champ:" .. k.id) % 100 < 35 then give_trophy(k) end
+    bfw.chron_v("champion", k)
+    if roll_hash(wesnoth.scenario.id .. ":champ:" .. k.id) % 100 < 35 then give_trophy(k, dead) end
   end
   if has_node("retribution") and player_side(k.side) and wesnoth.current.side == k.side and k.variables.bfw_retrib ~= wesnoth.scenario.id then
     k.variables.bfw_retrib = wesnoth.scenario.id
@@ -3147,6 +3332,8 @@ MEDALS = {
       add = 10, T.filter_base_value { less_than = 80 } } } } } },
 }
 
+if BFW_MORE and BFW_MORE.medals then for _, m in ipairs(BFW_MORE.medals) do MEDALS[#MEDALS + 1] = m end end
+
 -- who can get a medal: side 1 on the map, no medal yet, a free отличие
 function bfw.medal_can(u)
   return u and u.valid == "map" and u.side == 1 and not u.variables.bfw_medal and not outsider(u) and bfw.slot_free(u)
@@ -3215,7 +3402,7 @@ function bfw.medal(u0)
   wml.variables.bfw_glory = glory - 5
   flash(u)
   sfx("bfw/laurels.ogg")
-  bfw.chron(bfw_uname(u) .. g(u, " награждён", " награждена") .. ": «" .. m.name .. "».")
+  bfw.chron_v("medal", u, { x = m.name })
   return true
 end
 end   -- scope: Relic awakening, heirlooms of the fallen, medals, banner,
@@ -3661,7 +3848,7 @@ local DOLL_SLOTS = {
 }
 local SLOT_HELP = {
   relic = "Реликвии находят в деревнях и передают по наследству. У бойца может быть только одна.",
-  trophy = "Трофей берут с поверженного вражеского вожака, изредка — с чемпиона. Их немного на весь поход. Трофей пробуждается, когда владелец сразит 8 врагов.",
+  trophy = "Трофей берут с поверженного вражеского вожака, изредка — с чемпиона. Их немного на весь поход. Трофей пробуждается, когда владелец сразит 8 врагов (трофей, снятый с вожака определённого народа, — 4 врагов того же народа).",
   medal = "Ордена вручает военный совет за славу (5 славы, раз за бой).",
   title = "Титулы бойцы получают, когда сразят много врагов одного народа.",
   armor = "Броня и её дополнения из лавки WesMart.",
@@ -5135,12 +5322,15 @@ local AWAKE_TROPHY = {
         T.filter_base_value { less_than = 80 }, T.affect_adjacent {} } } } } },
 }
 
+-- content C1: kin trophies awaken their own way
+for _, t in ipairs(TROPHIES) do if t.awake_def then AWAKE_TROPHY[t.id] = t.awake_def end end
+
 local function trophy_cfg(t, awake)
   local a = awake and AWAKE_TROPHY[t.id]
   local cfg = { id = t.id, name = t.name .. (a and awake_word(t.id) or ""), description = a and a[1] or t.description,
     image = t.image, duration = "forever" }
   for _, e in ipairs(a and a[2] or t.effects) do cfg[#cfg + 1] = e end
-  cfg[#cfg + 1] = overlay("misc/bfw/ov/" .. t.id:gsub("^bfw_", "") .. ".png")
+  cfg[#cfg + 1] = overlay(bfw.trophy_ov(t))
   return cfg
 end
 
@@ -5156,19 +5346,24 @@ local function rebuild(u, id, cfg)
   sfx("bfw/relic.ogg")
 end
 
-local function gear_awaken_kill(k)
+local function gear_awaken_kill(k, dead)
   if not k or k.side ~= 1 or outsider(k) then return end
   local v = k.variables
   local tid = v.bfw_trophy
   local t = tid and TROPHY_BY_ID[tid]
-  if t and AWAKE_TROPHY[tid] and not v.bfw_trophy_awake and has_object(k, tid) then
-    local n = (tonumber(v.bfw_tk) or 0) + 1
-    v.bfw_tk = n
-    if n >= AWAKE_KILLS then
+  -- content C1: a kin trophy counts only kills of its kin (bfw_tfk), and wakes at 4
+  local kin_ok = true
+  if t and t.fam then kin_ok = dead ~= nil and BFW_MORE.FAMILY[dead.race] == t.fam end
+  if t and AWAKE_TROPHY[tid] and not v.bfw_trophy_awake and has_object(k, tid) and kin_ok then
+    local key = t.fam and "bfw_tfk" or "bfw_tk"
+    local n = (tonumber(v[key]) or 0) + 1
+    v[key] = n
+    if n >= (t.fam and 4 or AWAKE_KILLS) then
       v.bfw_trophy_awake = true
       rebuild(k, tid, trophy_cfg(t, true))
       label(k, "трофей пробудился!", "#80c0ff")
-      bfw.chron("Трофей «" .. t.name .. "» пробуждается в руках бойца по имени " .. bfw_uname(k) .. ".")
+      if bfw.chron_v then bfw.chron_v("trophy_awake", k, { x = t.name })
+      else bfw.chron("Трофей «" .. t.name .. "» пробуждается в руках бойца по имени " .. bfw_uname(k) .. ".") end
       hint_once("bfw_hint_awaken", k)
     end
   end
@@ -5193,7 +5388,7 @@ bfw.trophy_cfg = trophy_cfg
 local _ke6 = bfw.kill_extras
 function bfw.kill_extras(k, dead)
   _ke6(k, dead)
-  if not charmed(dead) then gear_awaken_kill(k) end
+  if not charmed(dead) then gear_awaken_kill(k, dead) end
 end
 
 -- (b) the real duel: the challenger must slay the marked rival personally.
@@ -5506,6 +5701,92 @@ function bfw.on_prestart()
   if _pre_offer then _pre_offer() end
   for _, l in ipairs({ wesnoth.units.find_on_map {}, wesnoth.units.find_on_recall {} }) do
     for _, u in ipairs(l) do pcall(bfw.offer_clear, u) end
+  end
+end
+end
+
+-- ===================================================================
+-- content C1 («Больше всего»): chronicle variants, relic hooks (coin / skull-cup / wolf-tooth), victory counters and the
+-- cross-campaign memory note. Data: lua/bfw_more_data.lua (BFW_MORE). Design: /tmp/content/DESIGN.md.
+-- ===================================================================
+do
+-- one line of the kind's variants (BFW_MORE.chron), picked by hash (no RNG: replays and reloads agree). {u} = the
+-- unit's name (nominative), {x} {y} {n} = vars, {g:м|ж} by the unit's gender.
+function bfw.chron_v(kind, u, vars)
+  local list = BFW_MORE and BFW_MORE.chron and BFW_MORE.chron[kind]
+  if not list or #list == 0 then return end
+  vars = vars or {}
+  local seed = kind .. ":" .. tostring(u and u.id or "") .. ":" .. tostring(vars.x or "") .. ":" .. tostring(wesnoth.scenario.id)
+  local line = list[roll_hash(seed) % #list + 1]
+  local fem = u and u.gender == "female"
+  line = line:gsub("{g:([^|}]*)|([^}]*)}", function(m, f) return fem and f or m end)
+  line = line:gsub("{(%a)}", function(k)
+    if k == "u" then return u and bfw_uname(u) or "" end
+    local v = vars[k]
+    return v ~= nil and tostring(v) or ""
+  end)
+  bfw.chron(line)
+end
+
+local GOLD_HOOK = { bfw_relic_luckycoin = { 4, 6 }, bfw_trophy_chiefpurse = { 3, 5 } }
+-- victory: relics carried through a won battle; the coin / the purse; the memory note
+function bfw.c1_victory()
+  if not player_side(1) then return end
+  local gold = 0
+  for _, u in ipairs(wesnoth.units.find_on_map { side = 1 }) do
+    local v = u.variables
+    if v.bfw_has_relic and v.bfw_relic and not outsider(u) then
+      v.bfw_rv = (tonumber(v.bfw_rv) or 0) + 1
+      pcall(bfw.relic_wake_check, u)
+    end
+    local fought = (tonumber(v.bfw_dmg_s) or 0) > 0
+    for _, id in ipairs({ v.bfw_relic, v.bfw_trophy }) do
+      local hk = id and GOLD_HOOK[id]
+      if hk and fought and not outsider(u) then
+        local awake = (id == v.bfw_relic and wml.variables["bfw_awake_" .. id]) or (id == v.bfw_trophy and v.bfw_trophy_awake)
+        gold = gold + (awake and hk[2] or hk[1])
+      end
+    end
+  end
+  -- the lucky coin and the chieftain's purse together pay at most 120 gold per campaign (HttT budget ~150 with road events)
+  gold = math.min(gold, math.max(0, 120 - (tonumber(wml.variables.bfw_c1_gold) or 0)))
+  if gold > 0 then
+    wesnoth.sides[1].gold = wesnoth.sides[1].gold + gold
+    wml.variables.bfw_c1_gold = (tonumber(wml.variables.bfw_c1_gold) or 0) + gold   -- BforW_Sim reads it
+    bfw.chron("Счастливые вещи принесли армии " .. gold .. " золотых.")
+  end
+  if bfw.meta_note then pcall(bfw.meta_note) end
+end
+
+local _vC1 = bfw.on_victory
+function bfw.on_victory()
+  local fought = wml.variables.bfw_scn_fought
+  _vC1()
+  if fought then
+    local ok, err = pcall(bfw.c1_victory)
+    if not ok then pcall(wesnoth.log, "error", "BforW C1 victory: " .. tostring(err), true) end
+  end
+end
+
+-- the skull-cup heals its carrier at a kill (6, awakened 10)
+local _keC1 = bfw.kill_extras
+function bfw.kill_extras(k, dead)
+  _keC1(k, dead)
+  if k and k.valid and k.variables.bfw_relic == "bfw_relic_skullcup" and not charmed(dead) then
+    local n = wml.variables.bfw_awake_bfw_relic_skullcup and 10 or 6
+    local before = k.hitpoints
+    k.hitpoints = math.min(k.max_hitpoints, k.hitpoints + n)
+    if k.hitpoints > before then label(k, "+" .. (k.hitpoints - before) .. " из чаши", "#80ff80") end
+  end
+end
+
+-- the wolf-tooth necklace: pursuit with any attack on the carrier's own turn
+local _puC1 = bfw.pursuit
+function bfw.pursuit(k, c)
+  _puC1(k, c)
+  if k and k.valid and k.variables.bfw_relic == "bfw_relic_wolftooth" and wesnoth.current.side == k.side and k.moves < 1 then
+    k.moves = 1
+    label(k, "преследование", "#ffd700")
   end
 end
 end

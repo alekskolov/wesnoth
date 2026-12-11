@@ -146,6 +146,7 @@ BFW_LEGEND = {
     ["BFW Ritharran Shadowwalker"] = "human_dark",
     ["Necromancer"] = "human_dark",
     ["Dark Mage"] = "human_dark",
+    ["Lich"] = "human_dark",
     ["BFW Bladesong Master"] = "elf_blade",
     ["BFW Forest Shield"] = "elf_blade",
     ["BFW Elvish Wayblade"] = "elf_blade",
@@ -337,6 +338,7 @@ BFW_LEGEND = {
   src_only = {
     ["BFW Moon Wolf"] = { "lg_wolffather" },
     ["Direwolf"] = { "lg_wolffather" },
+    ["Lich"] = { "lg_undying" },
     ["Roc"] = { "lg_gryphonking" },
     ["Wild Wyvern"] = { "lg_gryphonking" },
   },

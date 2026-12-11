@@ -75,6 +75,13 @@ for _, n in ipairs({ "relic_bone", "relic_bow", "relic_branch", "relic_dusk", "r
     "relic_wraith", "trophy_amulet", "trophy_armor", "trophy_blade", "trophy_cloak", "trophy_horn", "medal_eye", "medal_iron",
     "medal_valor", "medal_wind", "bond", "oath", "gift", "background", "lesson", "mark", "champion", "nemesis", "rescap",
     "title", "heirloom", "awakened" }) do HD[n] = true end
+-- content C1 (lua/bfw_more_data.lua): relics II, trophies II with own art, medals II
+if BFW_MORE then
+  for _, list in ipairs({ BFW_MORE.relics or {}, BFW_MORE.trophies or {} }) do
+    for _, r in ipairs(list) do if not r.noart and r.icon then HD[r.icon] = true end end
+  end
+  for _, m in ipairs(BFW_MORE.medals or {}) do HD[(m.id:gsub("^bfw_", ""))] = true end
+end
 function G.hd(path)
   if not path then return nil end
   local n, rest = tostring(path):match("^misc/bfw/icons/([%w_]+)%.png(.*)$")

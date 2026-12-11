@@ -92,15 +92,16 @@ function bfw.hb_block(list)
 end
 local DENY = D.deny or {}
 
--- counters are kept for the army's own fighters only (no leaders, helpers, charmed foes, plague-raised corpses)
+-- counters are kept for the army's own fighters (no helpers, charmed foes, plague-raised corpses). Content C1: leaders
+-- and story heroes count too (a relic in their hands can wake by a counter); the offer (hb_eligible) stays strict.
 local function countable(u)
   if not u or not u.valid or not player_side(u.side) then return false end
-  if u.canrecruit or not u.renamable then return false end
   if outsider(u) or u.variables.bfw_raised then return false end
   return true
 end
 function bfw.hb_eligible(u)
   if not countable(u) then return false end
+  if u.canrecruit or not u.renamable then return false end
   if DENY[u.id] then return false end
   if bfw.HERO_TYPES and bfw.HERO_TYPES[u.type] then return false end
   return true
@@ -145,6 +146,7 @@ bfw.hb_stage = stage
 -- ===================================================================
 function bfw.hb_tease(u)
   if not u or not u.valid then return end
+  if bfw.relic_wake_check then pcall(bfw.relic_wake_check, u) end   -- content C1: relic awakening by counters
   local st = stage(u)
   if st == 0 then return end
   local v = u.variables
@@ -194,6 +196,24 @@ local function lawful_bonus(x, y)
   return 0
 end
 
+-- content C1 fliers fix: in 1.19.29 the drake movetypes have flying=yes commented out; ships report flying=yes.
+-- A flier = flying but not a ship, or a drake whose movetype is not drakefoot (the Clasher line walks).
+local function movetype(u)
+  local ut = wesnoth.unit_types[u.type]
+  local ok, mt = pcall(function() return ut and ut.__cfg.movement_type end)
+  return ok and mt or nil
+end
+local function flier(u)
+  local mt = movetype(u)
+  if u.flying then return mt ~= "ship" end
+  return u.race == "drake" and mt ~= "drakefoot"
+end
+bfw.hb_flier = flier
+local BEASTS = { wolf = true, monster = true, bats = true, gryphon = true, cats = true, falcon = true, raven = true, horse = true }
+local function beast(u) return BEASTS[u.race] or D.mounted[u.type] or false end
+local CTX   -- attack -> attack end of one fight
+local LASTATT = {}   -- content C1: the last attack's attacker and moves spent (die can come after attack end)
+
 function bfw.hb_kill(k, dead)
   if not countable(k) then return end
   if not wesnoth.sides.is_enemy(k.side, dead.side) then return end
@@ -203,7 +223,11 @@ function bfw.hb_kill(k, dead)
   if dead.level > k.level then inc(k, "bfw_hb_bigkills") end
   local lb = lawful_bonus(k.x, k.y)
   if lb < 0 then inc(k, "bfw_hb_nightk") elseif lb > 0 then inc(k, "bfw_hb_dayk") end
-  if dead.flying then inc(k, "bfw_hb_fliers") end
+  if flier(dead) then inc(k, "bfw_hb_fliers") end
+  if beast(dead) then inc(k, "bfw_hb_beasts") end
+  -- charge: the killer attacked after spending >= 5 movement points this turn
+  if LASTATT.aid == k.id and LASTATT.turn == wesnoth.current.turn and LASTATT.side == wesnoth.current.side
+      and (LASTATT.spent or 0) >= 5 then inc(k, "bfw_hb_charge") end
   if has_special(dead, "magical") then inc(k, "bfw_hb_mages") end
   if has_attack_type(dead, "fire") then inc(k, "bfw_hb_burners") end
   if dead.race ~= "merman" and dead.race ~= "naga" and dead:matches { T.filter_location { terrain = "W*,S*" } } then
@@ -218,7 +242,7 @@ end
 -- blow. Damage ledger: wml.variables.bfw_hb_dmg = [{ v = victim id, p = fighter id, d = damage }], bfw_hb_dmg_scn =
 -- the scenario it belongs to (a new scenario starts empty); entries of a dead victim are dropped at its death.
 -- ===================================================================
-local ASSIST = { "bfw_hb_fliers", "bfw_hb_mages", "bfw_hb_mounted", "bfw_hb_drown" }
+local ASSIST = { "bfw_hb_fliers", "bfw_hb_mages", "bfw_hb_mounted", "bfw_hb_drown", "bfw_hb_beasts" }
 local function ledger()
   if wml.variables.bfw_hb_dmg_scn ~= wesnoth.scenario.id then
     wml.variables.bfw_hb_dmg = nil
@@ -243,7 +267,8 @@ end
 -- the kill counters an assist gives (subset of bfw.hb_kill: what the victim was, not how the fighter fought)
 local function assist_keys(dead)
   local out = {}
-  if dead.flying then out[#out + 1] = "bfw_hb_fliers" end
+  if flier(dead) then out[#out + 1] = "bfw_hb_fliers" end
+  if beast(dead) then out[#out + 1] = "bfw_hb_beasts" end
   if has_special(dead, "magical") then out[#out + 1] = "bfw_hb_mages" end
   if D.mounted[dead.type] then out[#out + 1] = "bfw_hb_mounted" end
   if dead.race ~= "merman" and dead.race ~= "naga" and dead:matches { T.filter_location { terrain = "W*,S*" } } then
@@ -300,7 +325,7 @@ end
 -- ===================================================================
 -- counters: fights (attack end)
 -- ===================================================================
-local CTX = nil   -- attack -> attack end of one fight (same synced action: never saved in between)
+CTX = nil   -- attack -> attack end of one fight (same synced action: never saved in between)
 local function inert(u) return u.race == "mechanical" or u.level == 0 or #u.attacks == 0 end
 
 local _att = bfw.on_attack
@@ -312,9 +337,28 @@ function bfw.on_attack()
   local d = c.x2 and wesnoth.units.get(c.x2, c.y2)
   if not (a and d) then return end
   local w = wml.get_child(c, "weapon")
+  LASTATT = { aid = a.id, spent = a.max_moves - a.moves, turn = wesnoth.current.turn, side = wesnoth.current.side }
   CTX = { aid = a.id, did = d.id, as = a.side, ds = d.side, ahp = a.hitpoints, dhp = d.hitpoints,
     ainert = inert(a), dinert = inert(d), strikes = tonumber(w and w.number) or 0,
-    enemy = wesnoth.sides.is_enemy(a.side, d.side) }
+    enemy = wesnoth.sides.is_enemy(a.side, d.side),
+    -- content C1: moves spent before the attack (charge), the attacker's kind (defmount / defflier / defmagic),
+    -- the weapon's range (flank), a wounded ally or the leader next to the defender (guard)
+    spent = a.max_moves - a.moves, amount = D.mounted[a.type] or false, aflier = flier(a),
+    amagic = w and w.name and (function()
+      for _, at in ipairs(a.attacks) do
+        if at.name == w.name then
+          local ok, sp = pcall(function() return at.specials end)
+          if ok and type(sp) == "table" then for _, s in ipairs(sp) do if type(s) == "table" and type(s[2]) == "table" and s[2].id == "magical" then return true end end end
+        end
+      end
+      return false end)() or false,
+    melee = tostring(w and w.range or "") == "melee",
+    dguard = (function()
+      for _, n in ipairs(wesnoth.units.find_on_map { side = d.side, T.filter_adjacent { id = d.id } }) do
+        if n.id ~= d.id and (n.canrecruit or n.hitpoints * 2 <= n.max_hitpoints) then return true end
+      end
+      return false end)(),
+    aflank = #wesnoth.units.find_on_map { side = a.side, T.filter_adjacent { id = d.id }, T["not"] { id = a.id } } > 0 }
 end
 
 function bfw.hb_fight(c, ctx)
@@ -337,6 +381,19 @@ function bfw.hb_fight(c, ctx)
     if d.hitpoints < ctx.dhp and d.hitpoints * 4 <= d.max_hitpoints then inc(d, "bfw_hb_lowhp") out[d.id] = d end
     -- evade: the attacker swung 2+ strikes and not one drew blood
     if ctx.strikes >= 2 and d.hitpoints >= ctx.dhp then inc(d, "bfw_hb_evade") out[d.id] = d end
+    -- content C1: guard (defended next to a badly wounded ally or the leader, once per enemy side turn) and the
+    -- defensive kinds: the attacker was a rider / a flier / used a magical weapon (each once per enemy side turn)
+    local stamp1 = wesnoth.current.turn .. "/" .. ctx.as
+    if ctx.dguard and d.variables.bfw_hb_guard_at ~= stamp1 then
+      d.variables.bfw_hb_guard_at = stamp1
+      inc(d, "bfw_hb_guard") out[d.id] = d
+    end
+    for key, on in pairs({ bfw_hb_defmount = ctx.amount, bfw_hb_defflier = ctx.aflier, bfw_hb_defmagic = ctx.amagic }) do
+      if on and d.variables[key .. "_at"] ~= stamp1 then
+        d.variables[key .. "_at"] = stamp1
+        inc(d, key) out[d.id] = d
+      end
+    end
     -- hold: defended a village or a castle and is still standing; at most once per enemy side turn (r10: a swarm of
     -- weak attacks in one turn is one held assault)
     if d:matches { T.filter_location { terrain = "C*,K*,*^V*" } } then
@@ -345,6 +402,14 @@ function bfw.hb_fight(c, ctx)
         d.variables.bfw_hb_hold_at = stamp
         inc(d, "bfw_hb_hold") out[d.id] = d
       end
+    end
+  end
+  -- content C1: flank — attacked in melee an enemy that had another of the army next to it (once per own turn)
+  if a and ctx.melee and ctx.aflank and not ctx.dinert and countable(a) then
+    local stamp2 = wesnoth.current.turn .. "/" .. ctx.as
+    if a.variables.bfw_hb_flank_at ~= stamp2 then
+      a.variables.bfw_hb_flank_at = stamp2
+      inc(a, "bfw_hb_flank") out[a.id] = a
     end
   end
   for _, u in pairs(out) do pcall(bfw.hb_tease, u) end
@@ -435,6 +500,9 @@ end
 -- (bfw_hb_vneutral, see hb_val); villages of allies still do not count.
 local function wants(u, key)
   for _, e in ipairs(P[u.type] or {}) do if e.c == key then return true end end
+  -- content C1: a relic that wakes by this counter
+  local r = u.variables.bfw_relic and bfw.RELIC_BY_ID and bfw.RELIC_BY_ID[u.variables.bfw_relic]
+  if r and r.wake and r.wake.c == key then return true end
   return false
 end
 function bfw.hb_capture(u, owner)
@@ -496,7 +564,7 @@ function bfw.hb_post(u)
     local tn = esc(t and tostring(t.name) or u.type)
     label(u, "скрытый путь!", "#c080ff")
     sfx("bfw/gift.ogg")
-    bfw.chron(uname(u) .. " открывает скрытый путь: «" .. tn .. "».")
+    if bfw.chron_v then bfw.chron_v("hidden", u, { x = tn }) else bfw.chron(uname(u) .. " открывает скрытый путь: «" .. tn .. "».") end
     if bfw.say then bfw.say(uname(u) .. " открывает скрытый путь: «" .. tn .. "».", "#c080ff") end
     hint_once("bfw_hint_hidden", u)
   end

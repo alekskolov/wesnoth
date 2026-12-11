@@ -445,3 +445,56 @@ function bfw.on_prestart()
     if ok then bfw.hq_mark("hall", new) end
   end
 end
+
+-- ===================================================================
+-- content C1: light memory between campaigns (road events, trophies, relics). Global variable "memory" in the same
+-- namespace: { key = run key of the writer, road / trophy / relic = this run's id lists, prev_* = the run before }.
+-- Read once per run into wml.variables.bfw_meta_last (no global read in every prestart); written at every won battle.
+-- ===================================================================
+local MVAR, MTMP = "memory", "bfw_meta_tmp"
+local MEM_KINDS = { road = "bfw_dec_used", trophy = "bfw_trophies", relic = "bfw_relics_taken" }
+local function mem_read()
+  local ok, err = pcall(wesnoth.wml_actions.get_global_variable,
+    { namespace = bfw.hall_ns(), from_global = MVAR, to_local = MTMP, side = 1 })
+  local m = ok and wml.variables[MTMP] or nil
+  wml.variables[MTMP] = nil
+  if not ok then log_err(err) end
+  return type(m) == "table" and m or {}
+end
+-- the previous campaign's list of a kind ("" when none)
+function bfw.meta_last(kind)
+  local c = wml.variables.bfw_meta_last
+  if not c then
+    local m = mem_read()
+    local key = bfw.hall_key()
+    local src = (m.key == key) and "prev_" or ""
+    c = { key = key }
+    for k in pairs(MEM_KINDS) do c[k] = tostring(m[src .. k] or "") end
+    wml.variables.bfw_meta_last = c
+  end
+  return tostring(c[kind] or "")
+end
+function bfw.meta_note()
+  if not player_side(1) then return end
+  if not (bfw.hall_is_final and bfw.hall_is_final()) then return end   -- the campaign's last battle only
+  local m = mem_read()
+  local key = bfw.hall_key()
+  local new = { key = key }
+  for k, var in pairs(MEM_KINDS) do
+    new[k] = tostring(wml.variables[var] or "")
+    if m.key == key then new["prev_" .. k] = m["prev_" .. k] or "" else new["prev_" .. k] = m[k] or "" end
+  end
+  wml.variables[MTMP] = new
+  local ok, err = pcall(wesnoth.wml_actions.set_global_variable,
+    { namespace = bfw.hall_ns(), from_local = MTMP, to_global = MVAR, side = 1, immediate = true })
+  wml.variables[MTMP] = nil
+  if not ok then log_err(err) end
+end
+-- prime the memory cache in prestart (synced, never inside an undoable move: relic finds read only the cache)
+do
+  local _preM = bfw.on_prestart
+  function bfw.on_prestart()
+    if _preM then _preM() end
+    if player_side(1) and not wml.variables.bfw_meta_last then pcall(bfw.meta_last, "road") end
+  end
+end

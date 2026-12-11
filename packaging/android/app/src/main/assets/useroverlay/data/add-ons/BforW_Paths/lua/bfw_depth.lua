@@ -487,6 +487,26 @@ local BG_POOL = {
 }
 BG_POOL.dunefolk = BG_POOL.human
 BG_POOL.naga = BG_POOL.merman
+-- content C1: backgrounds II (lua/bfw_more_data.lua). Assigned backgrounds live in u.variables.bfw_bg, so fighters of
+-- older saves keep theirs; new recruits roll from the longer lists.
+if BFW_MORE and BFW_MORE.bg then
+  for id, b in pairs(BFW_MORE.bg) do if not BG[id] then BG[id] = b end end
+  for id, f in pairs(BFW_MORE.bg_f or {}) do if not BG_F[id] then BG_F[id] = f end end
+  for race, list in pairs(BFW_MORE.bg_pool_add or {}) do
+    local base = BG_POOL[race]
+    if base then
+      local copy = {}
+      for _, x in ipairs(base) do copy[#copy + 1] = x end
+      for _, x in ipairs(list) do if BG[x] then copy[#copy + 1] = x end end
+      BG_POOL[race] = copy
+    end
+  end
+  for race, list in pairs(BFW_MORE.bg_pool_own or {}) do
+    local own = {}
+    for _, x in ipairs(list) do if BG[x] then own[#own + 1] = x end end
+    BG_POOL[race] = own
+  end
+end
 
 local function bg_reveal(u)
   local v = u.variables
@@ -504,10 +524,17 @@ local function bg_reveal(u)
   if u.valid == "map" then
     wesnoth.interface.float_label(u.x, u.y, "<span color='#e8c890'>прошлое: " .. nm .. "</span>\n<span color='#ffffff'><i>«" .. line .. "»</i></span>")
   end
-  chron(uname(u) .. ": открывается прошлое — " .. bgt(u, id, "story") .. " (" .. nm .. ").")
+  if bfw.chron_v then bfw.chron_v("bg", u, { x = bgt(u, id, "story"), y = nm })
+  else chron(uname(u) .. ": открывается прошлое — " .. bgt(u, id, "story") .. " (" .. nm .. ").") end
   hint_once("bfw_hint_bg", u)
   v.bfw_gear = true
   return true
+end
+
+-- content C1 (road event «Старый знакомый»): open a fighter's background now
+function bfw.depth_bg_reveal(u)
+  if not u or not u.valid or not u.variables.bfw_bg or u.variables.bfw_bg_on then return false end
+  return bg_reveal(u)
 end
 
 local function bg_check(u, on, x)
@@ -573,6 +600,8 @@ local GIFTS = {
       T.filter_self { formula = "hitpoints * 2 < max_hitpoints" } }, "melee") } },
 }
 
+-- content C1: gifts II
+if BFW_MORE and BFW_MORE.gifts then for _, g in ipairs(BFW_MORE.gifts) do GIFTS[#GIFTS + 1] = g end end
 local GIFT_BY = {}
 for _, g in ipairs(GIFTS) do GIFT_BY[g.id] = g end
 
@@ -581,6 +610,7 @@ local WHY = {
   champion = "сразив вражеского чемпиона",
   brink = "выстояв на последнем издыхании",
 }
+for k, v in pairs(BFW_MORE and BFW_MORE.gift_why or {}) do WHY[k] = v end
 
 local function gift_awaken(u, why)
   if not u or not u.valid or u.side ~= 1 or u.variables.bfw_gift ~= "dormant" then return false end
@@ -609,6 +639,8 @@ local function gift_awaken(u, why)
   u.variables.bfw_gear = true
   return true
 end
+
+bfw.depth_gift_awaken = function(u, why) return gift_awaken(u, why) end   -- content C1 (road event «Болотная ведьма»)
 
 -- ===================================================================
 -- secret assignment (recruit, recall, placement, prestart for old saves)
@@ -877,6 +909,7 @@ function bfw.on_attack()
       a_id = a and a.id, d_id = d and d.id,
       a_race = a and a.race, d_race = d and d.race,
       a_hp = a and a.hitpoints, d_hp = d and d.hitpoints,
+      a_lvl = a and a.level, d_lvl = d and d.level, a_lead = a and a.canrecruit, d_lead = d and d.canrecruit,
       a_side = a and a.side, d_side = d and d.side,
       a_scar = a and a.variables.bfw_scar and true or false,
       d_scar = d and d.variables.bfw_scar and true or false,
@@ -905,11 +938,11 @@ function bfw.on_attack_end()
     if d and d.side ~= L.d_side then d = nil end
     if a then
       fight_after(a, { role = "offense", pre = L.a_hp or a.hitpoints, hit = a.hitpoints < (L.a_hp or 0),
-        opp_race = L.d_race, killed = L.d_id ~= nil and not d, myw = wa, oppw = wd }, L.a_scar)
+        opp_race = L.d_race, opp_lvl = L.d_lvl, opp_lead = L.d_lead, killed = L.d_id ~= nil and not d, myw = wa, oppw = wd }, L.a_scar)
     end
     if d then
       fight_after(d, { role = "defense", pre = L.d_hp or d.hitpoints, hit = d.hitpoints < (L.d_hp or 0),
-        opp_race = L.a_race, killed = not a, myw = wd, oppw = wa }, L.d_scar)
+        opp_race = L.a_race, opp_lvl = L.a_lvl, opp_lead = L.a_lead, killed = not a, myw = wd, oppw = wa }, L.d_scar)
     end
   end)
 end
