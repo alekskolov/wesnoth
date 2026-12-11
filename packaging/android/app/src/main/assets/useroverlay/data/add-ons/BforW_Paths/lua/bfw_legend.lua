@@ -92,7 +92,10 @@ local function pick_mods(u)
   for a in wml.child_range(mods, "advancement") do
     if is_pick(a.id) then
       local d = tostring(a.description or "")
-      out[#out + 1] = { id = tostring(a.id), name = d:match("^([^:]+):") or (a.id == "amla_default" and "Опыт" or d) }
+      -- bugfix: first line only; a lucky pick (bfw_random.lua) reads «★ Удача! «Name»\n…» and has no "Name:" (its
+      -- whole three-line text went into «Мастерство, вошедшее в легенду»)
+      out[#out + 1] = { id = tostring(a.id), name = d:match("^([^:\n]+):") or d:match("^★[^\n]-«(.-)»")
+        or (a.id == "amla_default" and "Опыт" or d) }
     end
   end
   return out

@@ -984,6 +984,8 @@ function bfw.pers_levelup()
       u.variables.bfw_lesson_due = true
       return
     end
+    -- bugfix: a later level-up of the same chain asks now; the deferred copy would ask the same question again
+    if u then u.variables.bfw_lesson_due = nil end
     lessons_levelup(u)
   end)
 end

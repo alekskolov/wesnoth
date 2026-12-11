@@ -174,7 +174,10 @@ end
 -- the unit's tree key (slug or "g:<group>") if it has the standard tree of its type, else nil (story heroes with a
 -- fixed tree, legends, campaign-made AMLA lists)
 local function cls_of(u)
-  if not u or not u.valid or #u.advances_to > 0 or u.variables.bfw_legend then return nil end
+  -- bugfix: a mantle legend keeps its type and L3 tree; dropping it reverted the tree to the signature (a second
+  -- mastery of a branch on the next AMLA)
+  if not u or not u.valid or #u.advances_to > 0 then return nil end
+  if u.variables.bfw_legend and not u.variables.bfw_legend_mantle then return nil end
   local p, key = pools_of_type(u.type)
   if not p then return nil end
   local ids = amla_ids(u)
@@ -213,20 +216,24 @@ local function group_taken(u, id, pool)
 end
 
 -- the unit's tree: stored, locked by an already taken pick, or rolled
+-- bugfix: a taken pick wins over the stored roll. An advancement without pre advance events ([unstore_unit]
+-- fire_event=no, a failed handler) takes the signature mastery; the stored roll then swapped it out of the list and
+-- offered the rolled one too: two masteries of one branch. (LMM's [modify_unit] XP path does fire the events.)
 local function rolled(u, key, p)
   local v = u.variables
-  if v.bfw_ra_cls == key and v.bfw_ra_m and v.bfw_ra_e then return v.bfw_ra_m, v.bfw_ra_e end
-  local m, e = roll_tree(u.id, key, p)
+  local m, e
   if key:sub(1, 2) == "g:" then
     local gp = key:sub(3)
-    m = group_taken(u, "bfw_gm_" .. gp .. "_a2", p.m) or m
-    e = group_taken(u, "bfw_gm_" .. gp .. "_b2", p.e) or e
+    m = group_taken(u, "bfw_gm_" .. gp .. "_a2", p.m)
+    e = group_taken(u, "bfw_gm_" .. gp .. "_b2", p.e)
   else
     local tk = taken(u)
     for _, k in ipairs(p.m) do if tk["bfw_mast_" .. k] and k ~= v.bfw_ra_lucky then m = k break end end
     for _, k in ipairs(p.e) do if tk["bfw_mast_" .. k] and k ~= v.bfw_ra_lucky then e = k break end end
   end
-  return m, e
+  if v.bfw_ra_cls == key and v.bfw_ra_m and v.bfw_ra_e then return m or v.bfw_ra_m, e or v.bfw_ra_e end
+  local rm, re = roll_tree(u.id, key, p)
+  return m or rm, e or re
 end
 local function remember(u, key, m, e)
   local v = u.variables
@@ -293,10 +300,14 @@ local function cross_cands(u)
   local have = {}
   for _, t in ipairs(u.advances_to) do have[t] = true end
   local out = {}
+  local want = u.gender or "male"
   for _, t in ipairs(list) do
     local ut = wesnoth.unit_types[t]
-    local gen = ut and tostring(ut.__cfg.gender or "male") or ""
-    if ut and not have[t] and gen:find(u.gender or "male", 1, true) and not blocked(u.type, t) then out[#out + 1] = t end
+    -- bugfix: exact gender match ("male" is a substring of "female": a male Dune Falconer was offered the female-only
+    -- Dune Sting, a male saurian the Netweaver)
+    local ok = false
+    for x in tostring(ut and ut.__cfg.gender or "male"):gmatch("[^,%s]+") do if x == want then ok = true end end
+    if ut and ok and not have[t] and not blocked(u.type, t) then out[#out + 1] = t end
   end
   return out
 end

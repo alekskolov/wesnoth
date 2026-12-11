@@ -103,8 +103,15 @@ function bfw.hb_eligible(u)
   if bfw.HERO_TYPES and bfw.HERO_TYPES[u.type] then return false end
   return true
 end
-local function entry_ok(e)
-  return wesnoth.unit_types[e.t] ~= nil and not bfw.HB_BLOCK[e.t]
+-- bugfix: the target must have the fighter's gender (Saurian Skirmisher -> female-only Raider, Saurian Augur ->
+-- male-only Clutchkeeper: the fighter kept its gender on a type without that variant)
+local function entry_ok(e, u)
+  local ut = wesnoth.unit_types[e.t]
+  if ut == nil or bfw.HB_BLOCK[e.t] then return false end
+  if not u then return true end
+  local want = u.gender or "male"
+  for x in tostring(ut.__cfg.gender or "male"):gmatch("[^,%s]+") do if x == want then return true end end
+  return false
 end
 -- 0: nothing, 1: half way (teaser), 2: met — for the entries of u's current type
 local function stage(u)
@@ -112,7 +119,7 @@ local function stage(u)
   if not list or not bfw.hb_eligible(u) then return 0 end
   local best = 0
   for _, e in ipairs(list) do
-    if entry_ok(e) then
+    if entry_ok(e, u) then
       local v = tonumber(u.variables[e.c]) or 0
       if v >= e.n then best = 2
       elseif e.tz > 0 and v >= e.tz and best < 1 then best = 1 end
@@ -367,7 +374,7 @@ function bfw.hb_offer(u)
   local have, add = {}, {}
   for _, t in ipairs(u.advances_to) do have[t] = true end
   for _, e in ipairs(list) do
-    if not have[e.t] and entry_ok(e) and (tonumber(u.variables[e.c]) or 0) >= e.n then
+    if not have[e.t] and entry_ok(e, u) and (tonumber(u.variables[e.c]) or 0) >= e.n then
       add[#add + 1] = e.t
       have[e.t] = true
     end
