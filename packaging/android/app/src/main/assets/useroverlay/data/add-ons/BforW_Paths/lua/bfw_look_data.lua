@@ -842,3 +842,32 @@ BFW_VFX = {
   dust = "halo/bforw/die/die-dust-[1~5].png:[90,100,110,130,170]",
   spark = "halo/bforw/fx/fx-spark-[1~4].png:[70,70,70,70]",
 }
+-- BFW_VFX.school[s] = { n, ne, hit }; BFW_VFX.death[kind] = { halo, feet offset }, death_large the same
+BFW_VFX.school = {
+  ice = { "projectiles/bforw/ice/ice-projectile-n-[1~3].png:70", "projectiles/bforw/ice/ice-projectile-ne-[1~3].png:70", "halo/bforw/schools/ice/ice-hit-[1~5].png:60" },
+  fire = { "projectiles/bforw/fire/fire-projectile-n-[1~3].png:70", "projectiles/bforw/fire/fire-projectile-ne-[1~3].png:70", "halo/bforw/schools/fire/fire-hit-[1~5].png:60" },
+  blood = { "projectiles/bforw/blood/blood-projectile-n-[1~3].png:70", "projectiles/bforw/blood/blood-projectile-ne-[1~3].png:70", "halo/bforw/schools/blood/blood-hit-[1~5].png:60" },
+  light = { "projectiles/bforw/light/light-projectile-n-[1~3].png:70", "projectiles/bforw/light/light-projectile-ne-[1~3].png:70", "halo/bforw/schools/light/light-hit-[1~5].png:60" },
+  shadow = { "projectiles/bforw/shadow/shadow-projectile-n-[1~3].png:70", "projectiles/bforw/shadow/shadow-projectile-ne-[1~3].png:70", "halo/bforw/schools/shadow/shadow-hit-[1~5].png:60" },
+  storm = { "projectiles/bforw/storm/storm-projectile-n-[1~3].png:70", "projectiles/bforw/storm/storm-projectile-ne-[1~3].png:70", "halo/bforw/schools/storm/storm-hit-[1~5].png:60" },
+}
+BFW_VFX.death = {
+  bones = { "halo/bforw/deaths/undead-bones/undead-bones-[1~9].png:[85,90,95,100,100,105,105,110,110]", 24 },
+  spirit = { "halo/bforw/deaths/magic-essence-spirit/magic-essence-spirit-[1~9].png:[85,90,95,100,100,105,105,110,110]", 24 },
+  ember = { "halo/bforw/deaths/magic-essence-ember/magic-essence-ember-[1~9].png:[85,90,95,100,100,105,105,110,110]", 24 },
+  dragon = { "halo/bforw/deaths/dragon-embers/dragon-embers-[1~9].png:[85,90,95,100,100,105,105,110,110]", 24 },
+  snow = { "halo/bforw/deaths/living-snow/living-snow-[1~9].png:[85,90,95,100,100,105,105,110,110]", 24 },
+  water = { "halo/bforw/deaths/living-water/living-water-[1~9].png:[85,90,95,100,100,105,105,110,110]", 24 },
+}
+BFW_VFX.death_large = {
+  bones = { "halo/bforw/deaths/undead-bones-large/undead-bones-large-[1~9].png:[85,90,95,100,100,105,105,110,110]", 30 },
+  spirit = { "halo/bforw/deaths/magic-essence-spirit-large/magic-essence-spirit-large-[1~9].png:[85,90,95,100,100,105,105,110,110]", 30 },
+  ember = { "halo/bforw/deaths/magic-essence-ember-large/magic-essence-ember-large-[1~9].png:[85,90,95,100,100,105,105,110,110]", 30 },
+  dragon = { "halo/bforw/deaths/dragon-embers-large/dragon-embers-large-[1~9].png:[85,90,95,100,100,105,105,110,110]", 30 },
+  snow = { "halo/bforw/deaths/living-snow-large/living-snow-large-[1~9].png:[85,90,95,100,100,105,105,110,110]", 30 },
+  water = { "halo/bforw/deaths/living-water-large/living-water-large-[1~9].png:[85,90,95,100,100,105,105,110,110]", 30 },
+}
+BFW_VFX.terrain = {
+  snow = "A*,A*^*,Ha*,Ha*^*,Ms*,Ms*^*",
+  water = "W*,W*^*,S*,S*^*",
+}

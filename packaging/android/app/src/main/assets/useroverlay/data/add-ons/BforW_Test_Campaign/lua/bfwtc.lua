@@ -345,11 +345,14 @@ local function specials_of(a)
   end)
   return out
 end
-local function hit_if(dtype, sp)
+local function hit_if(dtype, sp, school)
   local V = G("BFW_VFX")
   local c = { hits = true }
   local h = dtype ~= "fire" and V.hit[dtype]
-  if h then
+  if school then
+    c.bfw_school_start_time = -20
+    c[#c + 1] = { "bfw_school_frame", { halo = V.school[school][3], offset = 1.0, auto_vflip = false } }
+  elseif h then
     c.bfw_hit_start_time = -20
     c[#c + 1] = { "bfw_hit_frame", { halo = h, offset = 1.0, auto_vflip = false } }
   end
@@ -362,11 +365,81 @@ local function hit_if(dtype, sp)
     c.bfw_drain_start_time = 40
     c[#c + 1] = { "bfw_drain_frame", { duration = 200, halo = V.fx.drain, offset = "1.0~0.0", auto_vflip = false } }
   end
-  return (h or f or sp.drain) and c or nil
+  return (school or h or f or sp.drain) and c or nil
 end
-local LIVING_NOT = { undead = true, mechanical = true }
--- showroom only: a mainline unit gets the mod's hit / special / death-dust layers (in campaigns only BforW's own
--- classes have them, built into their anims by gen.py): copies of its attack anims + the layers, base_score +100
+-- magic schools (bforw-vfx-02) of mainline spells, by attack name (showroom only; BforW classes: gen specs_vfx2)
+local SCHOOL_BY_NAME = { fireball = "fire", lightbeam = "light", ["chill wave"] = "ice", ["chill tempest"] = "ice",
+  ["shadow wave"] = "shadow", curse = "ice", lightning = "storm" }
+-- the same layers as gen.py _school_block strips: the spell's projectile / target layers (caster-side ones stay)
+local SCH_LAYER = { "^missile$", "^missile_%d$", "^magic_missile$", "^magic_missile_trail_%d$", "^shadow$", "^impact$",
+  "^fail$", "^meteor%d$", "^flame_burst_%d$" }
+local function sch_layer(name)
+  for _, p in ipairs(SCH_LAYER) do if name:match(p) then return true end end
+  return false
+end
+local function strip_spell(c)
+  local o = {}
+  for k, v in pairs(c) do
+    if type(k) ~= "number" then
+      local pre = type(k) == "string" and (k:match("^(.-)_start_time$") or k:match("^(.-)_offset$") or k:match("^(.-)_alpha$"))
+      if not (pre and sch_layer(pre)) then o[k] = deep(v) end
+    end
+  end
+  for _, ch in ipairs(c) do
+    local tag = ch[1]
+    local layer = tag:match("^(.-)_frame$")
+    if layer and sch_layer(layer) then
+      -- dropped
+    elseif tag == "if" or tag == "else" then
+      local s = strip_spell(ch[2])
+      local keep = #s > 0
+      for k in pairs(s) do if type(k) ~= "number" and k ~= "hits" and k ~= "direction" then keep = true end end
+      if keep then o[#o + 1] = { tag, s } end
+    else
+      o[#o + 1] = { tag, deep(ch[2]) }
+    end
+  end
+  return o
+end
+local function school_anim(anim, a, school)
+  local V = G("BFW_VFX")
+  local c = strip_spell(anim)
+  c.missile_start_time = -210
+  c[#c + 1] = { "missile_frame", { duration = 210, image = V.school[school][1], image_diagonal = V.school[school][2],
+    offset = "0.0~0.95" } }
+  return c
+end
+-- death overlays (gen specs_vfx2.death_kind): undead bones, spirits, flame elementals (ember), drakes, living (dust +
+-- snow / water by terrain)
+local function death_kind(race, mt)
+  if race == "mechanical" or mt == "mechanical" then return nil end
+  if mt:find("flame") or race == "elemental" then return "ember" end
+  if (race == "undead" and mt:find("spirit")) or (race .. " " .. mt):find("spirit") or (race .. " " .. mt):find("wraith")
+      or (race .. " " .. mt):find("ghost") then return "spirit" end
+  if race == "undead" then return "bones" end
+  if race == "drake" then return "dragon" end
+  return "living"
+end
+local function death_anims(u, kind)
+  local V = G("BFW_VFX")
+  local foot = (G("BFW_FOOT") or {})[u.type] or { 20, 72 }
+  local art = foot[2] >= 96 and V.death_large or V.death
+  local function one(k, terrain)
+    local d = { start_time = 0, base_score = 100, terrain_type = terrain, { "frame", { duration = 1 } }, bfw_dust_start_time = 1 }
+    if k == "dust" then
+      d[#d + 1] = { "bfw_dust_frame", { halo = V.dust, auto_vflip = false } }
+    else
+      d[#d + 1] = { "bfw_dust_frame", { halo = art[k][1], halo_y = foot[1] - art[k][2], auto_vflip = false } }
+    end
+    return { "death", d }
+  end
+  if kind == "living" then
+    return { one("dust"), one("snow", V.terrain.snow), one("water", V.terrain.water) }
+  end
+  return { one(kind) }
+end
+-- showroom only: a mainline unit gets the mod's hit / special / magic-school / death layers (in campaigns only BforW's
+-- own classes have them, built into their anims by gen.py): copies of its attack anims + the layers, base_score +100
 function X.fx_dress(u)
   if not (G("BFW_VFX") and bfw.look_type_cfg) or u.type:sub(1, 4) == "BFW " or has_obj(u, "bfwtc_fx") then return end
   local cfg = bfw.look_type_cfg(u)
@@ -378,7 +451,14 @@ function X.fx_dress(u)
     local names = fa and tostring(fa.name or "") or ""
     for _, a in ipairs(u.attacks) do
       if (names == "" and (not fa or fa.range == nil or fa.range == a.range)) or ("," .. names .. ","):find("," .. a.name .. ",", 1, true) then
-        if not own_visual(anim, a.range) then
+        local school = a.range == "ranged" and SCHOOL_BY_NAME[a.name]
+        if school then
+          local c = school_anim(anim, a, school)
+          c[#c + 1] = { "filter_attack", { name = a.name } }
+          c.base_score = (tonumber(c.base_score) or 0) + 100
+          c[#c + 1] = { "if", hit_if(a.type, specials_of(a), school) }
+          eff[#eff + 1] = { "attack_anim", c }
+        elseif not own_visual(anim, a.range) then
           local c = deep(anim)
           c[#c + 1] = { "filter_attack", { name = a.name } }
           c.base_score = (tonumber(c.base_score) or 0) + 100
@@ -398,11 +478,8 @@ function X.fx_dress(u)
       end
     end
   end
-  local mt = tostring(cfg.movement_type or "")
-  if not LIVING_NOT[tostring(u.race)] and not mt:find("spirit") and not mt:find("undead") then
-    eff[#eff + 1] = { "death", { start_time = 0, base_score = 100, { "frame", { duration = 1 } },
-      bfw_dust_start_time = 1, { "bfw_dust_frame", { halo = G("BFW_VFX").dust, auto_vflip = false } } } }
-  end
+  local kind = G("BFW_VFX").death and death_kind(tostring(u.race), tostring(cfg.movement_type or ""))
+  for _, d in ipairs(kind and death_anims(u, kind) or {}) do eff[#eff + 1] = d end
   if #eff > 0 then
     wesnoth.units.add_modification(u, "object", { id = "bfwtc_fx", silent = true, duration = "forever", T.effect(eff) })
   end
@@ -414,7 +491,7 @@ function X.sr_prestart()
   local r = wesnoth.units.get("sr_lancer")
   if r then r.experience = r.max_experience - 1 end
   for _, id in ipairs({ "sr_d_first", "sr_d_die_snow", "sr_d_die_sand", "sr_d_die_water", "sr_d_undead", "sr_d_corpse",
-      "sr_d_drake", "sr_d_spirit" }) do
+      "sr_d_drake", "sr_d_spirit", "sr_d_ember" }) do
     local d = wesnoth.units.get(id)
     if d then d.hitpoints = 1 end
   end
@@ -443,9 +520,14 @@ local DEMO_HITS = { "blade", "pierce", "impact", "cold", "arcane", "blast" }
 local function halo_ms(h)
   local t = 0
   local list = h:match(":%[([%d,]+)%]$")
-  if list then for d in list:gmatch("%d+") do t = t + tonumber(d) end else t = 600 end
+  local a, b, ms = h:match("%[(%d+)~(%d+)%][^:]*:(%d+)$")
+  if list then for d in list:gmatch("%d+") do t = t + tonumber(d) end
+  elseif a then t = (tonumber(b) - tonumber(a) + 1) * tonumber(ms)
+  else t = 600 end
   return t
 end
+local DEMO_SCHOOLS = { "ice", "fire", "blood", "light", "shadow", "storm" }
+local DEMO_DEATHS = { "bones", "spirit", "ember", "dragon", "snow", "water" }
 local function play(x, y, h)
   if not h or G("BFW_NO_DISPLAY") then return end
   local name = "bfwtc_demo"
@@ -474,6 +556,12 @@ function X.demo(x, y, pick)
       for _, k in ipairs({ "poison", "slow", "drain" }) do play(x, y, G("BFW_VFX").fx[k]) wesnoth.interface.delay(250) end
     end },
     { "Пыль гибели", function() play(x, y, G("BFW_VFX").dust) end },
+    { "Школы магии: лёд, огонь, кровь, свет, тень, буря", function()
+      for _, k in ipairs(DEMO_SCHOOLS) do play(x, y, G("BFW_VFX").school[k][3]) wesnoth.interface.delay(250) end
+    end },
+    { "Гибель: кости, дух, угли, драконьи угли, снег, вода", function()
+      for _, k in ipairs(DEMO_DEATHS) do play(x, y, G("BFW_VFX").death[k][1]) wesnoth.interface.delay(250) end
+    end },
     { "Строки вверху экрана (образцы)", function()
       local lines = {
         { "Ратмир — ветеран", "#e8d8a0" },
