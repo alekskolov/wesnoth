@@ -963,13 +963,29 @@ function bfw.side_turn_reset()
       end
     end
     if wesnoth.current.turn >= 2 then lessons_accrue() end
+    -- deferred «Выучка» questions (see bfw.pers_levelup)
+    for _, u in ipairs(wesnoth.units.find_on_map { side = 1 }) do
+      if u.variables.bfw_lesson_due then
+        u.variables.bfw_lesson_due = nil
+        lessons_levelup(u)
+      end
+    end
   end)
 end
 
 local _levelup = bfw.pers_levelup
 function bfw.pers_levelup()
   if _levelup then _levelup() end
-  safe(function() lessons_levelup(cur_unit(1)) end)
+  safe(function()
+    local u = cur_unit(1)
+    -- one modal window per level-up (lua/bfw_random.lua): after the luck note or an ascension, the «Выучка»
+    -- question waits for the start of the unit side's next turn
+    if u and bfw.ra_popup_taken and bfw.ra_popup_taken(u) then
+      u.variables.bfw_lesson_due = true
+      return
+    end
+    lessons_levelup(u)
+  end)
 end
 
 bfw.depth = { BG = BG, BG_POOL = BG_POOL, GIFTS = GIFTS, LESSONS = LESSONS, assign = depth_assign,

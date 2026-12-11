@@ -3810,6 +3810,10 @@ local function doll_stats(u)
     local ok, l = pcall(bfw.hb_doll, u)
     if ok and l then add(l.line, l.title, l.text) end
   end
+  if bfw.ra_doll then   -- lua/bfw_random.lua: «Задатки» (the rolled level-3 mastery tree)
+    local ok, l = pcall(bfw.ra_doll, u)
+    if ok and l then add(l.line, l.title, l.text) end
+  end
 
   head("Сопротивляемость")
   for _, dt in ipairs(DT_ORDER) do
