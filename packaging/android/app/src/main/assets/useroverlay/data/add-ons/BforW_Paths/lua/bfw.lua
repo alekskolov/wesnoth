@@ -26,14 +26,14 @@ local function outsider(u)
 end
 bfw.outsider = outsider
 
--- «Отличия»: a fighter keeps at most bfw.SLOTS lasting personal bonuses (veteran trait, titles, scar, trophy,
--- relic or heirloom, medal, gift, lesson). Counted from the unit's own variables (no save migration):
+-- «Отличия»: a fighter keeps at most bfw.SLOTS lasting personal bonuses (titles, scar, trophy, relic or heirloom,
+-- medal, gift, lesson). Counted from the unit's own variables (no save migration):
 -- what an older save already has stays; the cap only blocks new ones. Personality, bond, background are flavour.
+-- Balance r11: the veteran trait (bfw_vet) no longer takes a slot (and needs none).
 bfw.SLOTS = 3
 function bfw.slots_used(u)
   local v = u.variables
   local n = math.min(tonumber(v.bfw_titles) or 0, 2)
-  if v.bfw_vet then n = n + 1 end
   if v.bfw_scar then n = n + 1 end
   if v.bfw_trophy then n = n + 1 end
   if v.bfw_has_relic then n = n + 1 end
@@ -72,17 +72,17 @@ end
 -- hints: no modal popups; a short floating note, the text goes to "Штаб → Справка"
 local HINTS = {
   { id = "bfw_hint_trait", title = "Черты ветерана",
-    text = "Опытные бойцы получают черты ветерана. Загляните в описание бойца, чтобы узнать, что изменилось." },
+    text = "Боец, сразивший четырёх врагов, получает черту ветерана. Что она даёт — в окне «Боец» (ячейка «Прошлое»). Черта ветерана не занимает отличие." },
   { id = "bfw_hint_title", title = "Титулы",
-    text = "Боец, победивший многих врагов одного племени, получает почётный титул." },
+    text = "Боец, сразивший пятерых врагов одного народа, получает титул: +15% к урону против них. Титулов — не больше двух, и каждый занимает отличие." },
   { id = "bfw_hint_winter", title = "Зима",
     text = "Зима усиливает тех, кто повелевает холодом и бурей: в этом сценарии у них на один удар больше в дальнем бою." },
   { id = "bfw_hint_intercept", title = "Перехват",
     text = "Бойцы с длинным древковым оружием встречают подходящего врага ударом — ещё до того, как он успеет атаковать." },
   { id = "bfw_hint_relic", title = "Реликвии",
-    text = "Реликвию можно передать соседнему союзнику: долгое нажатие на её владельца → «Передать реликвию». У бойца может быть только одна реликвия." },
+    text = "Реликвию можно передать соседнему союзнику: долгое нажатие на её владельца → «Передать реликвию» (или кнопка в окне «Боец»). У бойца может быть только одна реликвия, и получателю нужно свободное отличие." },
   { id = "bfw_hint_slots", title = "Отличия",
-    text = "У бойца может быть не больше трёх отличий: черта ветерана, титулы, шрам, трофей, реликвия или наследие, орден, дар, выучка. Когда места нет, новые отличия не появляются, а трофей или реликвия достаётся соседнему союзнику со свободным местом — или приносит армии +1 к славе.\n\nСколько отличий у бойца, видно в окне «Боец»." },
+    text = "У бойца может быть не больше трёх отличий (что их занимает — «Справка → Механики BforW → Отличия и лимит»). Когда места нет, новые отличия не появляются, а трофей или реликвия достаётся соседнему союзнику со свободным местом — или приносит армии +1 к славе.\n\nСколько отличий у бойца, видно в шапке окна «Боец», а ячейки, которые занимают отличие, помечены ◆." },
   { id = "bfw_hint_pursuit", title = "Преследование",
     text = "Всадник, сразивший врага, может сделать ещё шаг." },
   { id = "bfw_hint_mentor", title = "Наставники",
@@ -94,29 +94,29 @@ local HINTS = {
   { id = "bfw_hint_scar", title = "Шрамы",
     text = "Тот, кто чудом выжил, получает шрам — и становится крепче против того, что его чуть не убило." },
   { id = "bfw_hint_ram", title = "Удар щитом",
-    text = "Удар щитом можно применять лишь несколько раз за бой — берегите его для нужного момента." },
+    text = "Удар щитом — только нападая и лишь несколько раз за бой (обычно дважды). Берегите его для нужного момента." },
   { id = "bfw_hint_focus", title = "Средоточие",
-    text = "Средоточие — всё, что маг способен вложить в одно заклинание. Второй раз в этом бою не выйдет." },
+    text = "Средоточие — всё, что маг способен вложить в одно заклинание: только нападая и раз за бой." },
   { id = "bfw_hint_orders", title = "Приказы",
-    text = "Некоторые бойцы умеют отдавать приказы: долгое нажатие на бойца → «Приказ…». Приказы редки — используйте их в решающий момент." },
+    text = "Некоторые бойцы умеют отдавать приказы: долгое нажатие на бойца → «Приказ: …». Пункт виден, пока у бойца есть атака и приказ ещё не отдан в этом бою. Приказы редки — берегите их для решающего момента.\n\nПриказы армии (знамя, молитва, резервы) открывает военный совет; их отдаёт лидер: долгое нажатие на лидера → «Приказы армии…»." },
   { id = "bfw_hint_healers", title = "Лекари",
     text = "Лекари учатся у каждого раненого, которого лечат: за исцелённых союзников они получают опыт." },
   { id = "bfw_hint_skirm", title = "Неуловимые",
     text = "Осторожно: этот враг неуловим. Он не останавливается в зоне контроля ваших бойцов и может проскользнуть сквозь строй." },
   { id = "bfw_hint_glory", title = "Слава и штаб",
-    text = "Подвиги приносят армии славу. Её тратят в штабе (долгое нажатие на лидера → «Штаб» → «Военный совет»): там открываются доктрины, которые остаются с армией до конца кампании." },
+    text = "Подвиги приносят армии славу. Её тратят в штабе (долгое нажатие на лидера → «Штаб» → «Военный совет»): там открываются доктрины, которые остаются с армией до конца кампании, и вручают ордена." },
   { id = "bfw_hint_pers", title = "Характер",
-    text = "У некоторых бойцов есть характер — он виден среди черт бойца и иногда проявляется в бою." },
+    text = "У некоторых бойцов есть характер — он виден среди особенностей бойца и иногда проявляется в бою. Характер не занимает отличие." },
   { id = "bfw_hint_champion", title = "Чемпионы врага",
     text = "Иногда во вражеском войске появляется чемпион — особый боец со своей сильной стороной. За победу над ним армия получает славу. Когда враг силён, чемпион может нести реликвию — она достанется тому, кто его сразит." },
   { id = "bfw_hint_oath", title = "Клятва",
-    text = "Побратимы, прошедшие вместе три боя, приносят клятву: рядом друг с другом они бьют сильнее." },
+    text = "Побратимы, прошедшие вместе три боя, приносят клятву: рядом друг с другом они бьют на 10% сильнее. Побратим и клятва не занимают отличие." },
   { id = "bfw_hint_rivals", title = "Соперники",
     text = "Два хвастуна рядом затевают спор, кто сразит больше врагов в этом бою. Победитель спора получает опыт." },
   { id = "bfw_hint_mark", title = "Метка цели",
     text = "Стрелки и разведчики с «меткой охотника» помечают врага, по которому попали в свой ход: до конца хода союзники попадают по нему на 10% чаще." },
   { id = "bfw_hint_rescap", title = "Предел стойкости",
-    text = "Прибавки к сопротивлениям от черт, наград, вещей, шрамов и путей развития складываются, но не больше чем на +25% к природной стойкости бойца и не выше 70%. Лишнее не действует.\n\nВременные эффекты (заклинания, приказы и прочее до конца хода или боя) и вещи из лавки WesMart в этот предел не входят." },
+    text = "Прибавки к сопротивлениям от черт, наград, вещей, шрамов и путей развития складываются, но не больше чем на +25% к природной стойкости бойца и не выше 70%. Лишнее не действует. Что срезано, видно в окне «Боец» → «Характеристики» → строка сопротивления.\n\nВременные эффекты (заклинания, приказы и прочее до конца хода или боя) и вещи из лавки WesMart в этот предел не входят." },
   { id = "bfw_hint_awaken", title = "Пробуждение вещей",
     text = "Реликвия, трофей или наследие пробуждается, когда её владелец сразит 8 врагов: вещь становится немного сильнее." },
   { id = "bfw_hint_threat", title = "Сила врага",
@@ -125,16 +125,34 @@ local HINTS = {
 local HINT_BY = {}
 for _, h in ipairs(HINTS) do HINT_BY[h.id] = h end
 
-local function hint_once(var, u)
+-- one note for every hint layer (bfw_depth / legend / hidden / random call it too): the campaign's first hint in
+-- normal size with the way to the help; later ones small. Each new topic is unread (●) in «Штаб → Справка».
+function bfw.hint_note(var, u, title)
   if wml.variables[var] then return end
   if bfw.quiet and bfw.quiet() then return end   -- campaign layers (bfw_tdg.lua): no hints in quiet scenarios
   wml.variables[var] = true
+  local un = wml.variables.bfw_hint_unread or ","
+  if not un:find("," .. var .. ",", 1, true) then wml.variables.bfw_hint_unread = un .. var .. "," end
   local at = u
   if not (at and at.valid == "map") then at = wesnoth.units.find_on_map { side = 1, canrecruit = true }[1] end
-  local h = HINT_BY[var]
-  if at and h then
-    wesnoth.interface.float_label(at.x, at.y, "<span color='#a0d0ff'><small>справка: " .. h.title .. "</small></span>")
+  if not at or not title then return end
+  if not wml.variables.bfw_hint_told then
+    wml.variables.bfw_hint_told = true
+    wesnoth.interface.float_label(at.x, at.y, "<span color='#a0d0ff'>новое в справке: " .. title .. "\nШтаб → Справка</span>")
+  else
+    wesnoth.interface.float_label(at.x, at.y, "<span color='#a0d0ff'><small>справка: " .. title .. "</small></span>")
   end
+end
+local function hint_once(var, u)
+  local h = HINT_BY[var]
+  bfw.hint_note(var, u, h and h.title)
+end
+
+-- the «→ Боец» pointer in reward windows: only the first time in a campaign
+function bfw.gear_tail()
+  if wml.variables.bfw_told_gear then return "" end
+  wml.variables.bfw_told_gear = true
+  return "\n\nЧто есть у бойца, видно по долгому нажатию на него → «Боец»."
 end
 
 -- a full fighter's trophy or relic goes to a side-1 neighbour with a free slot (and without such a thing: var)
@@ -183,15 +201,55 @@ local function no_undo() local f = undo_api("set_undoable") if f then pcall(f, f
 local CALL_SEEN = {}
 function bfw.call(name, ...)
   local f = bfw[name]
-  if type(f) ~= "function" then return end
-  local ok, err = pcall(f, ...)
-  if not ok then
-    local msg = "BforW " .. tostring(name) .. ": " .. tostring(err)
-    if not CALL_SEEN[msg] then
-      CALL_SEEN[msg] = true
-      pcall(wesnoth.log, "error", msg, true)
-    end
+  if type(f) ~= "function" then
+    pcall(bfw.report, "нет функции bfw." .. tostring(name))
+    return
   end
+  local ok, err = pcall(f, ...)
+  if not ok then pcall(bfw.report, tostring(name) .. ": " .. tostring(err)) end
+end
+
+-- in-game error report (no spam): the log gets each distinct error once per session; the save keeps a counter
+-- (bfw_err_n) and the last 5 distinct lines (bfw_err_log); bfw.err_notice tells the player at most once a scenario
+local ERR_KEEP = 5
+function bfw.report(msg)
+  msg = tostring(msg)
+  local full = "BforW " .. msg
+  local first = not CALL_SEEN[full]
+  if first then
+    CALL_SEEN[full] = true
+    pcall(wesnoth.log, "error", full, true)
+  end
+  local n = (tonumber(wml.variables.bfw_err_n) or 0) + 1
+  wml.variables.bfw_err_n = n
+  local short = msg:gsub("%s+", " ")
+  if utf8.len(short) and utf8.len(short) > 240 then short = short:sub(1, utf8.offset(short, 241) - 1) .. "…" end
+  local old = tostring(wml.variables.bfw_err_log or "")
+  if old:find(short, 1, true) then return end   -- the same error again: counted, not listed twice
+  local lines = {}
+  for l in old:gmatch("[^\n]+") do lines[#lines + 1] = l end
+  local turn = 0
+  pcall(function() turn = wesnoth.current.turn end)
+  lines[#lines + 1] = tostring(wesnoth.scenario.id or "?") .. ", ход " .. turn .. ": " .. short
+  while #lines > ERR_KEEP do table.remove(lines, 1) end
+  wml.variables.bfw_err_log = table.concat(lines, "\n")
+end
+
+-- side 1 turn start (side turn event, its own bfw.call): one message per scenario if something went wrong;
+-- a preload file that failed (BFW_LOAD_ERR, set by the preload [lua] in _main.cfg) is reported once per load
+function bfw.err_notice()
+  if wesnoth.current.side ~= 1 or not player_side(1) then return end
+  if BFW_LOAD_ERR and not bfw.load_err_told then
+    bfw.load_err_told = true
+    bfw.report("мод загружен не полностью: " .. tostring(BFW_LOAD_ERR))
+  end
+  local n = tonumber(wml.variables.bfw_err_n) or 0
+  if n <= (tonumber(wml.variables.bfw_err_seen) or 0) then return end
+  if wml.variables.bfw_err_told_scn == wesnoth.scenario.id then return end
+  wml.variables.bfw_err_told_scn = wesnoth.scenario.id
+  wesnoth.wml_actions.message { speaker = "narrator", image = "wesnoth-icon.png", caption = "Новые пути",
+    message = "В моде произошла ошибка" .. (BFW_LOAD_ERR and " (мод загружен не полностью)" or "")
+      .. ". Подробности: Штаб → Отчёт об ошибках." }
 end
 local function safe_key(id) return (tostring(id):gsub("[^%w_]", "_")) end
 
@@ -431,7 +489,7 @@ TROPHIES = {
 }
 
 function give_trait(u)
-  if outsider(u) or not bfw.slot_free(u) then return end
+  if outsider(u) then return end   -- balance r11: the veteran trait takes no «отличие» slot
   local pool = {}
   for _, t in ipairs(TRAITS) do
     if t.ok(u) then pool[#pool + 1] = t end
@@ -447,18 +505,24 @@ function give_trait(u)
   hint_once("bfw_hint_trait", u)
 end
 
+-- the title trait (id bfw_title_<race>); balance r11: its damage special has the one id bfw_title for every race
+-- (titles and heirloom «память» never stack: the strongest applies). Older saves: rebuilt once (bfw_bal_v, refresh_gear).
+function bfw.title_trait(race)
+  local word = RACE[race]
+  local name = "гроза " .. word
+  return { id = "bfw_title_" .. race, name = name,
+    description = "Этот боец сразил немало " .. word .. ": +15% к урону против них.",
+    T.effect { apply_to = "attack", T.set_specials { mode = "append",
+      T.damage { id = "bfw_title", unique_id = "bfw_title_" .. race, name = name,
+        description = "+15% к урону против " .. word .. ". Не складывается с другим титулом и памятью наследия: действует больший бонус.", multiply = 1.15,
+        T.filter_opponent { race = race } } } },
+    overlay("misc/bfw/ov/title.png") }, name
+end
+
 local function give_title(u, race)
   if outsider(u) then return end
   if not bfw.slot_free(u) then bfw.slot_glory(u) return end   -- «Отличия»: no room for a title -> glory
-  local word = RACE[race]
-  local name = "гроза " .. word
-  local cfg = { id = "bfw_title_" .. race, name = name,
-    description = "Этот боец сразил немало " .. word .. ": +15% к урону против них.",
-    T.effect { apply_to = "attack", T.set_specials { mode = "append",
-      T.damage { id = "bfw_title_" .. race, name = name,
-        description = "+15% к урону против " .. word .. ".", multiply = 1.15,
-        T.filter_opponent { race = race } } } },
-    overlay("misc/bfw/ov/title.png") }
+  local cfg, name = bfw.title_trait(race)
   wesnoth.units.add_modification(u, "trait", cfg)
   flash(u)
   sfx("fanfare-short.wav")
@@ -466,6 +530,8 @@ local function give_title(u, race)
   bfw.glory(1)
   u.variables.bfw_titles = (u.variables.bfw_titles or 0) + 1
   label(u, "Титул: " .. name, "#ff9040")
+  if bfw.moment then bfw.moment(u, "title") end
+  if bfw.say then bfw.say(bfw_uname(u) .. " получает титул «" .. name .. "».", "#ff9040") end
   hint_once("bfw_hint_title", u)
 end
 
@@ -494,10 +560,12 @@ function give_trophy(u)
   cfg[#cfg + 1] = overlay("misc/bfw/ov/" .. t.id:gsub("^bfw_", "") .. ".png")
   wesnoth.units.add_modification(u, "object", cfg)
   rescap(u)
+  if bfw.moment then bfw.moment(u, "trophy") end
+  if bfw.say then bfw.say(bfw_uname(u) .. " получает трофей «" .. t.name .. "».", "#ffd080") end
   wesnoth.wml_actions.message { speaker = "narrator", image = t.image,
     caption = t.name, message = "Над телом поверженного врага найден трофей."
       .. (winner and (" У победителя уже три отличия, и трофей достаётся бойцу по имени " .. bfw_uname(u) .. ".") or "")
-      .. "\n\n" .. t.description .. "\n\nЧто есть у бойца, видно по долгому нажатию на него → «Боец»." }
+      .. "\n\n" .. t.description .. bfw.gear_tail() }
 end
 
 function bfw.on_die()
@@ -840,7 +908,7 @@ local RELICS = {
         T.set_specials { mode = "append", T.firststrike { id = "firststrike", name = "бьёт первым",
           description = "Эта атака всегда наносит удар первой, даже в защите." } } } } },
   { id = "bfw_relic_staff", name = "Посох странника", image = "items/staff-plain.png",
-    description = "По лесу и холмам носитель идёт, как по дороге (1 очко передвижения за клетку). Но путь отнимает силы: −4 к здоровью.",
+    description = "По лесу и холмам носитель идёт, как по дороге (1 очко движения за клетку). Но путь отнимает силы: −4 к здоровью.",
     effects = { T.effect { apply_to = "movement_costs", replace = true, T.movement_costs { forest = 1, hills = 1 } },
       T.effect { apply_to = "hitpoints", increase_total = -4 } } },
   { id = "bfw_relic_orb", name = "Око провидца", image = "items/ball-blue.png",
@@ -905,6 +973,7 @@ function give_relic(u, r, keep_moves)
   rescap(u)
   flash(u)
 end
+bfw.give_relic, bfw.relic_pool = give_relic, relic_pool   -- the dev test campaign («Тест BforW → Выдать реликвию»)
 
 -- deterministic pseudo-random number (no RNG call: the capture stays undoable)
 function roll_hash(str)
@@ -924,7 +993,8 @@ function bfw.on_capture()
   if not promised and wml.variables.bfw_relic_scn == wesnoth.scenario.id then undoable() return end
   -- one roll per village and turn (no unit id: swapping who captures does not re-roll)
   local h = roll_hash(wesnoth.scenario.id .. ":relic:" .. wesnoth.current.turn .. ":" .. c.x1 .. "," .. c.y1)
-  if not promised and h % 100 >= 12 then undoable() return end
+  -- balance r11: 12% -> 5% per village (real-engine runs: 12–16 relics per 25-battle campaign)
+  if not promised and h % 100 >= 5 then undoable() return end
   local taken = wml.variables.bfw_relics_taken or ""
   local pool = relic_pool()
   if #pool == 0 then
@@ -946,12 +1016,14 @@ function bfw.on_capture()
   give_relic(u, r)
   sfx("bfw/relic.ogg")
   bfw.chron(bfw_uname(u) .. " находит реликвию «" .. r.name .. "».")
+  if bfw.moment then bfw.moment(u, "relic") end
+  if bfw.say then bfw.say(bfw_uname(u) .. " находит реликвию «" .. r.name .. "».", "#80c0ff") end
   bfw.glory(1)
   bfw.mark_gear(u)
   wesnoth.wml_actions.message { speaker = "narrator", image = r.image, caption = r.name,
     message = (promised and "Картограф не обманул: в этой деревне его ждала находка." or "В деревне нашлась старинная вещь.")
       .. (finder and (" У нашедшего уже три отличия, и реликвия достаётся бойцу по имени " .. bfw_uname(u) .. ".") or "")
-      .. "\n\n" .. r.description .. "\n\nЧто есть у бойца, видно по долгому нажатию на него → «Боец»." }
+      .. "\n\n" .. r.description .. bfw.gear_tail() }
   hint_once("bfw_hint_relic", u)
 end
 
@@ -964,8 +1036,7 @@ function bfw.relic_pass(u0)
   if not r then undoable() return end
   local stamp = wesnoth.scenario.id .. ":" .. wesnoth.current.turn
   if wml.variables["bfw_relic_moved_" .. r.id] == stamp then
-    wesnoth.wml_actions.message { speaker = "narrator", image = r.image, caption = r.name,
-      message = "Эту реликвию уже передавали в этот ход." }
+    label(u, "реликвию уже передавали в этот ход", "#c0c0c0")
     undoable()
     return
   end
@@ -974,8 +1045,7 @@ function bfw.relic_pass(u0)
     if not n.variables.bfw_has_relic and not outsider(n) and bfw.slot_free(n) then cands[#cands + 1] = n end
   end
   if #cands == 0 then
-    wesnoth.wml_actions.message { speaker = "narrator", image = r.image, caption = r.name,
-      message = "Рядом нет союзника, которому можно передать реликвию: нужен боец без реликвии и меньше чем с тремя отличиями." }
+    label(u, "рядом нет союзника без реликвии и со свободным отличием", "#c0c0c0")
     undoable()
     return
   end
@@ -1090,8 +1160,12 @@ local function add_xp(units, n)
   end
 end
 
+-- an outcome without a choice: a floating note over the leader and a line in the chronicle (no window)
 function narr(caption, text)
-  wesnoth.wml_actions.message { speaker = "narrator", image = "wesnoth-icon.png", caption = caption, message = text }
+  local at = wesnoth.units.find_on_map { side = 1, canrecruit = true }[1] or wesnoth.units.find_on_map { side = 1 }[1]
+  if at then label(at, caption .. "\n<small>" .. text .. "</small>", "#e0d0a0") end
+  bfw.chron(caption .. ": " .. text)
+  if bfw.say then bfw.say(caption .. ": " .. text, "#e0d0a0") end
 end
 
 -- AI enemy sides of side 1 (the ones the army fights)
@@ -1153,7 +1227,7 @@ DECISIONS = {
     options = { "Допросить его: у врага станет на 10% меньше золота (с «Ложным лагерем» не складывается)", "Отпустить с миром: армия получит немного опыта" },
     apply = function(side, i)
       if i == 1 then
-        if gold_cut(10) == 0 then narr("Пленный разведчик", "Разведчик не сказал ничего нового: ложный лагерь уже спутал врагу все расчёты.") end
+        if gold_cut(10) == 0 then narr("Пленный разведчик", "Ничего нового: ложный лагерь уже спутал врагу расчёты.") end
       else
         add_xp(side_units(side), 3)
         add_xp(wesnoth.units.find_on_recall { side = side }, 3)
@@ -1178,11 +1252,11 @@ DECISIONS = {
       elseif mathx.random(1, 2) == 1 then
         wml.variables.bfw_dec_omen_good = true
         scenario_buff(side, "bfw_dec_omen", { T.effect { apply_to = "movement", increase = 1 } })
-        narr("Дурное знамение", "Смех разнёсся по лагерю, и солдаты выступили бодрее: в этом бою +1 к передвижению.")
+        narr("Дурное знамение", "Солдаты выступили бодрее: в этом бою +1 к передвижению.")
       else
         wml.variables.bfw_dec_omen_good = nil
         scenario_buff(side, "bfw_dec_omen", { T.effect { apply_to = "attack", increase_damage = "-10%" } })
-        narr("Дурное знамение", "Смех вышел натянутым. В этом бою бойцы наносят на 10% меньше урона.")
+        narr("Дурное знамение", "Смех вышел натянутым: в этом бою −10% к урону.")
       end
     end },
   { id = "wagon", caption = "Брошенный обоз",
@@ -1199,7 +1273,7 @@ DECISIONS = {
           local u = table.remove(us, mathx.random(1, #us))
           u.hitpoints = math.max(1, u.hitpoints - math.floor(u.max_hitpoints * 0.3))
         end
-        narr("Брошенный обоз", "Засада! Нападавшие скрылись, но кое-кто из бойцов ранен.")
+        narr("Брошенный обоз", "Засада! Нападавшие скрылись, двое бойцов ранены.")
       end
     end },
 }
@@ -1226,6 +1300,7 @@ function bfw.on_prestart()
     u.variables.bfw_sp_ram = nil
     u.variables.bfw_sp_focus = nil
     u.variables.bfw_order_used = nil
+    u.variables.bfw_order_spent = nil
   end
 end
 
@@ -1236,7 +1311,7 @@ function bfw.road_decision()
   if wml.variables.bfw_pending_refugees then
     wml.variables.bfw_pending_refugees = nil
     wesnoth.sides[side].gold = wesnoth.sides[side].gold + 70
-    narr("Благодарность", "Беженцы, которым вы помогли, добрались до своих. Их родичи прислали 70 золотых.")
+    narr("Благодарность", "Родичи спасённых беженцев прислали 70 золотых.")
   end
   local n = battle_no()
   if n < 2 or wml.variables.bfw_dec_last == n - 1 then return end
@@ -1529,7 +1604,7 @@ local DECISIONS2 = {
         wesnoth.sides[side].gold = wesnoth.sides[side].gold - 20
         if roll_hash(wesnoth.scenario.id .. ":wine:" .. a.id) % 100 < 60 and not a.variables.bfw_bond and not b.variables.bfw_bond then
           form_bond(a, b)
-          narr("Ссора в лагере", "К утру " .. esc(uname(a)) .. " и " .. esc(uname(b)) .. " поют одну песню на два голоса. Похоже, это надолго.")
+          narr("Ссора в лагере", "К утру " .. esc(uname(a)) .. " и " .. esc(uname(b)) .. " — побратимы.")
         else
           narr("Ссора в лагере", "Помирились — и на том спасибо.")
         end
@@ -1550,8 +1625,7 @@ function bfw.road_decision()
     if pb and battle_no() >= pb and bandits_return(1) then
       wml.variables.bfw_pending_bandits = nil
       sfx("fanfare-short.wav")
-      narr("Старые знакомые", "Разбойники, которых вы когда-то отпустили, вернулись — и пришли помочь. После боя они уйдут своей дорогой.")
-      bfw.chron("Отпущенные разбойники возвращаются, чтобы отплатить добром.")
+      narr("Старые знакомые", "Отпущенные когда-то разбойники вернулись помочь. После боя они уйдут.")
     end
   end
   _road()
@@ -1614,7 +1688,7 @@ function bfw.on_any_death(dead, k)
     sfx("bfw/vengeance.ogg")
     bfw.chron(bfw_uname(k) .. " мстит за павшего: " .. esc(dead.variables.bfw_nemesis) .. ".")
     bfw.glory(2)
-    if not k.variables.bfw_vet and bfw.slot_free(k) then
+    if not k.variables.bfw_vet then
       give_trait(k)
     else
       k.experience = math.max(k.experience, math.min(k.max_experience - 1, k.experience + math.floor(k.max_experience / 3)))   -- bugfix: never lowers XP
@@ -1649,7 +1723,7 @@ end
 -- scars name the damage type concretely: "шрам (клинок)", "+10% к сопротивлению режущему урону"
 SCAR_RES = { blade = "режущему урону", pierce = "колющему урону", impact = "крушащему урону",
   fire = "огню", cold = "холоду", arcane = "мистическому урону" }
-local SCAR_WORD = { blade = "клинок", pierce = "остриё", impact = "удар", fire = "огонь", cold = "холод", arcane = "мистика" }
+local SCAR_WORD = { blade = "клинок", pierce = "остриё", impact = "удар", fire = "огонь", cold = "холод", arcane = "мистический" }
 
 local function scar_trait(dmg_type)
   local res = {}
@@ -1668,8 +1742,9 @@ function refresh_scar(u)
   local mods = wml.get_child(u.__cfg, "modifications")
   if not mods then return end
   for tr in wml.child_range(mods, "trait") do
-    -- "шрам (чары)": the arcane scar before the game's term «мистический» (patch r6)
-    if tr.id == "bfw_scar" and (tostring(tr.name or "") == "шрам" or tostring(tr.name or "") == "шрам (чары)") then
+    -- "шрам (чары)" / "шрам (мистика)": the arcane scar before the game's term «мистический» (patch r6, UX pass)
+    local nm = tostring(tr.name or "")
+    if tr.id == "bfw_scar" and (nm == "шрам" or nm == "шрам (чары)" or nm == "шрам (мистика)") then
       local moves, hp = u.moves, u.hitpoints
       wesnoth.units.remove_modifications(u, { id = "bfw_scar" }, "trait")
       wesnoth.units.add_modification(u, "trait", scar_trait(dt))
@@ -1803,11 +1878,11 @@ end   -- scope: Road decisions v2: unit-targeted and chained ones (delayed p
 do   -- scope: Orders: shield wall (heavy infantry) and healing burst (drui (keeps the main chunk under Lua's 200-locals limit)
 local ORDERS = {
   { ability = "bfw_sk_shieldwall", cap = 2, name = "Сомкнуть щиты",
-    text = "Боец и его соседи смыкают щиты: +15% к сопротивлению режущему, колющему и крушащему урону до начала вашего следующего хода. Боец больше не сможет ни ходить, ни атаковать в этот ход.",
+    text = "Боец и его соседи смыкают щиты: +15% к сопротивлению режущему, колющему и крушащему урону (не выше 60%) до начала вашего следующего хода. Боец больше не сможет ни ходить, ни атаковать в этот ход.",
     apply = function(u)
       wesnoth.units.add_modification(u, "object", { id = "bfw_shieldwall", duration = "turn", silent = true, take_only_once = false,
         T.effect { apply_to = "new_ability", T.abilities { T.resistance { id = "bfw_shieldwall", name = "сомкнутые щиты",
-          female_name = "сомкнутые щиты", description = "+15% к сопротивлению режущему, колющему и крушащему урону у бойца и соседних союзников до начала его следующего хода.",
+          female_name = "сомкнутые щиты", description = "+15% к сопротивлению режущему, колющему и крушащему урону (не выше 60%) у бойца и соседних союзников до начала его следующего хода.",
           add = 15, max_value = 60, apply_to = "blade,pierce,impact", active_on = "defense", affect_self = true, affect_allies = true,
           T.filter_base_value { less_than = 60 },
           T.affect_adjacent {} } } } })
@@ -1863,8 +1938,8 @@ local ORDERS = {
   -- harpooners / whalers: pull an enemy two hexes away next to the fighter (keeps the attack)
   { ability = "bfw_sk_harpoon", cap = 1, name = "Гарпун",
     keep_attack = true,
-    text = "Боец подтягивает врага, стоящего через одну клетку, вплотную к себе. Не действует на лидеров, особых бойцов сценария и бойцов выше уровнем. После этого боец не может ходить, но атаковать может.",
-    none = "Некого подтянуть: нужен видимый враг ровно через одну клетку и свободное место рядом с бойцом.",
+    text = "Боец подтягивает врага, стоящего через одну клетку, вплотную к себе. Не действует на лидеров, героев сценария и бойцов выше уровнем. После этого боец не может ходить, но атаковать может.",
+    none = "некого подтянуть: нужен враг через клетку",
     targets = function(u)
       local out = {}
       for _, e in ipairs(wesnoth.units.find_on_map { T.filter_side { T.enemy_of { side = u.side } },
@@ -1898,7 +1973,7 @@ local ORDERS = {
   -- (troll seers carry the same order as «Гул земли»: ability key bfw_view=quake, see order_view below)
   { ability = "bfw_sk_roots", cap = 1, name = "Хватка корней",
     text = "Корни опутывают всех соседних врагов: они замедлены (урон и передвижение вдвое меньше) до конца своего следующего хода. Боец теряет атаку в этот ход.",
-    none = "Рядом нет врагов.",
+    none = "рядом нет врагов",
     views = { quake = { name = "Гул земли", sound = "rumble.ogg", mark = "сбит с ног", color = "#e0b070",
       text = "Земля уходит из-под ног у всех соседних врагов: они замедлены (урон и передвижение вдвое меньше) до конца своего следующего хода. Боец теряет атаку в этот ход." } },
     targets_any = function(u)
@@ -1916,7 +1991,7 @@ local ORDERS = {
   -- warlords: war cry, adjacent allies get one more move right now
   { ability = "bfw_sk_warcry", cap = 1, name = "Клич атамана",
     text = "Соседние союзники сразу получают +1 к передвижению на этот ход. Сам атаман теряет атаку.",
-    none = "Рядом нет союзников.",
+    none = "рядом нет союзников",
     targets_any = function(u)
       return #wesnoth.units.find_on_map { side = u.side, T.filter_adjacent { id = u.id } } > 0
     end,
@@ -1937,13 +2012,14 @@ local function order_view(u, id)
   end
 end
 
-function bfw.order()
+-- ability: the order of the menu item («Приказ: …», one item per order); without it, the fighter's first order
+function bfw.order(ability)
   local c = wesnoth.current.event_context
   local u = c.x1 and wesnoth.units.get(c.x1, c.y1)
   if not u or not player_side(u.side) or u.side ~= wesnoth.current.side or u.attacks_left < 1 then undoable() return end
   local o
   for _, cand in ipairs(ORDERS) do
-    if u:matches { ability = cand.ability } then o = cand break end
+    if (not ability or cand.ability == ability) and u:matches { ability = cand.ability } then o = cand break end
   end
   if not o then undoable() return end
   local view = o.views and o.views[order_view(u, o.ability)]
@@ -1955,11 +2031,15 @@ function bfw.order()
   end
   local used = u.variables.bfw_order_used or 0
   local img = u.__cfg.image or "wesnoth-icon.png"
+  -- the menu hides a spent order; what it cannot see (no target) is a floating note, not a window
   local function say_no(text)
-    wesnoth.wml_actions.message { speaker = "narrator", image = img, caption = o.name, message = text }
+    label(u, text, "#c0c0c0")
     undoable()
   end
-  if used >= o.cap then return say_no("В этом бою приказ уже отдан.") end
+  if used >= o.cap then
+    u.variables.bfw_order_spent = true
+    return say_no("в этом бою приказ уже отдан")
+  end
   local msg = o.text .. "\n\nОсталось: " .. (o.cap - used)
   local target
   if o.targets then
@@ -1980,6 +2060,7 @@ function bfw.order()
     end
   end
   u.variables.bfw_order_used = used + 1
+  if used + 1 >= o.cap then u.variables.bfw_order_spent = true end
   if not o.keep_attack then u.attacks_left = 0 end
   o.apply(u, target, o)
   hint_once("bfw_hint_orders", u)
@@ -1987,7 +2068,7 @@ end
 end   -- scope: Orders: shield wall (heavy infantry) and healing burst (drui
 
 -- ===================================================================
--- Chronicle display, army fate, healer growth, zone-of-control hints
+-- Chronicle display, army fate clean-up, healer growth, zone-of-control hints
 -- ===================================================================
 -- the campaign chronicle keeps the last CHRON_KEEP scenarios as pages (bfw_chron_list[]);
 -- older pages are dropped and only counted (bfw_chron_old)
@@ -2039,7 +2120,11 @@ local function show_scenario_chronicle()
   local title = esc(wesnoth.scenario.name or "")
   local _, lines = cur:gsub("\n", "")
   if lines >= 1 then
-    wesnoth.wml_actions.message { speaker = "narrator", image = "items/book3.png", caption = "Летопись: " .. title, message = cur }
+    if bfw.chron_hold then
+      bfw.chron_held = { title = title, text = cur }   -- the final saga shows it (bfw.on_victory below)
+    else
+      wesnoth.wml_actions.message { speaker = "narrator", image = "items/book3.png", caption = "Летопись: " .. title, message = cur }
+    end
   end
   local list = chron_pages()
   list[#list + 1] = { title = title, text = cur }
@@ -2078,56 +2163,47 @@ function bfw.on_victory()
     bfw.glory(wml.variables.bfw_short_campaign and 5 or 3, true)
     if not wml.variables.bfw_glory_told then
       wml.variables.bfw_glory_told = true
-      bfw.chron("Победа приносит армии славу. Всего славы: " .. (wml.variables.bfw_glory or 0) .. " (её тратят в штабе — долгое нажатие на лидера).")
+      bfw.chron("Победа приносит армии славу. Всего славы: " .. (wml.variables.bfw_glory or 0) .. " (её тратят в штабе — долгое нажатие на лидера → «Штаб»).")
     end
   end
   show_scenario_chronicle()
 end
 
 -- read-only: an older save's long string is shown as pages but converted only at the next victory
-function bfw.show_chronicle()
+-- with_saga (Штаб → «Летопись и сага»): the saga is the first line of the list
+function bfw.show_chronicle(with_saga)
   local pages = chron_parse_old(wml.variables.bfw_chron_all, {})
   for _, p in ipairs(wml.array_access.get("bfw_chron_list")) do pages[#pages + 1] = { title = p.title, text = p.text } end
   local cur = wml.variables.bfw_chron_scn or ""
   if cur ~= "" then pages[#pages + 1] = { title = "Этот бой", text = cur } end
   sfx("bfw/chronicle.ogg")
-  if #pages == 0 then
+  if #pages == 0 and not with_saga then
     wesnoth.wml_actions.message { speaker = "narrator", image = "items/book3.png", caption = "Летопись отряда",
       message = "Пока летописцу нечего записать. Сражайтесь — и о ваших бойцах сложат истории." }
     return
   end
   local old = tonumber(wml.variables.bfw_chron_old) or 0
+  local top = with_saga and 1 or 0
   while true do
     local opts = {}
+    if with_saga then opts[1] = { image = "items/book5.png~SCALE_INTO(40,40)", label = "Сага отряда — итоги похода" } end
     for i = #pages, 1, -1 do
       local _, n = tostring(pages[i].text):gsub("\n", "")
       opts[#opts + 1] = { label = tostring(pages[i].title) .. " · " .. (n + 1) }
     end
     opts[#opts + 1] = { label = "Закрыть" }
-    local msg = "Выберите бой, чтобы прочитать запись (свежие — сверху)."
+    local msg = (#pages > 0 and "Выберите бой, чтобы прочитать запись (свежие — сверху)." or "Пока летописцу нечего записать о боях.")
       .. (old > 0 and ("\nЗаписи о " .. old .. " самых ранних боях уже не поместились в летопись — итоги похода хранит «Сага отряда».") or "")
-    local i = gui.get_user_choice({ speaker = "narrator", image = "items/book3.png", caption = "Летопись отряда", message = msg }, opts)
-    if not i or i < 1 or i > #pages then return end
-    local p = pages[#pages + 1 - i]
-    wesnoth.wml_actions.message { speaker = "narrator", image = "items/book3.png", caption = "Летопись: " .. tostring(p.title), message = tostring(p.text) }
+    local i = gui.get_user_choice({ speaker = "narrator", image = "items/book3.png", caption = with_saga and "Летопись и сага" or "Летопись отряда", message = msg }, opts)
+    if with_saga and i == 1 then
+      bfw.saga(false)
+    else
+      if not i or i <= top or i > #pages + top then return end
+      local p = pages[#pages + 1 - (i - top)]
+      wesnoth.wml_actions.message { speaker = "narrator", image = "items/book3.png", caption = "Летопись: " .. tostring(p.title), message = tostring(p.text) }
+    end
   end
 end
-
-local FATES = {
-  { id = "hardened", label = "Закалённые", text = "+15% к здоровью всех бойцов, но −10% к урону.",
-    effects = { T.effect { apply_to = "hitpoints", increase_total = "15%", heal_full = true },
-                T.effect { apply_to = "attack", increase_damage = "-10%" } } },
-  { id = "avengers", label = "Мстители", text = "+10% к урону, но −10% к сопротивлению режущему, колющему и крушащему урону.",
-    effects = { T.effect { apply_to = "attack", increase_damage = "10%" },
-                T.effect { apply_to = "resistance", replace = false, T.resistance { blade = 10, pierce = 10, impact = 10 } } } },
-  { id = "pathfinders", label = "Следопыты", text = "+1 к передвижению всех бойцов, но −10% к здоровью.",
-    effects = { T.effect { apply_to = "movement", increase = 1 },
-                T.effect { apply_to = "hitpoints", increase_total = "-10%" } } },
-  { id = "treasurers", label = "Казначеи", text = "+30 золотых в начале каждого боя, но бойцам нужно на 10% больше опыта для повышения.",
-    effects = { T.effect { apply_to = "max_experience", increase = "10%" } } },
-}
-local FATE_BY_ID = {}
-for _, f in ipairs(FATES) do FATE_BY_ID[f.id] = f end
 
 -- the army fate feature was removed: clean it up from older saves
 function apply_fate(u)
@@ -2139,16 +2215,6 @@ function apply_fate(u)
     if full then u.moves = u.max_moves end
   end
 end
-local function apply_fate_old(u)
-  local f = FATE_BY_ID[wml.variables.bfw_fate or ""]
-  if not f or u.side ~= 1 or not player_side(1) or has_object(u, "bfw_fate") then return end
-  local full = u.moves == u.max_moves
-  local cfg = { id = "bfw_fate", name = "Судьба: " .. f.label, description = f.text, duration = "forever", silent = true, take_only_once = false }
-  for _, e in ipairs(f.effects) do cfg[#cfg + 1] = e end
-  wesnoth.units.add_modification(u, "object", cfg)
-  if full then u.moves = u.max_moves end
-end
-
 local function mark_no_zoc(u)
   if u.zoc then
     if u.variables.bfw_nozoc then
@@ -2176,32 +2242,7 @@ end
 function bfw.prestart_marks()
   for _, u in ipairs(wesnoth.units.find_on_map {}) do mark_no_zoc(u) end
   for _, u in ipairs(side1_units()) do apply_fate(u) end
-end
-
-function bfw.choose_fate()
-  wml.variables.bfw_fate = nil
-  do return end
-  if no_battle() then return end
-  if wml.variables.bfw_fate or not player_side(1) or wesnoth.scenario.type ~= "scenario" then return end
-  local opts = {}
-  for _, f in ipairs(FATES) do opts[#opts + 1] = { label = f.label, description = f.text } end
-  local i = gui.get_user_choice({ speaker = "narrator", image = "wesnoth-icon.png", caption = "Судьба армии",
-    message = "Каждая армия однажды выбирает, какой ей быть. Этот выбор останется с вами до конца кампании." }, opts)
-  local f = FATES[i] or FATES[1]
-  wml.variables.bfw_fate = f.id
-  sfx("bfw/fate.ogg")
-  for _, u in ipairs(side1_units()) do apply_fate(u) end
-  bfw.chron("Армия выбирает свою судьбу: " .. f.label .. ".")
-end
-
-function bfw.fate_turn1()
-  do return end
-  if no_battle() then return end
-  if wml.variables.bfw_fate == "treasurers" and player_side(1) then
-    wesnoth.sides[1].gold = wesnoth.sides[1].gold + 30
-    local l = wesnoth.units.find_on_map { side = 1, canrecruit = true }[1]
-    if l then label(l, "+30 золотых", "#ffd700") end
-  end
+  wml.variables.bfw_fate = nil   -- the removed «Судьба армии» (older saves)
 end
 
 -- healers learn from every wounded ally they actually tend
@@ -2289,7 +2330,7 @@ NODES = {
     text = "На втором ходу каждого боя один простой вражеский боец 1-го уровня переходит на вашу сторону (после боя уходит своей дорогой)." },
   -- Дух
   { id = "laststand", short = "+20% урона, когда ≤30% здоровья", branch = "Дух", tier = 1, cost = 4, name = "Последний рубеж",
-    text = "Бойцы, у которых осталось не больше 30% здоровья, наносят на 20% больше урона. Такие бонусы к урону не складываются: действует самый сильный." },
+    text = "Бойцы, у которых осталось не больше 30% здоровья, наносят на 20% больше урона. Не складывается с «Добить раненого», натиском, отвагой и местью: действует самый сильный бонус." },
   { id = "memory", short = "+1% урона за павшего ветерана (до 10%)", branch = "Дух", tier = 2, cost = 7, name = "Память павших",
     text = "Каждый павший ветеран (2-го уровня и выше) навсегда добавляет армии +1% к урону (не больше +10%; учитывается со следующего боя)." },
   { id = "miracle", short = "приказ: всем +8 здоровья, яд снят", branch = "Дух", tier = 3, cost = 10, name = "Молитва",
@@ -2333,9 +2374,10 @@ local function army_objects()
         multiply = 1.15, active_on = "offense", T.filter_self { formula = "if(wml_vars.bfw_walked, wml_vars.bfw_walked, 0) >= 3" } } } } }
   end
   if has_node("laststand") then
-    -- v2 (patch 0020): rage group; the prefix replaces the older object in existing saves
-    list[#list + 1] = { id = "bfw_doc_laststand_v2", prefix = "bfw_doc_laststand", T.effect { apply_to = "attack", T.set_specials { mode = "append",
-      T.damage { id = "bfw_rage", unique_id = "bfw_laststand", name = "последний рубеж", description = "+20% к урону, пока у бойца не больше 30% здоровья (доктрина «Последний рубеж»). Не складывается с яростью: действует сильнейший бонус.",
+    -- v3 (balance r11): the fury group (finish, onslaught, brave, vengeful), was bfw_rage in v2 (patch 0020);
+    -- the prefix replaces the older object in existing saves
+    list[#list + 1] = { id = "bfw_doc_laststand_v3", prefix = "bfw_doc_laststand", T.effect { apply_to = "attack", T.set_specials { mode = "append",
+      T.damage { id = "bfw_fury", unique_id = "bfw_laststand", name = "последний рубеж", description = "+20% к урону, пока у бойца не больше 30% здоровья (доктрина «Последний рубеж»). Не складывается с «Добить раненого», натиском, отвагой и местью: действует сильнейший бонус.",
         multiply = 1.2, T.filter_self { formula = "hitpoints * 10 <= max_hitpoints * 3" } } } } }
   end
   if has_node("unity") then
@@ -2386,8 +2428,7 @@ function reserves()
   local side = wesnoth.sides[1]
   local leader = wesnoth.units.find_on_map { side = 1, canrecruit = true }[1]
   if not leader then
-    -- «Штаб» without a leader (r6): nobody to call the reserves to; the order stays unused
-    wesnoth.wml_actions.message { speaker = "narrator", image = "wesnoth-icon.png", caption = "Резервы короны", message = "Без лидера на поле резервы призвать некому." }
+    -- the order is on the leader's menu; without a leader nothing happens and the order stays unused
     return false
   end
   local best, cost = nil, 1e9
@@ -2399,7 +2440,7 @@ function reserves()
     if ut and ut.cost < cost then best, cost = t, ut.cost end
   end
   if not best then
-    wesnoth.wml_actions.message { speaker = "narrator", image = "wesnoth-icon.png", caption = "Резервы короны", message = "В этом бою призывать некого." }
+    label(leader, "в этом бою призывать некого", "#c0c0c0")
     return false
   end
   local placed = 0
@@ -2442,15 +2483,16 @@ function prayer()
 end
 
 -- shared help: shown from the war council and from "Штаб → Справка"
-local COUNCIL_GUIDE = "<b>Слава</b> — награда армии за подвиги: победы, титулы, реликвии, побратимство, месть, победу над чемпионом.\n\n"
+local COUNCIL_GUIDE = "<b>Слава</b> — награда армии за подвиги: победы, лавры боя, титулы, реликвии, побратимство, месть, победу над чемпионом, победы легенд. "
+  .. "Трофей или реликвия, которым не нашлось места («отличий уже три»), тоже становятся славой.\n\n"
   .. "<b>Доктрины</b> покупают за славу. Они действуют до конца кампании.\n\n"
   .. "<b>Сталь</b> — натиск и добивание.\n"
   .. "<b>Хитрость</b> — разведка и обман.\n"
   .. "<b>Дух</b> — стойкость и вера.\n\n"
   .. "В ветви доктрины идут по порядку: 1 → 2 → 3 → 4.\n"
   .. "<b>Единство</b> — общая вершина: нужны две доктрины 2-го уровня из разных ветвей.\n\n"
-  .. "<b>Приказы</b> (резервы, знамя, молитва) — раз за бой, если доктрина взята.\n"
-  .. "<b>Орден</b> — 5 славы, раз за бой: личная награда бойцу."
+  .. "<b>Приказы</b> (резервы, знамя, молитва) — раз за бой, если доктрина взята: долгое нажатие на лидера → «Приказы армии…».\n"
+  .. "<b>Орден</b> — 5 славы, раз за бой: личная награда бойцу, занимает отличие. Вручают здесь или в окне «Боец»."
 
 function bfw.council_guide()
   wesnoth.wml_actions.message { speaker = "narrator", image = "misc/flag-red.png", caption = "Как устроен военный совет", message = COUNCIL_GUIDE }
@@ -2479,31 +2521,27 @@ function bfw.council()
   local bought = false
   while true do
     local glory = wml.variables.bfw_glory or 0
-    local opts, acts = { { label = "Как это устроено?" }, { label = "Всё древо доктрин" } }, { { kind = "guide" }, { kind = "tree" } }
-    for _, n in ipairs(NODES) do
-      if node_open(n) then
+    -- order (UX pass): doctrines that can be taken now, then the rest of the open ones (✗), the medal, the tree, the guide.
+    -- The orders (reserves, banner, prayer) are on the leader: «Приказы армии…».
+    local opts, acts = {}, {}
+    for pass = 1, 2 do
+      for _, n in ipairs(NODES) do
         local ok = glory >= n.cost
-        opts[#opts + 1] = { label = (ok and "" or "✗ ") .. n.branch .. ": " .. n.name .. " · " .. n.cost }
-        acts[#acts + 1] = { kind = "buy", node = n, ok = ok, text = n.text }
+        if node_open(n) and ok == (pass == 1) then
+          opts[#opts + 1] = { label = (ok and "" or "✗ ") .. n.branch .. ": " .. n.name .. " · " .. n.cost }
+          acts[#acts + 1] = { kind = "buy", node = n, ok = ok, text = n.text }
+        end
       end
     end
     local used = wml.variables.bfw_council_used_scn == wesnoth.scenario.id and (wml.variables.bfw_council_used or "") or ""
-    if has_node("reserves") and not used:find("reserves", 1, true) then
-      opts[#opts + 1] = { label = "Приказ: резервы короны" }
-      acts[#acts + 1] = { kind = "reserves", text = "Раз за бой: два верных бойца встают рядом с лидером. После боя они уходят." }
-    end
-    if has_node("banner") and not used:find("banner", 1, true) then
-      opts[#opts + 1] = { label = "Приказ: поднять знамя" }
-      acts[#acts + 1] = { kind = "banner", text = "Раз за бой: лидер и соседние с ним бойцы бьют на 15% сильнее до вашего следующего хода (не складывается с другими боевыми аурами урона)." }
-    end
-    if not used:find("medal", 1, true) then
+    if bfw.medal_ok() then
       opts[#opts + 1] = { label = "Наградить орденом · 5" }
-      acts[#acts + 1] = { kind = "medal", text = "Раз за бой: орден бойцу на поле за 5 славы. На выбор один из двух орденов; орден остаётся с бойцом навсегда." }
+      acts[#acts + 1] = { kind = "medal", text = "Раз за бой: орден бойцу на поле за 5 славы. На выбор один из двух орденов; орден остаётся с бойцом навсегда и занимает отличие.\n\nОрден можно вручить и из окна «Боец» (ячейка «Орден»)." }
     end
-    if has_node("miracle") and not used:find("miracle", 1, true) then
-      opts[#opts + 1] = { label = "Приказ: молитва" }
-      acts[#acts + 1] = { kind = "miracle", text = "Раз за бой: все ваши бойцы восстанавливают 8 здоровья и излечиваются от яда. Лидер теряет атаку в этот ход." }
-    end
+    opts[#opts + 1] = { label = "Всё древо доктрин" }
+    acts[#acts + 1] = { kind = "tree" }
+    opts[#opts + 1] = { label = "Как это устроено?" }
+    acts[#acts + 1] = { kind = "guide" }
     opts[#opts + 1] = { label = "Закрыть" }
     local owned = {}
     for _, n in ipairs(NODES) do if has_node(n.id) then owned[#owned + 1] = n.name end end
@@ -2535,9 +2573,7 @@ function bfw.council()
     if not go then
       -- back to the council list
     elseif a.kind == "buy" then
-      if not a.ok then
-        wesnoth.wml_actions.message { speaker = "narrator", image = "wesnoth-icon.png", caption = a.node.name, message = "Пока не хватает славы." }
-      else
+      if a.ok then
         bought = true
         wml.variables.bfw_glory = glory - a.node.cost
         wml.variables.bfw_council = (wml.variables.bfw_council or ",") .. a.node.id .. ","
@@ -2578,38 +2614,6 @@ function bfw.council_turn1()
       wesnoth.units.add_modification(u, "object", { id = "bfw_doc_paths", duration = "turn", silent = true, take_only_once = false,
         T.effect { apply_to = "new_ability", T.abilities { T.skirmisher { id = "skirmisher", name = "тайные тропы",
           description = "В первый ход боя не задерживается в зоне контроля врагов.", affect_self = true } } } })
-    end
-  end
-  if false then
-    local cands = {}
-    for _, u in ipairs(wesnoth.units.find_on_map { level = 1, T.filter_side { T.enemy_of { side = 1 } } }) do
-      local sd = wesnoth.sides[u.side]
-      local recruitable = false
-      for _, t in ipairs(sd.recruit) do if t == u.type then recruitable = true end end
-      local vars = wml.get_child(u.__cfg, "variables")
-      if recruitable and not u.canrecruit and not (u.role and u.role ~= "") and u.id:match("%-%d+$") and sd.controller == "ai"
-          and not u.status.petrified and not u.status.unhealable and not u.status.invulnerable and not u.status.guardian
-          and not (vars and next(vars) ~= nil)
-          and u:matches { T.filter_vision { side = 1, visible = true } } then
-        cands[#cands + 1] = u
-      end
-    end
-    if #cands > 0 then
-      local u = cands[roll_hash(wesnoth.scenario.id .. ":defect") % #cands + 1]
-      u.side = 1
-      u.moves = 0
-      u.attacks_left = 0
-      u.variables.bfw_temp = true
-      if not u:matches { trait = "loyal" } then
-        wesnoth.units.add_modification(u, "trait", { id = "loyal", name = "верный", female_name = "верная",
-          description = "Перебежчик: не требует содержания и уйдёт после боя.", T.effect { apply_to = "loyal" } })
-      end
-      apply_army(u)
-      apply_fate(u)
-      u.moves = 0
-      flash(u)
-      label(u, "перебежчик", "#80ff80")
-      bfw.chron(bfw_uname(u) .. " перебегает на нашу сторону.")
     end
   end
 end
@@ -2886,8 +2890,8 @@ function bfw.relic_def(id)
   local mem = "Память о бойце по имени " .. esc((tostring(h.name or ""):gsub("^Наследие: ", ""))) .. " пробудилась: "
   if h.kind == "race" then
     local pct = up and 15 or 10
-    -- the title's id: memory and a title against the same race do not stack (the stronger one applies)
-    eff = { T.effect { apply_to = "attack", T.set_specials { mode = "append", T.damage { id = "bfw_title_" .. h.arg, name = "память",
+    -- the title's id (balance r11: one id bfw_title for all titles): memory and a title do not stack (the stronger one applies)
+    eff = { T.effect { apply_to = "attack", T.set_specials { mode = "append", T.damage { id = "bfw_title", unique_id = "bfw_heir_mem", name = "память",
       description = "+" .. pct .. "% к урону против " .. (HEIR_RACE[h.arg] or h.arg) .. ". С титулом против них не складывается: действует больший бонус.", multiply = up and 1.15 or 1.1, T.filter_opponent { race = h.arg } } } } }
     if up then desc = mem .. "+15% к урону против " .. (HEIR_RACE[h.arg] or h.arg) .. "." end
   elseif h.kind == "scar" then
@@ -2956,7 +2960,7 @@ local function champ_relic_drop(k, rid)
   bfw.chron(bfw_uname(who) .. " забирает у павшего чемпиона реликвию «" .. r.name .. "».")
   wesnoth.wml_actions.message { speaker = "narrator", image = r.image, caption = r.name,
     message = "При вражеском чемпионе была реликвия. Теперь она у бойца по имени " .. bfw_uname(who) .. ".\n\n" .. r.description
-      .. "\n\nЧто есть у бойца, видно по долгому нажатию на него → «Боец»." }
+      .. bfw.gear_tail() }
   hint_once("bfw_hint_relic", who)
 end
 
@@ -3031,10 +3035,7 @@ end
 -- banner order and medals (war council)
 function bfw.banner()
   local leader = wesnoth.units.find_on_map { side = 1, canrecruit = true }[1]
-  if not leader then
-    wesnoth.wml_actions.message { speaker = "narrator", image = "wesnoth-icon.png", caption = "Знамя", message = "Без лидера на поле знамя поднять некому." }
-    return false
-  end
+  if not leader then return false end   -- the order is on the leader's menu
   local n = 0
   for _, u in ipairs(wesnoth.units.find_on_map { side = 1, T.filter_location { x = leader.x, y = leader.y, radius = 1 } }) do
     wesnoth.units.add_modification(u, "object", { id = "bfw_banner", duration = "turn", silent = true, take_only_once = false,
@@ -3062,36 +3063,50 @@ MEDALS = {
       add = 10, T.filter_base_value { less_than = 80 } } } } } },
 }
 
-function bfw.medal()
+-- who can get a medal: side 1 on the map, no medal yet, a free отличие
+function bfw.medal_can(u)
+  return u and u.valid == "map" and u.side == 1 and not u.variables.bfw_medal and not outsider(u) and bfw.slot_free(u)
+end
+-- the medal is offered (council list, «Боец» button) only when it can be given now: side 1's turn,
+-- not given in this battle, 5 glory, somebody to give it to (or that fighter)
+function bfw.medal_ok(u)
+  if not player_side(1) or wesnoth.current.side ~= 1 or (wml.variables.bfw_glory or 0) < 5 then return false end
+  local used = wml.variables.bfw_council_used_scn == wesnoth.scenario.id and (wml.variables.bfw_council_used or "") or ""
+  if used:find("medal", 1, true) then return false end
+  if u then return bfw.medal_can(u) and true or false end
+  for _, x in ipairs(wesnoth.units.find_on_map { side = 1 }) do if bfw.medal_can(x) then return true end end
+  return false
+end
+
+function bfw.medal(u0)
   local glory = wml.variables.bfw_glory or 0
-  if glory < 5 then
-    wesnoth.wml_actions.message { speaker = "narrator", image = "wesnoth-icon.png", caption = "Орден", message = "Пока не хватает славы." }
+  if glory < 5 then return false end
+  local u = u0
+  if not u then
+    local cands = {}
+    for _, x in ipairs(wesnoth.units.find_on_map { side = 1 }) do
+      if bfw.medal_can(x) then cands[#cands + 1] = x end
+    end
+    table.sort(cands, function(a, b) return a.level * 1000 + a.experience > b.level * 1000 + b.experience end)
+    while #cands > 10 do table.remove(cands) end
+    if #cands == 0 then return false end
+    local opts = {}
+    for _, x in ipairs(cands) do
+      opts[#opts + 1] = { image = x.__cfg.image or "", label = esc(uname(x)) .. ", ур. " .. x.level }
+    end
+    opts[#opts + 1] = { label = "Отмена" }
+    local i = gui.get_user_choice({ speaker = "narrator", image = "wesnoth-icon.png", caption = "Орден", message = "Кого наградить?" }, opts)
+    u = cands[i]
+  elseif not bfw.medal_can(u) then
     return false
   end
-  local cands = {}
-  for _, u in ipairs(wesnoth.units.find_on_map { side = 1 }) do
-    if not u.variables.bfw_medal and not outsider(u) and bfw.slot_free(u) then cands[#cands + 1] = u end
-  end
-  table.sort(cands, function(a, b) return a.level * 1000 + a.experience > b.level * 1000 + b.experience end)
-  while #cands > 10 do table.remove(cands) end
-  if #cands == 0 then
-    wesnoth.wml_actions.message { speaker = "narrator", image = "wesnoth-icon.png", caption = "Орден", message = "Наградить некого: у каждого бойца на поле уже есть орден или три отличия." }
-    return false
-  end
-  local opts = {}
-  for _, u in ipairs(cands) do
-    opts[#opts + 1] = { image = u.__cfg.image or "", label = esc(uname(u)) .. ", ур. " .. u.level }
-  end
-  opts[#opts + 1] = { label = "Отмена" }
-  local i = gui.get_user_choice({ speaker = "narrator", image = "wesnoth-icon.png", caption = "Орден", message = "Кого наградить?" }, opts)
-  local u = cands[i]
   if not u then return false end
   local h = roll_hash(wesnoth.scenario.id .. ":medal:" .. u.id)
   local a = MEDALS[h % #MEDALS + 1]
   local b = MEDALS[(h // 7 + 1) % #MEDALS + 1]
   if a == b then b = MEDALS[(h % #MEDALS + 1) % #MEDALS + 1] end
   local j = gui.get_user_choice({ speaker = "narrator", image = "wesnoth-icon.png", caption = "Орден",
-    message = "Какой орден вручить?\n\n<b>" .. a.name .. "</b>: " .. a.text .. "\n<b>" .. b.name .. "</b>: " .. b.text },
+    message = "Какой орден вручить бойцу по имени " .. bfw_uname(u) .. " (5 славы)?\n\n<b>" .. a.name .. "</b>: " .. a.text .. "\n<b>" .. b.name .. "</b>: " .. b.text },
     { { label = a.name }, { label = b.name }, { label = "Отмена" } })
   local m = (j == 1 and a) or (j == 2 and b) or nil
   if not m then return false end
@@ -3114,13 +3129,15 @@ end   -- scope: Relic awakening, heirlooms of the fallen, medals, banner,
 
 -- ===================================================================
 -- Enemy scaling: "Сила врага" (threat tier 0–8), computed at prestart (patch 0022):
---   min(5, victory glory / 20) + min(1, generated level-3 fighters / 4) + «Испытание» dial (−2/0/+2).
+--   min(5, victory glory / 16) + min(1, generated level-3 fighters / 4) + «Испытание» dial (−2/0/+2).
+--   (balance r11: divisor 20 -> 16, bfw.THREAT_DIV; lua/bfw_tdg.lua uses the same divisor)
 -- Victory glory (bfw_threat_glory) counts only the glory of victories and laurels.
 -- It drives enemy veterans, champions, the enemy war council and a small gold bonus.
 -- ===================================================================
 local THREAT_MAX, threat_base, threat_now, threat_lines, threat_prestart, enemy_veteran, seen_by_p1   -- used after the scope below
 do   -- scope: Enemy scaling: "Сила врага" (threat tier 0–8), computed at p (keeps the main chunk under Lua's 200-locals limit)
 THREAT_MAX = 8
+bfw.THREAT_DIV = 16
 
 -- older saves have no separate victory glory: estimate it from the battles won
 local function threat_glory()
@@ -3137,7 +3154,7 @@ function threat_base()
     if u.level >= 3 and not u.canrecruit and not outsider(u) and tostring(u.id):match("%-%d+$") then n3 = n3 + 1 end
   end
   local dial = tonumber(wml.variables.bfw_threat_dial) or 0
-  return math.max(0, math.min(THREAT_MAX, math.min(5, gt // 20) + math.min(1, n3 // 4) + dial)), gt, n3, dial
+  return math.max(0, math.min(THREAT_MAX, math.min(5, gt // bfw.THREAT_DIV) + math.min(1, n3 // 4) + dial)), gt, n3, dial
 end
 
 -- the tier in force in the current scenario (0 before prestart ran)
@@ -3571,6 +3588,27 @@ local SLOT_HELP = {
 
 local function has_prefix(id, p) return id:sub(1, #p) == p end
 
+-- does this doll slot hold an отличие of u (bfw.slots_used)? ◆ on its caption
+-- (asks bfw.slots_used with only that variable set, so a rule change there shows up here by itself)
+local SLOT_VAR = { relic = { "bfw_has_relic", true }, trophy = { "bfw_trophy", "x" }, medal = { "bfw_medal", "x" },
+  title = { "bfw_titles", 1 }, scar = { "bfw_scar", "blade" }, lesson = { "bfw_skill2", "x" }, past = { "bfw_vet", "x" }, gift = { "bfw_gift", "x" } }
+function bfw.slot_rule(key)
+  local sv = SLOT_VAR[key]
+  if not sv then return false end
+  local ok, n = pcall(bfw.slots_used, { variables = { [sv[1]] = sv[2] } })
+  return ok and (tonumber(n) or 0) > 0
+end
+local function slot_counts(u, key)
+  local v = u.variables
+  local sv = SLOT_VAR[key]
+  if not sv or not bfw.slot_rule(key) then return false end
+  local x = v[sv[1]]
+  if key == "title" then return (tonumber(x) or 0) > 0 end
+  if key == "gift" then return x ~= nil and x ~= "dormant" and x ~= "none" end
+  return x and true or false
+end
+local SLOT_COUNTS = { relic = true, trophy = true, medal = true, title = true, scar = true, lesson = true, past = true, gift = true }
+
 -- keep game markup (WesMart names use <span>), but never let a stray & or < break Pango
 local function mk(s)
   s = tostring(s or "")
@@ -3787,7 +3825,7 @@ local function doll_stats(u)
   local function head(s) e[#e + 1] = { head = s } end
   local function add(line, title, text) e[#e + 1] = { line = line, title = title, text = text } end
 
-  head("Основное")
+  head("Основное · отличия " .. bfw.slots_used(u) .. "/" .. bfw.SLOTS)
   local bhp = b and b.max_hitpoints or (ut and ut.max_hitpoints)
   local bmv = b and b.max_moves or (ut and ut.max_moves)
   local xp = u.max_experience and u.max_experience > 0 and (u.experience .. "/" .. u.max_experience) or "—"
@@ -3799,8 +3837,8 @@ local function doll_stats(u)
     .. "Ходы: " .. u.moves .. " из " .. u.max_moves .. (bmv and (" (у типа — " .. bmv .. ")") or "") .. ".\n"
     .. "Опыт: " .. xp .. ". Уровень: " .. u.level .. ". Атак за ход: " .. tostring(u.attacks_left) .. ".\n\n"
     .. "В скобках — разница с обычным бойцом этого типа: её дают особенности, вещи, награды и мастерство.\n\n"
-    .. "Отличия: " .. bfw.slots_used(u) .. " из " .. bfw.SLOTS .. ". Черта ветерана, титулы, шрам, трофей, реликвия или наследие, орден, дар и выучка — "
-    .. "у бойца их может быть не больше трёх. Когда места нет, новые не появляются, а трофей или реликвия достаётся соседу или приносит славу.")
+    .. "Отличия: " .. bfw.slots_used(u) .. " из " .. bfw.SLOTS .. " (◆ на вкладке «Снаряжение»). "
+    .. (bfw.slot_words and bfw.slot_words() or "") .. "Когда места нет, новые не появляются, а трофей или реликвия достаётся соседу или приносит славу.")
 
   if bfw.asc_doll then   -- lua/bfw_legend.lua: «Легенда армии. Путь: …»
     local ok, l = pcall(bfw.asc_doll, u)
@@ -3822,8 +3860,13 @@ local function doll_stats(u)
     local base = b and num(wesnoth.units.resistance_against, b, dt)
     local line = DT_RU[dt] .. ": <b>" .. cur .. "%</b>" .. (base and diff_span(cur - base, "") or "")
     if att ~= cur then line = line .. " <span color='" .. C_DIM .. "'>(в атаке " .. att .. "%)</span>" end
+    local why = ""
+    if bfw.ui_why then
+      local ok, w = pcall(bfw.ui_why, "resistance", u, b, dt, cur, base)
+      if ok and w and w ~= "" then why = w .. "\n\n" end
+    end
     add(line, "Сопротивляемость: " .. DT_RU[dt],
-      "Сейчас: " .. cur .. "% в защите" .. (att ~= cur and (", " .. att .. "% в атаке") or "") .. ".\n"
+      why .. "Сейчас: " .. cur .. "% в защите" .. (att ~= cur and (", " .. att .. "% в атаке") or "") .. ".\n"
       .. (base and ("У типа «" .. tname .. "»: " .. base .. "%. Разница: " .. signed(cur - base) .. ".\n") or "")
       .. "\nПоложительное значение уменьшает получаемый урон, отрицательное — увеличивает. "
       .. "Учтены особенности, вещи, награды, шрамы и действующие способности (в том числе соседей на этой клетке).")
@@ -3851,7 +3894,13 @@ local function doll_stats(u)
       .. (RANGE_RU[a.range] or a.range) .. d
     if #names > 0 then line = line .. "\n<span color='" .. C_DIM .. "'>" .. mk(table.concat(names, ", ")) .. "</span>" end
     local txt = a.damage .. "×" .. a.number .. ", " .. (DT_RU[a.type] or a.type) .. ", " .. (RANGE_RU[a.range] or a.range) .. " бой.\n"
-    if ba then txt = txt .. "У типа: " .. ba.damage .. "×" .. ba.number .. ".\n"
+    local why
+    if bfw.ui_why then
+      local ok, w = pcall(bfw.ui_why, "attack", u, b, a, ba)
+      if ok and w and w ~= "" then why = w end
+    end
+    if why then txt = why .. "\n"
+    elseif ba then txt = txt .. "У типа: " .. ba.damage .. "×" .. ba.number .. ".\n"
     elseif b then txt = txt .. "Этой атаки у типа нет — её дала вещь или награда.\n" end
     local acc, par = num(function() return a.accuracy end), num(function() return a.parry end)
     if acc and acc ~= 0 then txt = txt .. "Точность: " .. signed(acc) .. "%.\n" end
@@ -3872,8 +3921,13 @@ local function doll_stats(u)
       local mvs = mv >= 99 and "—" or tostring(mv)
       local line = t[1] .. ": <b>" .. def .. "%</b>" .. (bdef and diff_span(def - bdef, "") or "")
         .. " · ход " .. mvs .. ((bmvc and mv < 99 and bmvc < 99) and diff_span(mv - bmvc, "", true) or "")
+      local why = ""
+      if bfw.ui_why and bdef and bdef ~= def then
+        local ok, w = pcall(bfw.ui_why, "defense", u, b, t[2], def, bdef)
+        if ok and w and w ~= "" then why = "\n" .. w end
+      end
       add(line, "Местность: " .. t[1],
-        "Защита: " .. def .. "% (шанс, что враг промахнётся)" .. (bdef and (", у типа — " .. bdef .. "%") or "") .. ".\n"
+        "Защита: " .. def .. "% (шанс, что враг промахнётся)" .. (bdef and (", у типа — " .. bdef .. "%") or "") .. "." .. why .. "\n"
         .. "Цена хода: " .. (mv >= 99 and "непроходимо" or tostring(mv)) .. (bmvc and (bmvc >= 99 and ", у типа — непроходимо" or (", у типа — " .. bmvc)) or "") .. ".")
     end
   end
@@ -3935,9 +3989,10 @@ local function doll_stats(u)
   return e
 end
 
-local function slot_details(s, items)
+local function slot_details(s, items, u)
   if #items == 0 then
     return s.cap, "<span color='" .. C_DIM .. "'>Пусто.</span>\n\n" .. (SLOT_HELP[s.key] or "")
+      .. ((SLOT_COUNTS[s.key] and bfw.slot_rule(s.key)) and "\n\nЗанимает отличие (◆)." or "")
   end
   local parts = {}
   for _, it in ipairs(items) do
@@ -3946,7 +4001,12 @@ local function slot_details(s, items)
     if it.text ~= "" then p = p .. "\n" .. mk(it.text) end
     parts[#parts + 1] = p
   end
-  return s.cap, table.concat(parts, "\n\n")
+  local cap = s.cap
+  if u and slot_counts(u, s.key) then
+    cap = "◆ " .. cap
+    parts[#parts + 1] = "<span color='" .. C_DIM .. "'>◆ Занимает отличие (" .. bfw.slots_used(u) .. " из " .. bfw.SLOTS .. ").</span>"
+  end
+  return cap, table.concat(parts, "\n\n")
 end
 
 local function slot_image(s, items)
@@ -3955,11 +4015,12 @@ local function slot_image(s, items)
   return (it.icon or s.empty) .. "~SCALE_INTO(" .. SLOT_IMG .. "," .. SLOT_IMG .. ")"
 end
 
-local function slot_caption(s, items)
+local function slot_caption(s, items, u)
   local n = 0
   for _, it in ipairs(items) do n = n + it.count end
   if n == 0 then return "<span size='small' color='" .. C_DIM .. "'>" .. s.cap .. "</span>" end
-  return "<span size='small'>" .. s.cap .. (n > 1 and (" ×" .. n) or "") .. "</span>"
+  local mark = (u and slot_counts(u, s.key)) and "<span color='#ffd080'>◆</span>" or ""
+  return "<span size='small'>" .. mark .. s.cap .. (n > 1 and (" ×" .. n) or "") .. "</span>"
 end
 
 -- builds the dialog WML; returns it with the list of stats entries (for the preshow)
@@ -3971,7 +4032,7 @@ function bfw.doll_wml(u, slots, stats, nav)
         T.row { T.column { border = "left,right,top", border_size = 4,
           T.image { id = "slot_" .. s.key .. "_img", definition = "default", label = slot_image(s, items) } } },
         T.row { T.column { border = "left,right,bottom", border_size = 2,
-          T.label { id = "slot_" .. s.key .. "_cap", definition = "default", use_markup = true, label = slot_caption(s, items) } } } } }
+          T.label { id = "slot_" .. s.key .. "_cap", definition = "default", use_markup = true, label = slot_caption(s, items, u) } } } } }
   end
   local function column_of(side)
     local g = T.grid {}
@@ -4024,7 +4085,7 @@ function bfw.doll_wml(u, slots, stats, nav)
   local tname = ut and tostring(ut.name) or u.type
   local head = "<b>" .. esc(uname(u)) .. "</b>" .. ((tostring(u.name or "") ~= "") and (" — " .. mk(tname)) or "")
     .. (u.variables.bfw_kills and u.variables.bfw_kills > 0 and ("  <span color='" .. C_DIM .. "'>побед: " .. u.variables.bfw_kills .. "</span>") or "")
-    .. "  <span color='" .. C_DIM .. "'>отличия: " .. bfw.slots_used(u) .. "/" .. bfw.SLOTS .. "</span>"
+    .. "  <span color='#ffd080'>◆</span><span color='" .. C_DIM .. "'> отличия " .. bfw.slots_used(u) .. "/" .. bfw.SLOTS .. "</span>"
     .. (u.valid == "recall" and ("  <span color='" .. C_DIM .. "'>(в запасе)</span>") or "")
   -- ◀ ▶: previous / next fighter of side 1 (bfw.gear reopens the dialog for the neighbour)
   local head_cell = T.column { horizontal_alignment = "left", border = "all", border_size = 6, grow_factor = 1,
@@ -4045,7 +4106,9 @@ function bfw.doll_wml(u, slots, stats, nav)
         vertical_scrollbar_mode = "auto", horizontal_scrollbar_mode = "never",
         label = "Нажмите на ячейку вокруг\nбойца или на строку\nхарактеристик, чтобы\nувидеть, что она даёт." } } },
     T.row { T.column { horizontal_alignment = "left", border = "all", border_size = 6,
-      T.button { id = "det_action", definition = "default", label = "Передать реликвию" } } } }
+      T.button { id = "det_action", definition = "default", label = "Передать реликвию" } } },
+    T.row { T.column { horizontal_alignment = "left", border = "all", border_size = 6,
+      T.button { id = "det_medal", definition = "default", label = "Наградить орденом · 5 славы" } } } }
 
   return {
     definition = "default",
@@ -4076,20 +4139,23 @@ function bfw.doll_preshow(dialog, u, slots, stats, result)
   -- `marked_up_text =` only sets the text (1.19.29 exposes no scrollbar position to Lua, so it cannot be restored);
   -- det_text is a scroll_label, which fits a longer text by scrolling itself instead of asking for a relayout.
   -- det_action only changes visibility when the value changes (an unchanged set_visible is a no-op).
-  local function show(title, text, action)
+  local function show(title, text, action, medal)
     dialog.det_title.marked_up_text = "<b>" .. mk(title) .. "</b>"
     dialog.det_text.marked_up_text = text
     dialog.det_action.visible = action and true or false
+    dialog.det_medal.visible = medal and true or false
   end
+  -- the medal from «Боец» (UX pass): only when it can be given now (bfw.medal_ok: side 1's turn, 5 glory, unused this battle)
+  local can_medal = bfw.medal_ok and u.valid == "map" and bfw.medal_ok(u)
   for _, s in ipairs(DOLL_SLOTS) do
     local p = dialog["slot_" .. s.key]
     panels[#panels + 1] = p
     p.on_modified = function()
       select_only(p)
-      local title, text = slot_details(s, slots[s.key])
+      local title, text = slot_details(s, slots[s.key], u)
       local can_pass = s.key == "relic" and u.variables.bfw_has_relic and u.valid == "map" and not outsider(u)
         and u.side == wesnoth.current.side
-      show(title, text, can_pass)
+      show(title, text, can_pass, s.key == "medal" and can_medal)
     end
   end
   for i, en in ipairs(stats) do
@@ -4107,6 +4173,11 @@ function bfw.doll_preshow(dialog, u, slots, stats, result)
     result.act = "relic_pass"
     gui.widget.close(dialog)
   end
+  dialog.det_medal.visible = false
+  dialog.det_medal.on_button_click = function()
+    result.act = "medal"
+    gui.widget.close(dialog)
+  end
   if result.nav then
     dialog.doll_prev.on_button_click = function() result.act = "prev" gui.widget.close(dialog) end
     dialog.doll_next.on_button_click = function() result.act = "next" gui.widget.close(dialog) end
@@ -4115,8 +4186,8 @@ function bfw.doll_preshow(dialog, u, slots, stats, result)
     dialog.doll_pages.selected_index = i
     for _, q in ipairs(panels) do q.selected = false end
     show(i == 1 and "Снаряжение" or "Характеристики",
-      i == 1 and "Нажмите на ячейку вокруг бойца, чтобы увидеть, что даёт вещь или награда. Тусклая ячейка — пустая."
-        or "Нажмите на строку, чтобы увидеть подробности. Зелёным — лучше, чем у обычного бойца этого типа, красным — хуже.", false)
+      i == 1 and "Нажмите на ячейку вокруг бойца, чтобы увидеть, что даёт вещь или награда. Тусклая ячейка — пустая. ◆ — ячейка занимает отличие."
+        or "Нажмите на строку, чтобы увидеть подробности и откуда взялась цифра. Зелёным — лучше, чем у обычного бойца этого типа, красным — хуже.", false)
     dialog.tab_gear.enabled = i ~= 1
     dialog.tab_stats.enabled = i ~= 2
   end
@@ -4199,6 +4270,17 @@ function bfw.gear()
     if not who then undoable() return end
     no_undo()
     bfw.relic_pass(who)
+  elseif act == "medal" then
+    local who = res.id and wesnoth.units.find_on_map { id = res.id }[1]
+    if not who or not bfw.medal_ok(who) then undoable() return end
+    if bfw.medal(who) then
+      no_undo()
+      local used = wml.variables.bfw_council_used_scn == wesnoth.scenario.id and (wml.variables.bfw_council_used or "") or ""
+      wml.variables.bfw_council_used_scn = wesnoth.scenario.id
+      wml.variables.bfw_council_used = used .. ",medal"
+    else
+      undoable()
+    end
   elseif act == "fallback" then
     gear_fallback(u, doll_items(u), doll_stats(u))
   end
@@ -4410,7 +4492,8 @@ local function short_list(list, max)
   return s
 end
 
-function bfw.saga(final)
+-- last: the final battle's chronicle page { title, text } (bfw.on_victory), shown at the top of the final saga
+function bfw.saga(final, last)
   local top, tk, bond, bsince
   local scars, relics = {}, {}
   for _, u in ipairs(side1_units()) do
@@ -4448,7 +4531,10 @@ function bfw.saga(final)
     local ok, l = pcall(bfw.asc_saga)
     if ok and l then table.insert(lines, 3, l) end
   end
-  if final then table.insert(lines, 1, "<i>Поход окончен. Вот что о нём запомнят.</i>\n") end
+  if final then
+    if last then table.insert(lines, 1, "<b>Последний бой: " .. last.title .. "</b>\n" .. last.text .. "\n") end
+    table.insert(lines, 1, "<i>Поход окончен. Вот что о нём запомнят.</i>\n")
+  end
   sfx("bfw/chronicle.ogg")
   sfx("bfw/saga.ogg")
   wesnoth.wml_actions.message { speaker = "narrator", image = "items/book5.png", caption = "Сага отряда", message = table.concat(lines, "\n") }
@@ -4471,13 +4557,20 @@ function bfw.on_victory()
     rivals_end()
   end
   wml.variables.bfw_duel = nil
-  _vic2()
   local ok, nxt = pcall(function() return tostring(wesnoth.scenario.next or "") end)
-  if ok and (nxt == "" or nxt == "null") and player_side(1) and not wml.variables.bfw_saga_done
-      and (wml.variables.bfw_scn_count or 0) >= 2 then
+  local last = ok and (nxt == "" or nxt == "null") and player_side(1) and not wml.variables.bfw_saga_done
+  -- one window at the end of the campaign: the saga, with the last battle's chronicle in it
+  bfw.chron_hold, bfw.chron_held = last or nil, nil
+  local okv, err = pcall(_vic2)
+  local held = bfw.chron_held
+  bfw.chron_hold, bfw.chron_held = nil, nil
+  if last and (wml.variables.bfw_scn_count or 0) >= 2 then
     wml.variables.bfw_saga_done = true
-    bfw.saga(true)
+    bfw.saga(true, held)
+  elseif held then
+    wesnoth.wml_actions.message { speaker = "narrator", image = "items/book3.png", caption = "Летопись: " .. held.title, message = held.text }
   end
+  if not okv then error(err, 0) end
 end
 end   -- scope: "Сага отряда": campaign summary (final victory and Штаб)
 
@@ -4519,7 +4612,7 @@ function bfw.challenge()
     local half = wml.variables.bfw_threat_half and wml.variables.bfw_threat_scn == wesnoth.scenario.id
     local msg = "<b>Сила врага в этом бою: " .. now .. " из " .. THREAT_MAX .. "</b>" .. (half and " (бой на выживание — вдвое ниже)" or "") .. "\n"
       .. threat_lines(now) .. "\n\n"
-      .. "Из чего складывается: слава побед и лавров " .. gt .. " (каждые 20 — +1, не больше +5), бойцов 3-го уровня и выше " .. n3
+      .. "Из чего складывается: слава побед и лавров " .. gt .. " (каждые " .. bfw.THREAT_DIV .. " — +1, не больше +5), бойцов 3-го уровня и выше " .. n3
       .. " (каждые четверо — +1, не больше +1; герои и лидер не в счёт), испытание " .. (dial > 0 and "+" or "") .. dial .. ".\n"
       .. "Со следующего боя: " .. next_t .. ".\n\n"
       .. "Испытание меняет силу врага на 2 в любую сторону. Выбор вступит в силу со следующего боя."
@@ -4537,31 +4630,50 @@ function bfw.challenge()
   end
 end
 
+-- unread help topics (bfw.hint_note): ids in bfw_hint_unread that the help still lists
+function bfw.help_unread()
+  local n = 0
+  for id in tostring(wml.variables.bfw_hint_unread or ""):gmatch("[^,]+") do
+    if HINT_BY[id] and wml.variables[id] then n = n + 1 end
+  end
+  return n
+end
+
 function bfw.hq()
   local changed = false
   while true do
     local tier = threat_now()
+    local unread = bfw.help_unread()
+    local errs = tonumber(wml.variables.bfw_err_n) or 0
+    local opts = {
+      { image = "misc/flag-red.png~SCALE_INTO(40,40)", label = "Военный совет", act = "council" },
+      { image = "items/book3.png~SCALE_INTO(40,40)", label = "Летопись и сага", act = "chronicle" },
+      { image = "items/book1.png~SCALE_INTO(40,40)", label = "Справка" .. (unread > 0 and (" · ● " .. unread .. " " .. (unread == 1 and "новая" or (unread < 5 and "новые" or "новых"))) or ""), act = "help" },
+      { image = "items/ornate1.png~SCALE_INTO(40,40)", label = "Испытание", act = "challenge" } }
+    if errs > 0 and bfw.err_page then
+      opts[#opts + 1] = { image = "misc/red-x.png~SCALE_INTO(40,40)", label = "Отчёт об ошибках (" .. errs .. ")", act = "errors" }
+    end
+    if bfw.hall_page then opts[#opts + 1] = { image = "items/altar.png~SCALE_INTO(40,40)", label = "Чертог героев", act = "hall" } end   -- lua/bfw_hall.lua
+    opts[#opts + 1] = { label = "Закрыть" }
     local i = gui.get_user_choice({ speaker = "narrator", image = "misc/flag-red.png", caption = "Штаб",
-      message = "Слава армии: " .. (wml.variables.bfw_glory or 0) .. "\nСила врага: " .. tier .. " из " .. THREAT_MAX },
-      { { image = "misc/flag-red.png~SCALE_INTO(40,40)", label = "Военный совет" },
-        { image = "items/book3.png~SCALE_INTO(40,40)", label = "Летопись отряда" },
-        { image = "items/book5.png~SCALE_INTO(40,40)", label = "Сага отряда" },
-        { image = "items/book1.png~SCALE_INTO(40,40)", label = "Справка" },
-        { image = "items/ornate1.png~SCALE_INTO(40,40)", label = "Испытание" },
-        { label = "Закрыть" } })
-    if i == 1 then
+      message = "Слава армии: " .. (wml.variables.bfw_glory or 0) .. "\nСила врага: " .. tier .. " из " .. THREAT_MAX }, opts)
+    local act = opts[i] and opts[i].act
+    if act == "council" then
       bfw.council()
       -- the council may mark its own visit undoable; a dial change made before it must stay
       if changed then no_undo() end
       return
-    elseif i == 2 then
-      bfw.show_chronicle()
-    elseif i == 3 then
-      bfw.saga(false)
-    elseif i == 4 then
+    elseif act == "chronicle" then
+      bfw.show_chronicle(true)
+    elseif act == "help" then
       bfw.help()
-    elseif i == 5 then
+    elseif act == "challenge" then
       if bfw.challenge() then changed = true end
+    elseif act == "errors" then
+      bfw.err_page()
+      changed = true   -- the page marks the errors as seen (a save variable)
+    elseif act == "hall" then
+      bfw.hall_page()   -- lua/bfw_hall.lua, read-only
     else
       break
     end
@@ -4592,7 +4704,8 @@ end
 -- older saves: permanent objects whose balance changed in patch 0020 are rebuilt once per unit
 -- (relics incl. awakened ones, the Eye medal, the war horn trophy, the superstitious personality)
 -- r6 (23): relics rebuilt once more for the game's terms (бьёт первым, меткий, неуловимый)
-local GEAR_V = 23
+-- balance r11 (24): titles and heirloom «память» share the damage id bfw_title (strongest applies)
+local GEAR_V = 24
 local function refresh_gear(u)
   local v = u.variables
   if (tonumber(v.bfw_gear_v) or 0) >= GEAR_V then return end
@@ -4605,6 +4718,23 @@ local function refresh_gear(u)
   end
   local rid = v.bfw_relic
   if rid and RELIC_BY_ID[rid] and has_object(u, rid) then redo("object", rid, relic_object(bfw.relic_def(rid))) end
+  -- balance r11: an heirloom of a fallen veteran (its race «память» moved to the bfw_title id)
+  if rid and not RELIC_BY_ID[rid] and tostring(rid):sub(1, 8) == "bfw_heir" and has_object(u, rid) then
+    local hr = bfw.relic_def(rid)
+    if hr then redo("object", rid, relic_object(hr)) end
+  end
+  -- balance r11: title traits (per-race damage id bfw_title_<race> -> bfw_title)
+  if (tonumber(v.bfw_titles) or 0) > 0 then
+    local mods = wml.get_child(u.__cfg, "modifications")
+    local races = {}
+    if mods then
+      for tr in wml.child_range(mods, "trait") do
+        local r = tr.id and tostring(tr.id):match("^bfw_title_(.+)$")
+        if r and RACE[r] then races[#races + 1] = r end
+      end
+    end
+    for _, r in ipairs(races) do redo("trait", "bfw_title_" .. r, (bfw.title_trait(r))) end
+  end
   if v.bfw_medal == "bfw_medal_eye" and has_object(u, "bfw_medal_eye") then
     for _, m in ipairs(MEDALS) do
       if m.id == "bfw_medal_eye" then
@@ -4886,7 +5016,8 @@ local function ord_sync()
 end
 bfw.ord_sync = ord_sync
 
-function bfw.council_order(kind)
+-- confirmed: the caller has already shown what the order does (bfw.army_orders)
+function bfw.council_order(kind, confirmed)
   local o = ORDER_INFO[kind or ""]
   local used = orders_used()
   if not o or not player_side(1) or wesnoth.current.side ~= 1 or not has_node(o.node) or used:find(kind, 1, true) then
@@ -4894,9 +5025,11 @@ function bfw.council_order(kind)
     undoable()
     return
   end
-  local go = gui.get_user_choice({ speaker = "narrator", image = "misc/flag-red.png", caption = o.caption, message = o.text },
-    { { label = "Отдать приказ" }, { label = "Назад" } }) == 1
-  if not go then undoable() return end
+  if not confirmed then
+    local go = gui.get_user_choice({ speaker = "narrator", image = "misc/flag-red.png", caption = o.caption, message = o.text },
+      { { label = "Отдать приказ" }, { label = "Назад" } }) == 1
+    if not go then undoable() return end
+  end
   local done
   if kind == "reserves" then done = reserves()
   elseif kind == "banner" then done = bfw.banner()
@@ -4908,6 +5041,29 @@ function bfw.council_order(kind)
   else
     undoable()
   end
+end
+
+-- the leader's «Приказы армии…»: the orders unlocked and unused in this battle, each with what it does
+function bfw.army_orders()
+  if not player_side(1) or wesnoth.current.side ~= 1 then undoable() return end
+  local used = orders_used()
+  local kinds, opts, lines = {}, {}, {}
+  for _, kind in ipairs({ "banner", "miracle", "reserves" }) do
+    local o = ORDER_INFO[kind]
+    if has_node(o.node) and not used:find(kind, 1, true) then
+      kinds[#kinds + 1] = kind
+      local nm = o.caption:gsub("^Приказ: ", "")
+      opts[#opts + 1] = { label = nm }
+      lines[#lines + 1] = "<b>" .. nm .. "</b>: " .. o.text:gsub("^Раз за бой: ", "")
+    end
+  end
+  if #kinds == 0 then ord_sync() undoable() return end
+  opts[#opts + 1] = { label = "Назад" }
+  local i = gui.get_user_choice({ speaker = "narrator", image = "misc/flag-red.png", caption = "Приказы армии",
+    message = "Каждый приказ — раз за бой. Нажмите, чтобы отдать.\n\n" .. table.concat(lines, "\n\n") }, opts)
+  local kind = kinds[i]
+  if not kind then undoable() return end
+  bfw.council_order(kind, true)
 end
 
 local _council6 = bfw.council

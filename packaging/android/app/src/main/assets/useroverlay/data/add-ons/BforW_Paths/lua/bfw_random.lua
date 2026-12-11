@@ -98,6 +98,8 @@ do
   end
 end
 local function hint_once(var, u)
+  -- the shared note (bfw.lua): first hint of a campaign in normal size, unread counter in «Штаб → Справка»
+  if bfw.hint_note then return bfw.hint_note(var, u, HINT_BY[var] and HINT_BY[var].title) end
   if wml.variables[var] then return end
   if bfw.quiet and bfw.quiet() then return end
   wml.variables[var] = true
@@ -240,7 +242,8 @@ local function remember(u, key, m, e)
   v.bfw_ra_cls, v.bfw_ra_m, v.bfw_ra_e = key, m, e
 end
 
-local AMLA_HEAL = { { "effect", { apply_to = "max_experience", increase = "20%" } },
+-- balance r11: +10% XP per mastery pick (gen/masteries.py AMLA_HEAL_XP), was the core +20%
+local AMLA_HEAL = { { "effect", { apply_to = "max_experience", increase = "10%" } },
   { "effect", { apply_to = "hitpoints", heal_full = true } },
   { "effect", { apply_to = "status", remove = "poisoned" } },
   { "effect", { apply_to = "status", remove = "slowed" } } }
@@ -256,7 +259,7 @@ local function mastery_adv(id, key, req, excl, desc)
 end
 local function after_adv(id, req)
   return { id = id, strict_amla = true, max_times = 100, require_amla = req,
-    description = "Здоровье +3, опыт до следующего бонуса +20%", image = "icons/amla-default.png",
+    description = "Здоровье +3, опыт до следующего бонуса +10%", image = "icons/amla-default.png",
     { "effect", { apply_to = "hitpoints", increase_total = 3 } },
     AMLA_HEAL[1], AMLA_HEAL[2], AMLA_HEAL[3], AMLA_HEAL[4] }
 end
@@ -338,7 +341,8 @@ local function luck_type(u)
   if #cands == 0 then return nil end
   local v = u.variables
   local n = tonumber(v.bfw_ra_n) or 0
-  if rh(u.id .. ":ra:t:" .. n) % 1000 >= luck_p(150, 75, 450, v.bfw_ra_mt) then return "t-" end
+  -- balance r11: 150/75/450 -> 100/50/300 (real-engine HttT: 5–8 offers per campaign, target 3–4)
+  if rh(u.id .. ":ra:t:" .. n) % 1000 >= luck_p(100, 50, 300, v.bfw_ra_mt) then return "t-" end
   local t = cands[rh(u.id .. ":ra:tc:" .. n) % #cands + 1]
   bfw.offer_once(u, "bfw_ra_offer", t)
   if luck_message(u, t) then v.bfw_ra_popup = true end
@@ -420,6 +424,8 @@ function bfw.ra_post(u, pend)
       local ut = wesnoth.unit_types[t]
       label(u, "удача: новый путь!", "#e0c060")
       bfw.chron(uname(u) .. ": удача — " .. g(u, "выбрал", "выбрала") .. " необычный путь «" .. esc(ut and tostring(ut.name) or t) .. "».")
+      if bfw.moment then bfw.moment(u, "luck") end
+      if bfw.say then bfw.say(uname(u) .. ": удача — необычный путь «" .. esc(ut and tostring(ut.name) or t) .. "»!", "#e0c060") end
       hint_once("bfw_hint_ra_luck", u)
     end
   elseif pend == "a-" then
@@ -432,6 +438,8 @@ function bfw.ra_post(u, pend)
       v.bfw_ra_lucky = k
       label(u, "★ удача: " .. mname(k), "#e0c060")
       bfw.chron(uname(u) .. ": удача — приём чужой школы «" .. mname(k) .. "».")
+      if bfw.moment then bfw.moment(u, "luck") end
+      if bfw.say then bfw.say(uname(u) .. ": удача — приём чужой школы «" .. mname(k) .. "»!", "#e0c060") end
       hint_once("bfw_hint_ra_luck", u)
     end
   end

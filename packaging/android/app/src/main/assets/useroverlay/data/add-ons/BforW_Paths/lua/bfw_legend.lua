@@ -46,7 +46,9 @@ local function yes(v) return v == true or v == "yes" end
 
 local HINTS = {
   { id = "bfw_hint_asc", title = "Вознесение",
-    text = "Ветеран третьего уровня, освоивший три мастерства и больше, может стать легендой армии (четвёртый уровень). Вознесение предлагается при повышении вместе с обычными бонусами: отказаться — значит выбрать обычный бонус, предложение вернётся при следующем.\n\nЛегендам армии нужно всё больше мастерства: первым двум — три, следующим двум — четыре, потом пять… (в коротких кампаниях на одно меньше). Павшая легенда облегчает путь следующей. Одинаковых легенд в армии не бывает. Легенда сохраняет отличия и сразу получает первый бонус легенды по своему пути: «Славу» или «Плоть». Её содержание — 4 золотых за ход, у верных бойцов — без содержания.\n\nГерои сюжета, которых нельзя переименовать, получают «мантию легенды»: тип, уровень и содержание остаются прежними, а боец становится сильнее (+8 ЗД, +10% к урону и одна способность легенды)." },
+    text = "Ветеран третьего уровня, освоивший несколько мастерств, может стать легендой армии (четвёртый уровень). Вознесение предлагается при повышении вместе с обычными бонусами: отказаться — значит выбрать обычный бонус, предложение вернётся при следующем.\n\nЛегендам армии нужно всё больше мастерства: первой — два, следующим двум — три, потом двум — четыре, потом пять… (в коротких кампаниях на одно меньше, но не меньше двух). Легенды появляются не раньше, чем пройдено 40% боёв кампании. Павшая легенда облегчает путь следующей. Одинаковых легенд в армии не бывает.",
+    more = { title = "Легенды",
+      text = "Легенда сохраняет отличия (сама легенда отличие не занимает) и сразу получает первый бонус легенды по своему пути: «Славу» или «Плоть». Её содержание — 4 золотых за ход, у верных бойцов — без содержания.\n\nГерои сюжета, которых нельзя переименовать, получают «мантию легенды»: тип, уровень и содержание остаются прежними, а боец становится сильнее (+8 ЗД, +10% к урону и одна способность легенды)." } },
   { id = "bfw_hint_asc_full", title = "Вознесение: путь занят",
     text = "Легенды этого пути, доступные бойцу, уже в армии. Новая станет возможна, когда место освободится." },   -- r9: not «обе» (a female-only form may be the one missing)
 }
@@ -62,6 +64,8 @@ do
   end
 end
 local function hint_once(var, u)
+  -- the shared note (bfw.lua): first hint of a campaign in normal size, unread counter in «Штаб → Справка»
+  if bfw.hint_note then return bfw.hint_note(var, u, HINT_BY[var] and HINT_BY[var].title) end
   if wml.variables[var] then return end
   if bfw.quiet and bfw.quiet() then return end
   wml.variables[var] = true
@@ -159,15 +163,31 @@ local function record()
   return type(r) == "table" and r or {}
 end
 
--- mastery picks the next legend needs (r10 curve): 3, 3, 4, 4, 5 … = 3 + floor(L / 2), L = living legends + half the
--- fallen ones (a fallen legend leaves the living count: half a legend stays on the books); short campaigns −1, min 2
+-- mastery picks the next legend needs (balance r11 curve): 2, 3, 3, 4, 4, 5 … = 2 + floor((L + 1) / 2), L = living
+-- legends + half the fallen ones (a fallen legend leaves the living count: half a legend stays on the books); short
+-- campaigns −1, min 2. (r10 was 3 + floor(L / 2): real-engine HttT runs ended with 0–1 legends.)
 function bfw.asc_need(living)
   if living == nil then living = #army_legends() end
   local fallen = tonumber(record().fallen) or 0
   local l = living + math.floor(fallen / 2)
-  local need = 3 + math.floor(l / 2)
+  local need = 2 + math.floor((l + 1) / 2)
   if yes(wml.variables.bfw_short_campaign) then need = need - 1 end
   return math.max(need, 2)
+end
+
+-- balance r11: no legend before 40% of the campaign's battles. bfw_campaign_len (battles of one playthrough, set at
+-- prestart by a generated per-campaign event, gen.py campaign_len_events) against bfw_scn_count (fought victories);
+-- unknown campaign length: no time gate. Returns the first battle number a legend may come in (nil: no gate).
+bfw.ASC_GATE = 0.4
+function bfw.asc_gate()
+  local len = tonumber(wml.variables.bfw_campaign_len)
+  if not len or len <= 0 then return nil end
+  return math.max(1, math.ceil(len * bfw.ASC_GATE))
+end
+local function asc_early()
+  local first = bfw.asc_gate()
+  if not first then return false end
+  return (tonumber(wml.variables.bfw_scn_count) or 0) + 1 < first
 end
 
 -- free forms for u: list of form slugs, or nil + reason ("full" = both forms of the path are taken)
@@ -182,6 +202,7 @@ function bfw.asc_forms(u)
   if u.variables.bfw_legend then return nil, "legend" end
   local legends = army_legends()
   if #pick_mods(u) < bfw.asc_need(#legends) then return nil, "picks" end
+  if asc_early() then return nil, "early" end
   local taken = {}
   for _, x in ipairs(legends) do taken[x.variables.bfw_legend] = true end
   local allowed = D.src_only[u.type]
@@ -294,8 +315,8 @@ local function mantle_option(u, slug)
   for _, e in ipairs {
     T.effect { apply_to = "overlay", add = "misc/bfw/legend-crown.png" },
     T.effect { apply_to = "status", add = "unplagueable" },
-    -- as {AMLA_EFFECTS_HEAL_AND_RAISE_XP}
-    T.effect { apply_to = "max_experience", increase = "20%" },
+    -- as the mod's mastery picks (gen/masteries.py AMLA_HEAL_XP; balance r11: +10%, was the core +20%)
+    T.effect { apply_to = "max_experience", increase = "10%" },
     T.effect { apply_to = "hitpoints", heal_full = true },
     T.effect { apply_to = "status", remove = "poisoned" },
     T.effect { apply_to = "status", remove = "slowed" } } do opt[#opt + 1] = e end
@@ -354,10 +375,13 @@ local function announce(u, form)
   if have then sfx("bfw/legend.ogg") end
   local x, y, halo_ok = u.x, u.y, false
   if u.valid == "map" then
-    -- a beam of light on the hex while the fighter flashes and speaks (a named item, removed right after)
-    halo_ok = pcall(wesnoth.wml_actions.item, { x = x, y = y, halo = "halo/holy/light-beam-[1~4].png:150", name = "bfw_legend_halo" })
+    -- Codex legend-ascension pillar (bfw_look.lua bfw.moment), then a beam of light on the hex while the fighter
+    -- flashes and speaks (a named item, removed right after)
+    if bfw.moment then bfw.moment(u, "legend") end
+    halo_ok = pcall(wesnoth.wml_actions.item, { x = x, y = y, halo = "halo/bforw/ascension-[1~5].png:[120*4,80]", name = "bfw_legend_halo" })
     flash(u)
     label(u, "ВОЗНЕСЕНИЕ", "#ffd700")
+    if bfw.say then bfw.say("Вознесение: " .. uname(u) .. " " .. g(u, "стал", "стала") .. " легендой армии — " .. esc(form) .. ".", "#ffd700") end
     flash(u)
   end
   local l = LINES[mathx.random(#LINES)]

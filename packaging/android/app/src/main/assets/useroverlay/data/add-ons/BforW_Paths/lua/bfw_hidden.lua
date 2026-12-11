@@ -57,7 +57,7 @@ end
 
 local HINTS = {
   { id = "bfw_hint_hidden", title = "Скрытые пути",
-    text = "Некоторые бойцы, сражаясь особым образом, пробуждают в себе иной путь развития. Признаки видны в окне «Боец» (долгое нажатие на бойца). Пробудившийся путь появится среди вариантов при следующем повышении уровня." },
+    text = "Некоторые бойцы, сражаясь особым образом, пробуждают в себе иной путь развития. Признаки видны в окне «Боец» (долгое нажатие на бойца). Пробудившийся путь появится среди вариантов при следующем повышении уровня.\n\nВ окне повышения скрытый путь ничем не помечен. Если выбрать другой путь, скрытый пропадает: у нового класса свои скрытые пути." },
 }
 local HINT_BY = {}
 do
@@ -71,6 +71,8 @@ do
   end
 end
 local function hint_once(var, u)
+  -- the shared note (bfw.lua): first hint of a campaign in normal size, unread counter in «Штаб → Справка»
+  if bfw.hint_note then return bfw.hint_note(var, u, HINT_BY[var] and HINT_BY[var].title) end
   if wml.variables[var] then return end
   if bfw.quiet and bfw.quiet() then return end
   wml.variables[var] = true
@@ -113,6 +115,15 @@ local function entry_ok(e, u)
   for x in tostring(ut.__cfg.gender or "male"):gmatch("[^,%s]+") do if x == want then return true end end
   return false
 end
+-- a counter's value toward a need. Balance r11: villages = enemy-owned captures (bfw_hb_villages, 1 each) + half the
+-- neutral ones (bfw_hb_vneutral, ½ each, rounded down) — two counters, so older saves keep their count as it was.
+local function hb_val(u, c)
+  local v = tonumber(u.variables[c]) or 0
+  if c == "bfw_hb_villages" then v = v + math.floor((tonumber(u.variables.bfw_hb_vneutral) or 0) / 2) end
+  return v
+end
+bfw.hb_val = hb_val
+
 -- 0: nothing, 1: half way (teaser), 2: met — for the entries of u's current type
 local function stage(u)
   local list = P[u.type]
@@ -120,7 +131,7 @@ local function stage(u)
   local best = 0
   for _, e in ipairs(list) do
     if entry_ok(e, u) then
-      local v = tonumber(u.variables[e.c]) or 0
+      local v = hb_val(u, e.c)
       if v >= e.n then best = 2
       elseif e.tz > 0 and v >= e.tz and best < 1 then best = 1 end
     end
@@ -144,6 +155,8 @@ function bfw.hb_tease(u)
   if st == 2 then
     label(u, "путь пробудился!", "#c080ff")
     if have_sound("bfw/awaken.ogg") then sfx("bfw/awaken.ogg") end
+    if bfw.moment then bfw.moment(u, "awaken") end
+    if bfw.say then bfw.say(uname(u) .. ": путь пробудился!", "#c080ff") end
   else
     label(u, "что-то пробуждается…", "#c080ff")
   end
@@ -199,6 +212,73 @@ function bfw.hb_kill(k, dead)
   if dead:matches { T.filter_location { terrain = "C*,K*,*^V*" } } then inc(k, "bfw_hb_siegek") end
 end
 
+-- ===================================================================
+-- balance r11: participation credit. A fighter that dealt at least half the victim's max HP in this scenario (all its
+-- fights against that victim) counts the victim's flier / mage / mounted / drowned counters even without the killing
+-- blow. Damage ledger: wml.variables.bfw_hb_dmg = [{ v = victim id, p = fighter id, d = damage }], bfw_hb_dmg_scn =
+-- the scenario it belongs to (a new scenario starts empty); entries of a dead victim are dropped at its death.
+-- ===================================================================
+local ASSIST = { "bfw_hb_fliers", "bfw_hb_mages", "bfw_hb_mounted", "bfw_hb_drown" }
+local function ledger()
+  if wml.variables.bfw_hb_dmg_scn ~= wesnoth.scenario.id then
+    wml.variables.bfw_hb_dmg = nil
+    wml.variables.bfw_hb_dmg_scn = wesnoth.scenario.id
+    return {}
+  end
+  return wml.array_access.get("bfw_hb_dmg") or {}
+end
+function bfw.hb_dmg_add(p, victim, dmg)
+  if not p or not victim or not dmg or dmg <= 0 then return end
+  local list = ledger()
+  for _, e in ipairs(list) do
+    if e.v == victim.id and e.p == p.id then
+      e.d = (tonumber(e.d) or 0) + dmg
+      wml.array_access.set("bfw_hb_dmg", list)
+      return
+    end
+  end
+  list[#list + 1] = { v = victim.id, p = p.id, d = dmg }
+  wml.array_access.set("bfw_hb_dmg", list)
+end
+-- the kill counters an assist gives (subset of bfw.hb_kill: what the victim was, not how the fighter fought)
+local function assist_keys(dead)
+  local out = {}
+  if dead.flying then out[#out + 1] = "bfw_hb_fliers" end
+  if has_special(dead, "magical") then out[#out + 1] = "bfw_hb_mages" end
+  if D.mounted[dead.type] then out[#out + 1] = "bfw_hb_mounted" end
+  if dead.race ~= "merman" and dead.race ~= "naga" and dead:matches { T.filter_location { terrain = "W*,S*" } } then
+    out[#out + 1] = "bfw_hb_drown"
+  end
+  return out
+end
+bfw.HB_ASSIST = ASSIST
+function bfw.hb_assist(dead, killer_id)
+  if wml.variables.bfw_hb_dmg_scn ~= wesnoth.scenario.id then return end
+  local list = ledger()
+  local keep, credit = {}, {}
+  for _, e in ipairs(list) do
+    if e.v == dead.id then
+      if e.p ~= killer_id and (tonumber(e.d) or 0) * 2 >= dead.max_hitpoints then credit[#credit + 1] = e.p end
+    else
+      keep[#keep + 1] = e
+    end
+  end
+  if #keep ~= #list then
+    if #keep > 0 then wml.array_access.set("bfw_hb_dmg", keep) else wml.variables.bfw_hb_dmg = nil end
+  end
+  if #credit == 0 then return end
+  if dead.race == "mechanical" or dead.level == 0 or #dead.attacks == 0 or charmed(dead) then return end
+  local keys = assist_keys(dead)
+  if #keys == 0 then return end
+  for _, pid in ipairs(credit) do
+    local p = wesnoth.units.get(pid)
+    if p and p.valid == "map" and countable(p) and wesnoth.sides.is_enemy(p.side, dead.side) then
+      for _, k in ipairs(keys) do inc(p, k) end
+      pcall(bfw.hb_tease, p)
+    end
+  end
+end
+
 local _die = bfw.on_die
 function bfw.on_die()
   local c = wesnoth.current.event_context
@@ -210,6 +290,10 @@ function bfw.on_die()
     local ok, err = pcall(bfw.hb_kill, k, dead)
     if not ok then pcall(wesnoth.log, "error", "BforW hidden: " .. tostring(err), true) end
     if k.valid then pcall(bfw.hb_tease, k) end
+  end
+  if dead then
+    local ok, err = pcall(bfw.hb_assist, dead, k and k.id)
+    if not ok then pcall(wesnoth.log, "error", "BforW hidden: " .. tostring(err), true) end
   end
 end
 
@@ -240,6 +324,11 @@ function bfw.hb_fight(c, ctx)
   if a and (a.id ~= ctx.aid or a.side ~= ctx.as) then a = nil end
   if d and (d.id ~= ctx.did or d.side ~= ctx.ds) then d = nil end
   local out = {}
+  -- balance r11: the participation ledger (damage of the army's fighters to living enemies)
+  if a and d then
+    if countable(a) and d.hitpoints < ctx.dhp then bfw.hb_dmg_add(a, d, ctx.dhp - d.hitpoints) end
+    if countable(d) and a.hitpoints < ctx.ahp then bfw.hb_dmg_add(d, a, ctx.ahp - a.hitpoints) end
+  end
   -- low HP survival: either side, lost HP in this fight and ended at ≤ 25%
   if a and not ctx.dinert and countable(a) and a.hitpoints < ctx.ahp and a.hitpoints * 4 <= a.max_hitpoints then
     inc(a, "bfw_hb_lowhp") out[a.id] = a
@@ -342,15 +431,21 @@ end
 -- ===================================================================
 -- Counted only while the fighter's type is a point that needs it (the village counter's users are level-1 points):
 -- the count makes the move irreversible, so every other capture stays undoable. r10: only villages taken from an
--- enemy (the previous owner was an enemy side of the fighter); neutral villages no longer count.
+-- enemy (the previous owner was an enemy side of the fighter). Balance r11: a neutral village counts half
+-- (bfw_hb_vneutral, see hb_val); villages of allies still do not count.
 local function wants(u, key)
   for _, e in ipairs(P[u.type] or {}) do if e.c == key then return true end end
   return false
 end
 function bfw.hb_capture(u, owner)
   if not u or not countable(u) or not wants(u, "bfw_hb_villages") then return end
-  if owner <= 0 or owner == u.side or not wesnoth.sides.is_enemy(u.side, owner) then return end
-  inc(u, "bfw_hb_villages")
+  if owner <= 0 then
+    inc(u, "bfw_hb_vneutral")
+  elseif owner == u.side or not wesnoth.sides.is_enemy(u.side, owner) then
+    return
+  else
+    inc(u, "bfw_hb_villages")
+  end
   no_undo()
   bfw.hb_tease(u)
 end
@@ -374,7 +469,7 @@ function bfw.hb_offer(u)
   local have, add = {}, {}
   for _, t in ipairs(u.advances_to) do have[t] = true end
   for _, e in ipairs(list) do
-    if not have[e.t] and entry_ok(e, u) and (tonumber(u.variables[e.c]) or 0) >= e.n then
+    if not have[e.t] and entry_ok(e, u) and hb_val(u, e.c) >= e.n then
       add[#add + 1] = e.t
       have[e.t] = true
     end
@@ -402,6 +497,7 @@ function bfw.hb_post(u)
     label(u, "скрытый путь!", "#c080ff")
     sfx("bfw/gift.ogg")
     bfw.chron(uname(u) .. " открывает скрытый путь: «" .. tn .. "».")
+    if bfw.say then bfw.say(uname(u) .. " открывает скрытый путь: «" .. tn .. "».", "#c080ff") end
     hint_once("bfw_hint_hidden", u)
   end
   bfw.hb_tease(u)   -- the new type is a point whose condition the fighter already meets (or half meets)

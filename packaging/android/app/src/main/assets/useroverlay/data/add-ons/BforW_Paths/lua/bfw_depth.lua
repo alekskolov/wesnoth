@@ -177,11 +177,11 @@ local VILLAGE = "*^V*"
 -- ===================================================================
 local DEPTH_HINTS = {
   { id = "bfw_hint_bg", title = "Прошлое",
-    text = "У каждого новобранца есть прошлое, о котором он помалкивает. Иногда оно само даёт о себе знать — в подходящую минуту боя. Открывшееся прошлое остаётся с бойцом: оно видно среди его черт и в окне «Боец», во вкладке «Снаряжение»." },
+    text = "У каждого новобранца есть прошлое, о котором он помалкивает. Иногда оно само даёт о себе знать — в подходящую минуту боя. Открывшееся прошлое остаётся с бойцом: оно видно среди его особенностей и в окне «Боец» (ячейка «Прошлое»). Прошлое не занимает отличие." },
   { id = "bfw_hint_lesson", title = "Выучка",
-    text = "Бойцы присматриваются к товарищам другого рода войск, рядом с которыми стоят в бою, и понемногу перенимают их приёмы — в упрощённом виде.\n\nПодсмотренный приём можно закрепить при повышении уровня. Выученный приём у бойца может быть только один: новый заменяет старый." },
+    text = "Бойцы присматриваются к товарищам другого рода войск, рядом с которыми стоят в бою, и понемногу перенимают их приёмы — в упрощённом виде.\n\nПодсмотренный приём можно закрепить при повышении уровня. Выученный приём у бойца может быть только один: новый заменяет старый. Выучка занимает отличие.\n\nЕсли отказаться, этот приём предложат снова, только когда боец заново его подсмотрит." },
   { id = "bfw_hint_gift", title = "Дар",
-    text = "В некоторых бойцах дремлет дар. Никто не знает, в ком именно, — он просыпается сам, в час суровых испытаний." },
+    text = "В некоторых бойцах дремлет дар. Никто не знает, в ком именно, — он просыпается сам, в час суровых испытаний. Пробудившийся дар занимает отличие; если места нет, дар дремлет дальше." },
 }
 
 local EXP = bfw._h
@@ -227,6 +227,8 @@ local HINT_TITLE = {}
 for _, h in ipairs(DEPTH_HINTS) do HINT_TITLE[h.id] = h.title end
 
 local function hint_once(var, u)
+  -- the shared note (bfw.lua): first hint of a campaign in normal size, unread counter in «Штаб → Справка»
+  if bfw.hint_note then return bfw.hint_note(var, u, HINT_TITLE[var]) end
   if wml.variables[var] then return end
   if bfw.quiet and bfw.quiet() then return end   -- campaign layers (bfw_tdg.lua): no hints in quiet scenarios
   wml.variables[var] = true
@@ -851,7 +853,15 @@ local function lessons_levelup(u)
   local i = gui.get_user_choice({ speaker = "narrator", image = u.__cfg.image or "wesnoth-icon.png",
     caption = "Выучка", message = msg, side_for = 1 }, opts)
   local pick = cands[i]
-  if pick then learn(u, pick, cur) end
+  if pick then learn(u, pick, cur) return end
+  -- declined (UX pass): the offered lessons are not asked again at the next level-up / AMLA; each comes back only
+  -- once the fighter has watched it LESSON_NEED more times (its points restart; bfw_lesson_no lists the declined)
+  local no = v.bfw_lesson_no or ","
+  for _, l in ipairs(cands) do
+    v["bfw_lp_" .. l.id] = 0
+    if not no:find("," .. l.id .. ",", 1, true) then no = no .. l.id .. "," end
+  end
+  v.bfw_lesson_no = no
 end
 
 -- ===================================================================

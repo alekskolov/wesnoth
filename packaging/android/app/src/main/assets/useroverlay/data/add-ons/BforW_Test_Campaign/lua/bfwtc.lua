@@ -1,0 +1,511 @@
+-- «Тест BforW (для разработки)»: the long-press test menu of the dev test campaign. Needs the BforW_Paths modification
+-- (global bfw); without it the first turn says so. Never names a hidden class (no spoilers).
+local T = wml.tag
+local X = {}
+BFWTC = X
+
+local NS_TEST = "BforW_Meta_Test"
+-- globals of the modification, read without tripping a strict-Lua check when it is not loaded
+local function G(n) return rawget(_G, n) end
+
+local function esc(x) return (tostring(x):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")) end
+local function say(caption, text, image)
+  wesnoth.wml_actions.message { speaker = "narrator", image = image or "wesnoth-icon.png", caption = caption, message = text }
+end
+local function no_undo()
+  local x = wesnoth.experimental and wesnoth.experimental.game_events
+  local f = x and rawget(x, "set_undoable")
+  if not f then
+    local ok, ge = pcall(function() return wesnoth.game_events.set_undoable end)
+    f = ok and ge or nil
+  end
+  if f then pcall(f, false) end
+end
+local function uname(u)
+  if G("bfw_uname") then return G("bfw_uname")(u) end
+  if u.name and tostring(u.name) ~= "" then return esc(u.name) end
+  local t = wesnoth.unit_types[u.type]
+  return esc(t and t.name or u.type)
+end
+local function cur_unit()
+  local c = wesnoth.current.event_context
+  return c.x1 and wesnoth.units.get(c.x1, c.y1)
+end
+local function need_bfw()
+  if G("bfw") then return true end
+  say("Тест BforW", "Модификация «Новые пути развития» не включена: этот пункт ничего не проверит.")
+  return false
+end
+
+function X.call(name, ...)
+  local f = X[name]
+  if type(f) ~= "function" or name == "call" then return end
+  local ok, err = pcall(f, ...)
+  if not ok then
+    pcall(wesnoth.log, "error", "BforW test: " .. tostring(name) .. ": " .. tostring(err), true)
+    pcall(say, "Тест BforW: ошибка", esc(tostring(name) .. ": " .. tostring(err)))
+  end
+end
+
+-- ===================================================================
+-- scenario events
+-- ===================================================================
+function X.prestart()
+  wml.variables.bfw_hall_ns = NS_TEST   -- bfw_hall.lua: this campaign's Hall records stay out of the real Hall
+end
+
+local function army()
+  local out = {}
+  for _, l in ipairs({ wesnoth.units.find_on_map { side = 1 }, wesnoth.units.find_on_recall { side = 1 } }) do
+    for _, u in ipairs(l) do out[#out + 1] = u end
+  end
+  return out
+end
+local function snapshot()
+  local ids, relics, legends = {}, 0, 0
+  for _, u in ipairs(army()) do
+    ids[#ids + 1] = tostring(u.id)
+    if u.variables.bfw_has_relic then relics = relics + 1 end
+    if u.variables.bfw_legend then legends = legends + 1 end
+  end
+  table.sort(ids)
+  return { ids = table.concat(ids, ","), n = #ids, relics = relics, legends = legends }
+end
+
+function X.victory()
+  wml.variables.bfwtc_before = snapshot()
+end
+
+function X.turn1()
+  if not G("bfw") then
+    say("Тест BforW", "Модификация «Новые пути развития» не включена.\n\nВыйдите, в окне кампании нажмите «Модификации», включите «Новые пути развития» и начните тест заново.")
+    return
+  end
+  if G("BFW_LOAD_ERR") then say("Тест BforW", "Мод загружен не полностью: " .. esc(G("BFW_LOAD_ERR"))) end
+  local b = wml.variables.bfwtc_before
+  if type(b) ~= "table" then return end
+  wml.variables.bfwtc_before = nil
+  local now = snapshot()
+  local was = {}
+  for id in tostring(b.ids or ""):gmatch("[^,]+") do was[id] = true end
+  local lost = {}
+  for id in tostring(b.ids or ""):gmatch("[^,]+") do
+    if not (wesnoth.units.find_on_map { id = id }[1] or wesnoth.units.find_on_recall { id = id }[1]) then lost[#lost + 1] = id end
+  end
+  local r = type(wml.variables.bfw_asc) == "table" and wml.variables.bfw_asc or {}
+  local onmap, recall = #wesnoth.units.find_on_map { side = 1 }, #wesnoth.units.find_on_recall { side = 1 }
+  say("Тест: перенос", "Бойцов: было " .. tostring(b.n) .. ", стало " .. now.n .. " (на карте " .. onmap .. ", в списке призыва " .. recall .. ").\n"
+    .. "Реликвий: " .. tostring(b.relics) .. " → " .. now.relics .. ". Легенд: " .. tostring(b.legends) .. " → " .. now.legends .. ".\n"
+    .. "Вознесений за кампанию: " .. tostring(r.count or 0) .. ", павших легенд: " .. tostring(r.fallen or 0)
+    .. ". Следующей легенде нужно мастерства: " .. (bfw.asc_need and bfw.asc_need() or "?") .. ".\n"
+    .. "Слава: " .. tostring(wml.variables.bfw_glory or 0) .. ", боёв: " .. tostring(wml.variables.bfw_scn_count or 0) .. ".\n"
+    .. (#lost > 0 and ("<span color='#ff8080'>Пропали: " .. esc(table.concat(lost, ", ")) .. "</span>") or "Никто не пропал.")
+    .. "\n\nСписок призыва — кнопка «Призыв» на замке.")
+end
+
+-- ===================================================================
+-- the test menu
+-- ===================================================================
+local function advance_now(u)
+  u.experience = u.max_experience
+  wesnoth.units.advance(u, true, true)
+end
+
+function X.xp(u)
+  u = u or cur_unit()
+  if not u then return end
+  local i = gui.get_user_choice({ speaker = "narrator", caption = "Тест: опыт", message = uname(u) .. ": опыт "
+      .. u.experience .. " из " .. u.max_experience .. "." },
+    { { label = "Повысить сейчас" }, { label = "Почти (повысит следующий бой)" }, { label = "Назад" } })
+  if i == 1 then
+    no_undo()
+    advance_now(u)
+  elseif i == 2 then
+    no_undo()
+    u.experience = math.max(u.experience, u.max_experience - 1)
+  end
+end
+
+local FOES = { "Goblin Spearman", "Vampire Bat", "Walking Corpse", "Wolf Rider", "Orcish Grunt", "Skeleton", "Troll Whelp",
+  "Drake Fighter", "Saurian Skirmisher", "Bandit" }
+function X.enemy(u)
+  u = u or cur_unit()
+  if not u then return end
+  local i = gui.get_user_choice({ speaker = "narrator", caption = "Тест: враг рядом", message = "Кого поставить рядом?" },
+    { { label = "Слабый враг (1 здоровья)" }, { label = "Обычный враг" }, { label = "Вражеский вожак (1 здоровья)" }, { label = "Назад" } })
+  if not (i and i <= 3) then return end
+  local x, y = wesnoth.paths.find_vacant_hex(u.x, u.y)
+  if not x then return say("Тест: враг рядом", "Рядом нет свободной клетки.") end
+  local k = (tonumber(wml.variables.bfwtc_foe) or 0) % #FOES + 1
+  wml.variables.bfwtc_foe = k
+  no_undo()
+  wesnoth.wml_actions.unit { side = 2, type = FOES[k], x = x, y = y, generate_name = true, canrecruit = (i == 3) or nil,
+    id = "bfwtc_foe_" .. tostring(wesnoth.current.turn) .. "_" .. x .. "_" .. y }
+  local e = wesnoth.units.get(x, y)
+  if e and i ~= 2 then e.hitpoints = 1 end
+end
+
+-- one random hidden branch of this fighter's current class gets its condition met; the class is never named
+function X.hidden(u)
+  u = u or cur_unit()
+  if not (u and need_bfw()) then return end
+  local P = G("BFW_HIDDEN")
+  if not (P and bfw.hb_eligible) then return say("Тест: скрытый путь", "Скрытые пути в этой сборке мода не загружены.") end
+  if not bfw.hb_eligible(u) then
+    return say("Тест: скрытый путь", uname(u) .. " не может пробудить скрытый путь (лидер, герой сюжета или временный союзник).")
+  end
+  local list, open = P[u.type] or {}, {}
+  local want = u.gender or "male"
+  for _, e in ipairs(list) do
+    local ut = wesnoth.unit_types[e.t]
+    local gok = false
+    for g in tostring(ut and ut.__cfg.gender or "male"):gmatch("[^,%s]+") do if g == want then gok = true end end
+    if ut and gok and not (bfw.HB_BLOCK and bfw.HB_BLOCK[e.t]) and (tonumber(u.variables[e.c]) or 0) < e.n then open[#open + 1] = e end
+  end
+  if #open == 0 then
+    local met = bfw.hb_stage and bfw.hb_stage(u) == 2
+    return say("Тест: скрытый путь", met and (uname(u) .. ": условие уже выполнено. Повысьте бойца («Опыт до повышения»).")
+      or (uname(u) .. ": на этом уровне скрытого пути нет. Попробуйте после повышения или другого бойца."))
+  end
+  local e = open[mathx.random(#open)]
+  no_undo()
+  u.variables[e.c] = e.n
+  if bfw.hb_tease then pcall(bfw.hb_tease, u) end
+  say("Тест: скрытый путь", uname(u) .. ": условие одного скрытого пути выполнено.\nОн появится среди вариантов при следующем повышении («Тест · Опыт до повышения»).")
+end
+
+function X.amla(u)
+  u = u or cur_unit()
+  if not (u and need_bfw()) then return end
+  if #u.advances_to > 0 then
+    return say("Тест: мастерство", "Мастерство — у бойца без дальнейших повышений (обычно 3-й уровень). Сначала «Тест · Опыт до повышения».")
+  end
+  local picks = bfw.asc_picks and bfw.asc_picks(u) or 0
+  local need = bfw.asc_need and bfw.asc_need() or 3
+  local steps = math.max(1, need - picks + 1)
+  local legend = u.variables.bfw_legend
+  local i = gui.get_user_choice({ speaker = "narrator", caption = "Тест: мастерство",
+      message = uname(u) .. ": шагов мастерства " .. picks .. ", для Вознесения нужно " .. need .. "."
+        .. (legend and "\nУже легенда армии." or "")
+        .. "\nВ каждом окне повышения выбирайте мастерство (обычный бонус «Опыт» шагом не считается)." },
+    { { label = "+1 шаг мастерства" }, { label = legend and "—" or ("До предложения Вознесения (" .. steps .. ")") }, { label = "Назад" } })
+  local n = (i == 1 and 1) or (i == 2 and not legend and steps) or 0
+  if n == 0 then return end
+  no_undo()
+  for _ = 1, n do
+    u = wesnoth.units.get(u.id)
+    if not u then break end
+    advance_now(u)
+  end
+end
+
+function X.relic(u)
+  u = u or cur_unit()
+  if not (u and need_bfw()) then return end
+  local relic_pool, give_relic = bfw.relic_pool, bfw.give_relic
+  if not (relic_pool and give_relic) then return say("Тест: реликвия", "Реликвии в этой сборке мода не найдены.") end
+  if u.variables.bfw_has_relic then return say("Тест: реликвия", uname(u) .. ": реликвия уже есть (у бойца может быть только одна).") end
+  local pool = relic_pool()
+  if #pool == 0 then return say("Тест: реликвия", "Все реликвии кампании уже розданы.") end
+  local r = pool[mathx.random(#pool)]
+  no_undo()
+  local target, finder = u, nil
+  if not bfw.slot_free(u) then
+    finder = u
+    target = bfw.slot_heir(u, "bfw_has_relic")
+    if not target then
+      bfw.slot_glory(finder)
+      return say("Тест: реликвия", uname(u) .. ": отличий уже " .. bfw.slots_used(u) .. "/" .. bfw.SLOTS
+        .. ", рядом нет бойца со свободным местом. Реликвия осталась в деревне, армии +1 к славе (так работает предел).")
+    end
+  end
+  wml.variables.bfw_relics_taken = (wml.variables.bfw_relics_taken or "") .. "," .. r.id
+  give_relic(target, r)
+  if bfw.mark_gear then pcall(bfw.mark_gear, target) end
+  if bfw.chron then pcall(bfw.chron, uname(target) .. " получает реликвию «" .. tostring(r.name) .. "» (тест).") end
+  say("Тест: реликвия", (finder and (uname(finder) .. ": отличий уже " .. bfw.SLOTS .. ", реликвия досталась соседу — ") or "")
+    .. uname(target) .. ": «" .. tostring(r.name) .. "».\n\n" .. tostring(r.description or ""), r.image)
+end
+
+local STAGE = { [0] = "признаков нет", [1] = "что-то пробуждается", [2] = "путь пробудился" }
+function X.show(u)
+  u = u or cur_unit()
+  if not (u and need_bfw()) then return end
+  local v = u.variables
+  local legends = 0
+  for _, x in ipairs(army()) do if x.variables.bfw_legend then legends = legends + 1 end end
+  local lines = {
+    "<b>" .. uname(u) .. "</b>, уровень " .. u.level .. ", опыт " .. u.experience .. "/" .. u.max_experience,
+    "Отличия: " .. (bfw.slots_used and bfw.slots_used(u) or "?") .. " из " .. tostring(bfw.SLOTS or 3)
+      .. " · титулов " .. tostring(v.bfw_titles or 0) .. (v.bfw_vet and " · ветеран" or "") .. (v.bfw_scar and " · шрам" or "")
+      .. (v.bfw_has_relic and " · реликвия" or "") .. (v.bfw_trophy and " · трофей" or "") .. (v.bfw_medal and " · орден" or ""),
+    "Побед: " .. tostring(v.bfw_kills or 0),
+  }
+  if #u.advances_to == 0 and bfw.asc_picks then
+    lines[#lines + 1] = "Мастерство: " .. bfw.asc_picks(u) .. " шаг(ов), для Вознесения нужно " .. bfw.asc_need() .. "."
+  end
+  lines[#lines + 1] = "Легенд в армии: " .. legends .. (v.bfw_legend and " (этот боец — легенда)" or "")
+  if bfw.hb_stage then lines[#lines + 1] = "Скрытый путь: " .. STAGE[bfw.hb_stage(u)] end
+  lines[#lines + 1] = "Удача: повышений " .. tostring(v.bfw_ra_n or 0) .. ", промахов " .. tostring((tonumber(v.bfw_ra_mt) or 0) + (tonumber(v.bfw_ra_ma) or 0))
+    .. (v.bfw_ra_lucky and " · приём чужой школы уже взят" or "")
+  lines[#lines + 1] = "Можно переименовать: " .. (u.renamable and "да" or "нет (герой сюжета)")
+  say("Тест: отличия", table.concat(lines, "\n"), u.portrait)
+end
+
+-- the next level-up's luck roll succeeds: the luck counter is moved to a lucky number (rolls are hashed, no RNG)
+function X.luck(u)
+  u = u or cur_unit()
+  if not (u and need_bfw()) then return end
+  local rh = bfw.ra_hash
+  if not rh then return say("Тест удачи", "Удача в этой сборке мода не найдена.") end
+  local v = u.variables
+  local amla = #u.advances_to == 0
+  if not amla and bfw.ra_type_ok and not bfw.ra_type_ok(u) then
+    return say("Тест удачи", uname(u) .. ": удача не положена (лидер, герой сюжета или временный союзник).")
+  end
+  if not amla and not (G("BFW_RA") and G("BFW_RA").cross and G("BFW_RA").cross[u.type]) then
+    return say("Тест удачи", uname(u) .. ": у этого класса нет необычных путей, удаче нечего предложить.")
+  end
+  if amla and v.bfw_ra_lucky then return say("Тест удачи", uname(u) .. ": приём чужой школы уже взят, второй раз удачи нет.") end
+  local key = amla and ":ra:a:" or ":ra:t:"
+  local n0 = tonumber(v.bfw_ra_n) or 0
+  for n = n0, n0 + 5000 do
+    if rh(u.id .. key .. n) % 1000 < 100 then
+      no_undo()
+      v.bfw_ra_n = n
+      return say("Тест удачи", uname(u) .. ": следующее повышение принесёт удачу"
+        .. (amla and " (приём чужой школы)" or " (необычный путь)") .. ".\nЕсли в нём будет скрытый путь или Вознесение, удача уступит им.\nТеперь «Тест · Опыт до повышения».")
+    end
+  end
+  say("Тест удачи", "Не нашёл удачного броска.")
+end
+
+function X.hall()
+  if not need_bfw() then return end
+  if not (bfw.hall_offer and bfw.hall_page) then return say("Тест: Чертог", "Чертог героев в этой сборке мода не найден.") end
+  wml.variables.bfw_hall_ns = NS_TEST
+  local before = #bfw.hall_runs()
+  local n = bfw.hall_offer()
+  local after = #bfw.hall_runs()
+  say("Тест: Чертог", (n > 0 and ("Записано героев: " .. n .. ".") or "Никого не записали.")
+    .. "\nЗаписей (походов) в тестовом Чертоге: " .. before .. " → " .. after
+    .. ". Повторная запись в этом же прохождении заменяет старую, а не добавляет новую.")
+  bfw.hall_page()
+end
+
+function X.win()
+  no_undo()
+  wesnoth.wml_actions.endlevel { result = "victory", carryover_percentage = 100, carryover_report = false, bonus = false,
+    linger_mode = false }
+end
+
+
+-- ===================================================================
+-- «Демо-зал» (scenario 0): new visuals ready to look at. Mainline units + the Iron Lancer only (no spoilers).
+-- ===================================================================
+local function has_obj(u, id)
+  for o in wml.child_range(wml.get_child(u.__cfg, "modifications") or {}, "object") do
+    if o.id == id then return true end
+  end
+  return false
+end
+local function deep(c)
+  if type(c) ~= "table" then return c end
+  local o = {}
+  for k, v in pairs(c) do o[k] = deep(v) end
+  return o
+end
+-- strings of a WML table (all levels), for the spell test
+local function strings(c, out)
+  out = out or {}
+  for k, v in pairs(c) do
+    if type(v) == "table" then strings(v, out) elseif type(v) == "string" then out[#out + 1] = v end
+  end
+  return out
+end
+-- the same rule as gen.py vfx_anims: a ranged attack with a spell visual (or an impact layer of its own) keeps it
+local SPELL = { "halo/holy", "halo/elven", "halo/undead", "halo/mage", "halo/saurian", "halo/lightning", "halo/merfolk",
+  "halo/woses", "projectiles/darkmissile", "projectiles/icemissile", "projectiles/whitemissile", "projectiles/fire",
+  "projectiles/magic", "projectiles/water", "lightning" }
+local function own_visual(anim, rng)
+  if wml.get_child(anim, "impact_frame") then return true end
+  if rng ~= "ranged" then return false end
+  for _, s in ipairs(strings(anim)) do
+    for _, p in ipairs(SPELL) do if s:find(p, 1, true) then return true end end
+  end
+  return false
+end
+local function specials_of(a)
+  local out = {}
+  local ok = pcall(function()
+    for _, s in ipairs(a.specials or {}) do
+      local tag = type(s) == "table" and s[1]
+      if tag == "poison" or tag == "slow" or tag == "drains" then out[tag == "drains" and "drain" or tag] = true end
+    end
+  end)
+  return out
+end
+local function hit_if(dtype, sp)
+  local V = G("BFW_VFX")
+  local c = { hits = true }
+  local h = dtype ~= "fire" and V.hit[dtype]
+  if h then
+    c.bfw_hit_start_time = -20
+    c[#c + 1] = { "bfw_hit_frame", { halo = h, offset = 1.0, auto_vflip = false } }
+  end
+  local f = (sp.poison and V.fx.poison) or (sp.slow and V.fx.slow)
+  if f then
+    c.bfw_fx_start_time = 0
+    c[#c + 1] = { "bfw_fx_frame", { halo = f, offset = 1.0, auto_vflip = false } }
+  end
+  if sp.drain then
+    c.bfw_drain_start_time = 40
+    c[#c + 1] = { "bfw_drain_frame", { duration = 200, halo = V.fx.drain, offset = "1.0~0.0", auto_vflip = false } }
+  end
+  return (h or f or sp.drain) and c or nil
+end
+local LIVING_NOT = { undead = true, mechanical = true }
+-- showroom only: a mainline unit gets the mod's hit / special / death-dust layers (in campaigns only BforW's own
+-- classes have them, built into their anims by gen.py): copies of its attack anims + the layers, base_score +100
+function X.fx_dress(u)
+  if not (G("BFW_VFX") and bfw.look_type_cfg) or u.type:sub(1, 4) == "BFW " or has_obj(u, "bfwtc_fx") then return end
+  local cfg = bfw.look_type_cfg(u)
+  if not cfg then return end
+  local eff = { apply_to = "new_animation" }
+  local done = {}
+  for anim in wml.child_range(cfg, "attack_anim") do
+    local fa = wml.get_child(anim, "filter_attack")
+    local names = fa and tostring(fa.name or "") or ""
+    for _, a in ipairs(u.attacks) do
+      if (names == "" and (not fa or fa.range == nil or fa.range == a.range)) or ("," .. names .. ","):find("," .. a.name .. ",", 1, true) then
+        if not own_visual(anim, a.range) then
+          local c = deep(anim)
+          c[#c + 1] = { "filter_attack", { name = a.name } }
+          c.base_score = (tonumber(c.base_score) or 0) + 100
+          local hi = hit_if(a.type, specials_of(a))
+          if hi then c[#c + 1] = { "if", hi } eff[#eff + 1] = { "attack_anim", c } end
+        end
+        done[a.name] = true
+      end
+    end
+  end
+  for _, a in ipairs(u.attacks) do
+    if not done[a.name] then
+      local hi = hit_if(a.type, specials_of(a))
+      if hi then
+        eff[#eff + 1] = { "attack_anim", { start_time = -150, base_score = 100, offset = a.range == "melee" and "0~0.6:150,0.6~0:150" or nil,
+          { "filter_attack", { name = a.name } }, { "frame", { duration = 300 } }, { "if", hi } } }
+      end
+    end
+  end
+  local mt = tostring(cfg.movement_type or "")
+  if not LIVING_NOT[tostring(u.race)] and not mt:find("spirit") and not mt:find("undead") then
+    eff[#eff + 1] = { "death", { start_time = 0, base_score = 100, { "frame", { duration = 1 } },
+      bfw_dust_start_time = 1, { "bfw_dust_frame", { halo = G("BFW_VFX").dust, auto_vflip = false } } } }
+  end
+  if #eff > 0 then
+    wesnoth.units.add_modification(u, "object", { id = "bfwtc_fx", silent = true, duration = "forever", T.effect(eff) })
+  end
+end
+
+function X.sr_prestart()
+  if not G("bfw") then return end
+  -- Ратмир: one experience point short of his first mastery; the dummy above him dies at one hit
+  local r = wesnoth.units.get("sr_lancer")
+  if r then r.experience = r.max_experience - 1 end
+  for _, id in ipairs({ "sr_d_first", "sr_d_die_snow", "sr_d_die_sand", "sr_d_die_water", "sr_d_undead", "sr_d_corpse",
+      "sr_d_drake", "sr_d_spirit" }) do
+    local d = wesnoth.units.get(id)
+    if d then d.hitpoints = 1 end
+  end
+  -- Святогор: an old veteran (a mastery taken long ago) -> the veteran look
+  local v = wesnoth.units.get("sr_vet")
+  if v and bfw.look_sync then
+    wesnoth.units.add_modification(v, "advancement", { id = "bfw_perk_might", strict_amla = true, max_times = 1,
+      description = "Путь силы", T.effect { apply_to = "attack", increase_damage = "15%" } })
+    bfw.look_sync(wesnoth.units.get("sr_vet"))
+  end
+  -- the relic carrier; the marked village gives the next relic to whoever takes it first
+  local k = wesnoth.units.get("sr_keeper")
+  local pool = bfw.relic_pool and bfw.relic_pool() or {}
+  if k and #pool > 0 then
+    bfw.give_relic(k, pool[1])
+    wml.variables.bfw_relics_taken = (wml.variables.bfw_relics_taken or "") .. "," .. pool[1].id
+  end
+  wml.variables.bfw_relic_promise = 1
+  -- hit / special / death effects on the mainline units of the showroom
+  for _, u in ipairs(wesnoth.units.find_on_map {}) do X.fx_dress(u) end
+end
+
+
+-- a long press on any hex: the moments and effects, played on that hex only (nobody changes)
+local DEMO_HITS = { "blade", "pierce", "impact", "cold", "arcane", "blast" }
+local function halo_ms(h)
+  local t = 0
+  local list = h:match(":%[([%d,]+)%]$")
+  if list then for d in list:gmatch("%d+") do t = t + tonumber(d) end else t = 600 end
+  return t
+end
+local function play(x, y, h)
+  if not h or G("BFW_NO_DISPLAY") then return end
+  local name = "bfwtc_demo"
+  wesnoth.wml_actions.item { x = x, y = y, halo = h, name = name }
+  wesnoth.interface.delay(halo_ms(h) + 60)
+  wesnoth.interface.remove_item(x, y, name)
+end
+function X.demo(x, y, pick)
+  if not need_bfw() then return end
+  local c = wesnoth.current.event_context
+  x, y = x or c.x1, y or c.y1
+  if not x then return end
+  local u = wesnoth.units.get(x, y) or { type = "Spearman", race = "human" }
+  local items = {
+    { "Мастерство (кольца)", function() bfw.moment(u, "mastery", x, y) end },
+    { "Титул и трофей (знамя)", function() bfw.moment(u, "title", x, y) end },
+    { "Вознесение (столп света; боец не меняется)", function() bfw.moment(u, "legend", x, y) end },
+    { "Пробуждение пути (только эффект)", function() bfw.moment(u, "awaken", x, y) end },
+    { "Ветеран", function() bfw.moment(u, "veteran", x, y) end },
+    { "Удача (клевер)", function() bfw.moment(u, "luck", x, y) end },
+    { "Находка реликвии (блеск)", function() bfw.moment(u, "relic", x, y) end },
+    { "Попадания: режущий, колющий, крушащий, холод, тайный, взрыв", function()
+      for _, k in ipairs(DEMO_HITS) do play(x, y, G("BFW_VFX").hit[k]) wesnoth.interface.delay(250) end
+    end },
+    { "Яд, замедление, иссушение", function()
+      for _, k in ipairs({ "poison", "slow", "drain" }) do play(x, y, G("BFW_VFX").fx[k]) wesnoth.interface.delay(250) end
+    end },
+    { "Пыль гибели", function() play(x, y, G("BFW_VFX").dust) end },
+    { "Строки вверху экрана (образцы)", function()
+      local lines = {
+        { "Ратмир — ветеран", "#e8d8a0" },
+        { "Хранитель находит реликвию «Кольцо гонца».", "#80c0ff" },
+        { "Мечник получает титул «Гроза орков».", "#ff9040" },
+        { "Копейщик получает трофей «Рог вожака».", "#ffd080" },
+        { "Лучник: удача — необычный путь!", "#e0c060" },
+        { "Эльф: путь пробудился!", "#c080ff" },
+        { "Вознесение: Добрыня стал легендой армии.", "#ffd700" },
+        { "Дурное знамение: Вороны улетели. На душе стало спокойнее.", "#e0d0a0" },
+      }
+      for _, l in ipairs(lines) do bfw.say(l[1], l[2]) wesnoth.interface.delay(1600) end
+    end },
+  }
+  local opts = {}
+  for _, it in ipairs(items) do opts[#opts + 1] = { label = it[1] } end
+  opts[#opts + 1] = { label = "Назад" }
+  local i = pick or gui.get_user_choice({ speaker = "narrator", caption = "Демо эффектов",
+    message = "Эффект на этой клетке (" .. x .. "," .. y .. "). Только показ: бойцы не меняются." }, opts)
+  if i and items[i] then no_undo() items[i][2]() end
+end
+
+-- the showroom: take the relic away (the ring goes with it)
+function X.unrelic(u)
+  u = u or cur_unit()
+  if not (u and need_bfw()) then return end
+  local id = u.variables.bfw_relic
+  no_undo()
+  if id then wesnoth.units.remove_modifications(u, { id = id }) end
+  u.variables.bfw_relic = nil
+  u.variables.bfw_has_relic = nil
+  if bfw.look_sync then bfw.look_sync(u) end
+end
+
+return X

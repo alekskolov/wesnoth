@@ -192,7 +192,7 @@ local NS = "BforW_TDG"
 local CARRY = "bfw_tdg_carry"
 local CARRY_KEYS = { "bfw_glory", "bfw_glory_total", "bfw_threat_glory", "bfw_threat_dial", "bfw_threat_base",
   "bfw_council", "bfw_chron_old", "bfw_fallen", "bfw_fallen_names", "bfw_seed", "bfw_scn_count", "bfw_heir_count",
-  "bfw_glory_told", "bfw_dec_used", "bfw_dec_last", "bfw_pending_refugees", "bfw_pending_bandits", "bfw_relic_promise" }
+  "bfw_glory_told", "bfw_hint_told", "bfw_told_gear", "bfw_dec_used", "bfw_dec_last", "bfw_pending_refugees", "bfw_pending_bandits", "bfw_relic_promise" }
 -- S06 stores the whole army; only these come back in Part II (stored_units_s06 is cleared unused in S11)
 local STORED_BACK = { "stored_deoran2", "stored_methor", "stored_garard", "stored_familiar" }
 local STORED_ALL = { "stored_units_s06", "stored_deoran2", "stored_methor", "stored_garard", "stored_familiar" }
@@ -224,8 +224,8 @@ end
 
 -- (a) the saga after S06: TDG has already stored and removed the army, so show it from the stored copies
 local _saga = bfw.saga
-function bfw.saga(final)
-  if not (final and is_tdg() and wesnoth.scenario.id == PART1_LAST) then return _saga(final) end
+function bfw.saga(final, last)
+  if not (final and is_tdg() and wesnoth.scenario.id == PART1_LAST) then return _saga(final, last) end
   local placed = {}
   safe(function()
     for _, cfg in ipairs(stored_units(STORED_ALL)) do
@@ -236,7 +236,7 @@ function bfw.saga(final)
       end
     end
   end)
-  local ok, err = pcall(_saga, final)
+  local ok, err = pcall(_saga, final, last)
   for _, id in ipairs(placed) do
     local u = wesnoth.units.find_on_recall { id = id }[1]
     if u then pcall(wesnoth.units.erase, u) end
@@ -426,7 +426,7 @@ local function tdg_threat_capped(raw, scn)
   local gt = math.floor((tonumber(wml.variables.bfw_threat_glory) or 0) * TDG_GLORY_RATE)
   local dial = math.floor(tonumber(wml.variables.bfw_threat_dial) or 0)
   local cap = tdg_threat_part1(scn) and TDG_THREAT_CAP.part1 or TDG_THREAT_CAP.part2
-  local base = math.min(cap, math.min(5, gt // 20) + math.min(1, tdg_threat_n3() // 4))
+  local base = math.min(cap, math.min(5, gt // (bfw.THREAT_DIV or 16)) + math.min(1, tdg_threat_n3() // 4))
   return math.floor(math.max(0, math.min(raw, base + dial))), cap
 end
 
