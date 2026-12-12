@@ -586,12 +586,13 @@ local GIFTS = {
       add = 10, max_value = 50, affect_self = true, affect_allies = true,
       T.filter_base_value { less_than = 50 }, T.affect_adjacent {} }) } },
   { id = "cold_blood", name = "хладнокровие",
-    desc = "Если рядом нет врагов, дальние атаки бойца в нападении попадают не реже чем в 60% случаев.",
+    desc = "Если рядом нет других врагов, кроме цели, дальние атаки бойца в нападении попадают не реже чем в 60% случаев.",
     ok = function(u, ids) return has_range(u, "ranged") and not u:matches { T.has_attack { range = "ranged", special_id = "marksman" } } end,
     effects = { sp("chance_to_hit", { id = "bfw_gift_cold_blood", name = "хладнокровие",
-      description = "Если рядом нет врагов, в нападении эта атака попадает не реже чем в 60% случаев.",
+      description = "Если рядом нет других врагов, кроме цели, в нападении эта атака попадает не реже чем в 60% случаев.",
       value = 60, cumulative = true, active_on = "offense",
-      T.filter_self { T["not"] { T.filter_adjacent { is_enemy = true } } } }, "ranged") } },
+      -- the target is always adjacent: count = "2-6" (until patch 0088 the filter had none and never matched)
+      T.filter_self { T["not"] { T.filter_adjacent { is_enemy = true, count = "2-6" } } } }, "ranged") } },
   { id = "thirst", name = "жажда жизни",
     desc = "Пока у бойца меньше половины здоровья, его удары в ближнем бою вытягивают жизнь из врага.",
     ok = function(u, ids) return has_range(u, "melee") and u.race ~= "undead" and u.race ~= "mechanical" end,
@@ -750,7 +751,7 @@ for i, l in ipairs(LESSONS) do l.order = i LESSON_BY[l.id] = l end
 -- older saves (patch 0022): revealed backgrounds and awakened gifts whose effects changed are rebuilt once
 -- (r6 = 23: female backgrounds get their female text; the runes background says «мистическому урону»)
 -- (24 = design review: the gift «кровь древних» joins the valour group bfw_honor; only that gift is rebuilt)
-local DEPTH_V = 24
+local DEPTH_V = 25   -- 25 (patch 0089): the gift «хладнокровие» gets its working filter (count=2-6)
 local BG_REDO = { poacher = true, exile = true, borderer = true, runaway = true, swamp = true, nightwatch = true, lastman = true }
 local GIFT_REDO = { elusive = true, blood = true, ward = true }
 local function depth_refresh(u)
@@ -767,7 +768,7 @@ local function depth_refresh(u)
     changed = true
   end
   local g = GIFT_BY[v.bfw_gift or ""]
-  if g and ((old < 23 and GIFT_REDO[g.id]) or g.id == "blood") and has_mod(u, "object", "bfw_gift_" .. g.id) then
+  if g and ((old < 23 and GIFT_REDO[g.id]) or (old < 25 and g.id == "cold_blood") or g.id == "blood") and has_mod(u, "object", "bfw_gift_" .. g.id) then
     wesnoth.units.remove_modifications(u, { id = "bfw_gift_" .. g.id })
     wesnoth.units.add_modification(u, "object", with_effects({ id = "bfw_gift_" .. g.id, name = "Дар: " .. g.name, description = g.desc,
       duration = "forever", take_only_once = false }, g.effects))
@@ -826,6 +827,23 @@ local function lessons_accrue()
       end
     end
   end
+end
+
+-- «Боец» card, slot «Выучка»: what the fighter is watching and how far (patch 0089). { name, p, need } for every lesson
+-- with points that he can still take (not his current one, not an ability he has), most points first.
+function bfw.lesson_progress(u)
+  local out = {}
+  if not u or not u.valid then return out, LESSON_NEED end
+  local v = u.variables
+  local ids = idset(u)
+  for _, l in ipairs(LESSONS) do
+    local p = tonumber(v["bfw_lp_" .. l.id]) or 0
+    if p > 0 and l.id ~= v.bfw_skill2 and l.can(u, ids) and not l.has(u, ids) then
+      out[#out + 1] = { name = l.name, p = math.min(p, LESSON_NEED), need = LESSON_NEED, order = l.order }
+    end
+  end
+  table.sort(out, function(a, b) if a.p ~= b.p then return a.p > b.p end return a.order < b.order end)
+  return out, LESSON_NEED
 end
 
 local function learn(u, l, old)

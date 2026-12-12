@@ -192,7 +192,10 @@ local NS = "BforW_TDG"
 local CARRY = "bfw_tdg_carry"
 local CARRY_KEYS = { "bfw_glory", "bfw_glory_total", "bfw_threat_glory", "bfw_threat_dial", "bfw_threat_base",
   "bfw_council", "bfw_chron_old", "bfw_fallen", "bfw_fallen_names", "bfw_seed", "bfw_scn_count", "bfw_heir_count",
-  "bfw_glory_told", "bfw_hint_told", "bfw_told_gear", "bfw_dec_used", "bfw_dec_last", "bfw_pending_refugees", "bfw_pending_bandits", "bfw_relic_promise" }
+  "bfw_glory_told", "bfw_hint_told", "bfw_told_gear", "bfw_dec_used", "bfw_dec_last", "bfw_pending_refugees", "bfw_pending_bandits", "bfw_relic_promise",
+  -- patch 0089: road-decision rewards still due and the coin / purse campaign total (lost between the parts until 0088;
+  -- an older Part I save simply has none of them)
+  "bfw_pend_patrol", "bfw_pend_orphan", "bfw_pend_fire", "bfw_pend_foe", "bfw_c1_gold" }
 -- S06 stores the whole army; only these come back in Part II (stored_units_s06 is cleared unused in S11)
 local STORED_BACK = { "stored_deoran2", "stored_methor", "stored_garard", "stored_familiar" }
 local STORED_ALL = { "stored_units_s06", "stored_deoran2", "stored_methor", "stored_garard", "stored_familiar" }
@@ -362,12 +365,17 @@ function bfw.on_prestart()
   end
 end
 
+function bfw.laurel_skip(u)
+  return is_tdg() and u.id == "Delfador"
+end
+
 local _vic = bfw.on_victory
 function bfw.on_victory()
   if not is_tdg() then return _vic() end
   safe(function()
     for _, u in ipairs(wesnoth.units.find_on_map { id = "Delfador" }) do
-      u.variables.bfw_dmg_s = nil   -- laurels go to the best fighter other than Delfador
+      -- laurels go to the best fighter other than Delfador (bfw.laurel_skip below); his damage stays counted: until
+      -- patch 0088 it was erased here, and his «Счастливая монета» / «Кошель атамана» never paid (bfw.c1_victory)
       -- a polymorph form is replaced by the real Delfador in TDG's own victory handler: never erase it here
       if u.variables.bfw_tdg_temp == "form" then
         u.variables.bfw_temp = nil

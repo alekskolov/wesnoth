@@ -386,6 +386,20 @@ function bfw.on_attack()
     aflank = #wesnoth.units.find_on_map { side = a.side, T.filter_adjacent { id = d.id }, T["not"] { id = a.id } } > 0 }
 end
 
+-- the once-per-enemy-side-turn marks (bfw_hb_{hold,guard,defmount,defflier,defmagic,flank}_at; «Пояс скалолаза» wakes on
+-- bfw_hb_hold): until patch 0088 the stamp was "turn/side" only, so turn 3 of side 2 in the NEXT scenario (or a replayed
+-- map) matched the old mark and the first held assault there was not counted. Now the scenario id and a run number
+-- (bfw_scn_run, +1 at every prestart; a reload mid-turn keeps it) come first. Earned progress is untouched; an old
+-- "turn/side" mark never matches the new form.
+function bfw.hb_stamp(side)
+  return tostring(wesnoth.scenario.id) .. "#" .. tostring(wml.variables.bfw_scn_run or 0) .. "/" .. wesnoth.current.turn .. "/" .. tostring(side)
+end
+local _preHB = bfw.on_prestart
+function bfw.on_prestart()
+  wml.variables.bfw_scn_run = (tonumber(wml.variables.bfw_scn_run) or 0) + 1
+  if _preHB then return _preHB() end
+end
+
 function bfw.hb_fight(c, ctx)
   if not ctx or not ctx.enemy then return end
   local a = c.x1 and wesnoth.units.get(c.x1, c.y1)
@@ -408,7 +422,7 @@ function bfw.hb_fight(c, ctx)
     if ctx.strikes >= 2 and d.hitpoints >= ctx.dhp then inc(d, "bfw_hb_evade") out[d.id] = d end
     -- content C1: guard (defended next to a badly wounded ally or the leader, once per enemy side turn) and the
     -- defensive kinds: the attacker was a rider / a flier / used a magical weapon (each once per enemy side turn)
-    local stamp1 = wesnoth.current.turn .. "/" .. ctx.as
+    local stamp1 = bfw.hb_stamp(ctx.as)
     if ctx.dguard and d.variables.bfw_hb_guard_at ~= stamp1 then
       d.variables.bfw_hb_guard_at = stamp1
       inc(d, "bfw_hb_guard") out[d.id] = d
@@ -422,7 +436,7 @@ function bfw.hb_fight(c, ctx)
     -- hold: defended a village or a castle and is still standing; at most once per enemy side turn (r10: a swarm of
     -- weak attacks in one turn is one held assault)
     if d:matches { T.filter_location { terrain = "C*,K*,*^V*" } } then
-      local stamp = wesnoth.current.turn .. "/" .. ctx.as
+      local stamp = bfw.hb_stamp(ctx.as)
       if d.variables.bfw_hb_hold_at ~= stamp then
         d.variables.bfw_hb_hold_at = stamp
         inc(d, "bfw_hb_hold") out[d.id] = d
@@ -431,7 +445,7 @@ function bfw.hb_fight(c, ctx)
   end
   -- content C1: flank — attacked in melee an enemy that had another of the army next to it (once per own turn)
   if a and ctx.melee and ctx.aflank and not ctx.dinert and countable(a) then
-    local stamp2 = wesnoth.current.turn .. "/" .. ctx.as
+    local stamp2 = bfw.hb_stamp(ctx.as)
     if a.variables.bfw_hb_flank_at ~= stamp2 then
       a.variables.bfw_hb_flank_at = stamp2
       inc(a, "bfw_hb_flank") out[a.id] = a
@@ -492,7 +506,12 @@ function bfw.hb_heal_count()
         local a = wesnoth.units.get(tonumber(px), tonumber(py))
         if a and a.side == side and not outsider(a)
             and not a:matches { T.filter_location { terrain = "*^V*" } } and not a:matches { ability_type = "regenerate" } then
-          if a.hitpoints - tonumber(hp) > 2 or (p == "p" and not a.status.poisoned) then n = n + 1 end
+          local cured = p == "p" and not a.status.poisoned
+          if a.hitpoints - tonumber(hp) > 2 or cured then
+            -- only the healer who really healed / cured this patient (bfw.heal_owner, lua/bfw.lua)
+            local o = bfw.heal_owner and bfw.heal_owner(a, cured)
+            if not o or o.id == h.id then n = n + 1 end
+          end
         end
       end
       if n > 0 then

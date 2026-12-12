@@ -41,6 +41,17 @@ function bfw.hq_data()
   D.council = bfw.council_view and bfw.council_view() or { nodes = {}, glory = D.glory, total = 0 }
   D.orders = bfw.orders_view and bfw.orders_view() or {}
   D.challenge = bfw.challenge_view and bfw.challenge_view() or nil
+  if D.challenge then
+    -- patch 0089: «Со следующего боя» for each dial choice (the tier is clamped 0..8, TDG caps it, a survival battle
+    -- halves it: the view is computed, not dial + 2), so a tap shows what the choice does before the window closes
+    local keep = wml.variables.bfw_threat_dial
+    for _, v in ipairs({ -2, 0, 2 }) do
+      wml.variables.bfw_threat_dial = v
+      local ok, cv = pcall(bfw.challenge_view)
+      D.challenge["next_" .. (v < 0 and "m2" or (v > 0 and "p2" or "0"))] = ok and cv and cv.next_t or D.challenge.next_t
+    end
+    wml.variables.bfw_threat_dial = keep
+  end
   D.chron, D.chron_old = {}, 0
   if bfw.chron_view then D.chron, D.chron_old = bfw.chron_view() end
   D.saga = bfw.saga_text and bfw.saga_text(false) or ""
@@ -148,7 +159,7 @@ local ORDER_W = 380   -- order card width (three fit the page at 1560 px; wider 
 local function page_orders(D)
   local cards = {}
   for _, o in ipairs(D.orders) do
-    local label = ({ ok = "Отдать приказ", used = "Отдан в этом бою", wait = "Только в свой ход, в бою" })[o.state]
+    local label = ({ ok = "Отдать приказ", used = "Отдан в этом бою", wait = "Только в свой ход, в бою", noatk = "Нужен лидер с атакой" })[o.state]
       or "Нужна доктрина в Совете"   -- the card title is the doctrine's name
     local dim = o.state ~= "ok"
     -- every card the same width (a spacer row; the text wraps inside it), the description from the top of its row,
@@ -265,8 +276,8 @@ local function page_challenge(D)
     { w = G.label(nil, "Сила врага сейчас: " .. c.now .. " из " .. c.max, "bfw_h1"), o = { b = 6 } },
     { w = G.label(nil, c.half and "Бой на выживание: сила вдвое ниже." or " ", "bfw_note"), o = { b = 2 } },
     { w = G.label(nil, mk(c.lines or ""), "bfw_body", { wrap = true, cpl = 80 }), o = { h = true, b = 6 } },
-    { w = G.label(nil, "Со следующего боя: " .. c.next_t .. ".", "bfw_body"), o = { b = 6 } },
-    h2("ИСПЫТАНИЕ", "меняет силу врага на 2, со следующего боя"),
+    { w = G.label("ch_next", "Со следующего боя: " .. c.next_t .. ".", "bfw_body"), o = { b = 6 } },
+    h2("ИСПЫТАНИЕ", "меняет силу врага на 2, со следующего боя; выбор сохранится при закрытии окна"),
     { w = G.hbox(dials), o = { b = 4 } },
     h2("ИЗ ЧЕГО СКЛАДЫВАЕТСЯ"),
     { w = G.label(nil, parts, "bfw_body", { wrap = true, cpl = 80 }), o = { h = true, b = 6 } } })
@@ -326,9 +337,11 @@ function bfw.hq_preshow(dialog, ctx, D, tabs, res)
   -- tabs
   local tab_ids = {}
   for _, t in ipairs(tabs) do tab_ids[#tab_ids + 1] = "tab_" .. t.key end
+  local on_help_open   -- set by the «Справка» page: marks the shown topic read only once the page is really open
   local function open(key)
     res.tab = key
     LAST_TAB = key
+    if key == "help" and on_help_open then on_help_open() end
     for i, t in ipairs(tabs) do if t.key == key then dialog.hq_pages.selected_index = i end end
     sel(tab_ids, "tab_" .. key)
     if key == "chronicle" and D.new_chron then res.seen_chron = true dialog.tab_chronicle_dot.marked_up_text = " " end
@@ -433,6 +446,17 @@ function bfw.hq_preshow(dialog, ctx, D, tabs, res)
     end
     local cur = 1
     local read = {}
+    local help_seen = false   -- patch 0089: preparing the window shows the first new topic but marks nothing read
+    local function mark(k)
+      local f = flat[k]
+      if f.pg.new then
+        f.pg.new = false
+        for _, id in ipairs(f.pg.ids) do read[#read + 1] = id end
+        res.read = table.concat(read, ",")
+        dialog["hp_" .. f.si .. "_" .. f.pi .. "_t"].marked_up_text = "    " .. esc(f.pg.title)
+        if f.si > 1 then fold(f.si, true) end
+      end
+    end
     local function topic(k)
       cur = k
       local f = flat[k]
@@ -441,16 +465,11 @@ function bfw.hq_preshow(dialog, ctx, D, tabs, res)
       dialog.hp_title.marked_up_text = "<b>" .. esc(f.pg.title) .. "</b>"
       dialog.hp_sec.marked_up_text = f.si > 1 and esc(f.sec.title) or " "
       dialog.hp_text.marked_up_text = mk(f.pg.text)
-      if f.pg.new then
-        f.pg.new = false
-        for _, id in ipairs(f.pg.ids) do read[#read + 1] = id end
-        res.read = table.concat(read, ",")
-        dialog["hp_" .. f.si .. "_" .. f.pi .. "_t"].marked_up_text = "    " .. esc(f.pg.title)
-        if f.si > 1 then fold(f.si, true) end
-      end
+      if help_seen then mark(k) end
       dialog.hp_prev.enabled = k > 1
       dialog.hp_next.enabled = k < #flat
     end
+    on_help_open = function() help_seen = true mark(cur) end
     for k, f in ipairs(flat) do G.on(ctx, "hp_" .. f.si .. "_" .. f.pi, function() topic(k) end) end
     for si = 2, #D.help do G.on(ctx, "hs_" .. si, function() sel({ "hs_" .. si }, nil) fold(si, not open_sec[si]) end) end
     G.on(ctx, "hp_prev", function() if cur > 1 then topic(cur - 1) end end)
@@ -476,6 +495,11 @@ function bfw.hq_preshow(dialog, ctx, D, tabs, res)
       local id
       for _, d in ipairs(DIALS) do if d[1] == v then id = d[2] end end
       sel(ids, id)
+      local c = D.challenge
+      local n = c["next_" .. (v < 0 and "m2" or (v > 0 and "p2" or "0"))] or c.next_t
+      if dialog.ch_next then
+        dialog.ch_next.marked_up_text = "Со следующего боя: " .. (n ~= c.next_t and (c.next_t .. " → " .. n) or tostring(n)) .. "."
+      end
     end
     for _, d in ipairs(DIALS) do G.on(ctx, d[2], function() dial(d[1]) end) end
     dial(D.challenge.dial)
