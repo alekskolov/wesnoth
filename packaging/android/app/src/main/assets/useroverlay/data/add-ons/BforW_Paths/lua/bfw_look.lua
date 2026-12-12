@@ -150,7 +150,7 @@ end
 bfw.look_foot = foot
 
 -- halo string of a moment for unit u: the item halo sits on the hex centre, the art's feet anchor is moved onto the
--- unit's feet by cropping the canvas (a crop of 2s px off one edge moves the content s px)
+-- unit's feet by padding the opposite edge without cutting off artwork
 function bfw.moment_halo(u, kind)
   local a = MOMENT_ART[bfw.MOMENTS[kind] or kind]
   if not a then return nil, 0 end
@@ -162,8 +162,9 @@ function bfw.moment_halo(u, kind)
   end
   local s = math.max(-24, math.min(24, dy - (ay - c // 2)))
   local crop = ""
-  if s > 0 then crop = string.format("~CROP(0,0,%d,%d)", c, c - 2 * s)
-  elseif s < 0 then crop = string.format("~CROP(0,%d,%d,%d)", -2 * s, c, c + 2 * s) end
+  if s ~= 0 then
+    crop = string.format("~CROP(0,%d,%d,%d)", -2 * math.max(s, 0), c, c + 2 * math.abs(s))
+  end
   local total = 0
   for d in a[3]:gmatch("%d+") do total = total + tonumber(d) end
   return string.format("%s-[1~%d].png%s:[%s]", path, a[2], crop, a[3]), total
