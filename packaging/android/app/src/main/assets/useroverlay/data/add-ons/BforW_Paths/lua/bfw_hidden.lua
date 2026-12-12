@@ -509,8 +509,9 @@ function bfw.hb_heal_count()
           local cured = p == "p" and not a.status.poisoned
           if a.hitpoints - tonumber(hp) > 2 or cured then
             -- only the healer who really healed / cured this patient (bfw.heal_owner, lua/bfw.lua)
+            -- a cure is credited only to a real curer next to the patient (patch 0100: nobody found = nobody credited)
             local o = bfw.heal_owner and bfw.heal_owner(a, cured)
-            if not o or o.id == h.id then n = n + 1 end
+            if (cured and o and o.id == h.id) or (not cured and (not o or o.id == h.id)) then n = n + 1 end
           end
         end
       end

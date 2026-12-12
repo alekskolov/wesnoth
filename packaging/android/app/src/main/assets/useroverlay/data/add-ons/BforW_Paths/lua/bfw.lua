@@ -63,6 +63,15 @@ function bfw.is_last_battle()
   if nxt == "" or nxt == "null" then return true end
   return (BFW_FINAL_EPILOGUES or {})[nxt] == true
 end
+-- bal2 Д5 (patch 0100): no battle follows this one: the last battle, or the next scenario is a final story page WITH
+-- sides that ends in its prestart (BFW_STORY_FINALS, generated: TB 05_Epilogue, HttT Classic 25, LoW 24, Liberty 08,
+-- SotA 22, SotBE 19 …). Used for start-of-battle doctrines bought late and road events paying out in a later battle;
+-- is_last_battle keeps its meaning (the saga and the Чертог come at such an epilogue's victory).
+function bfw.no_battle_ahead()
+  if bfw.is_last_battle() then return true end
+  local ok, nxt = pcall(function() return tostring(wesnoth.scenario.next or "") end)
+  return ok and (BFW_STORY_FINALS or {})[nxt] == true or false
+end
 
 -- balance r12 (campaign pace, bfw.pace in bfw_legend.lua; loaded later, read at call time):
 -- glory per won battle: 5 in a paced campaign (pace >= 1.5: TB, DoD, PaP, TSG, Liberty, TDG), 3 otherwise
@@ -1216,7 +1225,7 @@ function give_relic(u, r, keep_moves)
   rescap(u)
   flash(u)
 end
-bfw.give_relic, bfw.relic_pool = give_relic, relic_pool   -- the dev test campaign («Тест BforW → Выдать реликвию»)
+bfw.give_relic, bfw.relic_pool, bfw.relic_object = give_relic, relic_pool, relic_object   -- the dev test campaign («Тест BforW → Выдать реликвию»)
 
 -- deterministic pseudo-random number (no RNG call: the capture stays undoable)
 function roll_hash(str)
@@ -1245,7 +1254,15 @@ function bfw.on_capture()
     undoable()
     return
   end
-  wml.variables.bfw_relic_promise = nil
+  -- patch 0100 (bal2 Д4): a promised find (cartographer, ruins) waits for a fighter who can take it — a free slot or a
+  -- neighbour with one — before the promise and the scenario's find are spent (a full finder with nobody beside him
+  -- turned the paid guarantee into 1 glory); a regular find no longer erases a promise for a later battle
+  if promised and not bfw.slot_free(u) and not bfw.slot_heir(u, "bfw_has_relic") then
+    label(u, "отличий уже три: обещанную реликвию возьмёт другой боец", "#c0c0c0")
+    undoable()
+    return
+  end
+  if promised then wml.variables.bfw_relic_promise = nil end
   local r = bfw.relic_pick(pool, h, c.x1, c.y1)
   wml.variables.bfw_relic_scn = wesnoth.scenario.id
   -- «Отличия»: a full finder hands it to a neighbour with a free slot; with nobody, it stays in the pool as glory
@@ -1263,7 +1280,7 @@ function bfw.on_capture()
   bfw.glory(1)
   bfw.mark_gear(u)
   wesnoth.wml_actions.message { speaker = "narrator", image = popup_image(r.image, r.id), caption = "Реликвия — " .. r.name,
-    message = (promised and "Картограф не обманул: в этой деревне его ждала находка." or "В деревне нашлась старинная вещь.")
+    message = (promised and "Обещанная находка: в этой деревне отряд ждала реликвия." or "В деревне нашлась старинная вещь.")
       .. (finder and (" У нашедшего уже три отличия, и реликвия достаётся бойцу по имени " .. bfw_uname(u) .. ".") or "")
       .. "\n\n" .. bfw.pace_text(r.description) .. bfw.gear_tail() }
   hint_once("bfw_hint_relic", u)
@@ -1313,7 +1330,8 @@ function bfw.relic_pass(u0)
       if ok and h2 then np = " · пробуждение " .. h2 .. "/" .. need end
     end
     opts[#opts + 1] = { image = n.__cfg.image or "", label = esc(tostring(n.name) ~= "" and tostring(n.name) or n.type),
-      description = esc(bfw.class_name(n)) .. " · ур. " .. n.level .. " · отличия " .. bfw.slots_used(n) .. "/" .. bfw.SLOTS .. np }
+      description = esc(bfw.class_name(n)) .. " · ур. " .. n.level .. " · отличия " .. bfw.slots_used(n) .. "/" .. bfw.SLOTS .. np
+        .. (bfw.last_slot_note and esc(bfw.last_slot_note(n)) or "") }
   end
   opts[#opts + 1] = { label = "Отмена", description = "реликвия остаётся у бойца по имени " .. bfw_uname(u) }
   local i = gui.get_user_choice({ speaker = "narrator", image = r.image, caption = "Реликвия — " .. r.name,
@@ -1461,6 +1479,9 @@ function gold_cut(pct)
 end
 
 bfw._c1_sbuff, bfw._c1_add_xp = scenario_buff, add_xp   -- content C1: bfw._road (below, another scope)
+-- road events that pay out (or ask a price for something) in a later battle: not offered with no battle ahead (bal2 Д5)
+ROAD_LATER = { refugees = true, debt = true, bandits = true, orphan = true, fire = true, woundedfoe = true, patrol = true }
+bfw.ROAD_LATER = ROAD_LATER
 DECISIONS = {
   { id = "refugees", need_gold = 30, caption = "Беженцы у дороги",
     text = "У обочины сидят измождённые беженцы. Старейшина просит хоть немного золота на хлеб.",
@@ -1587,8 +1608,12 @@ function bfw.road_decision()
   local used = wml.variables.bfw_dec_used or ""
   local gold = wesnoth.sides[side].gold
   local pool = {}
+  -- bal2 Д5: no battle ahead -> no event whose payoff comes in a later battle
+  local last = bfw.no_battle_ahead()
   for _, d in ipairs(DECISIONS) do
-    if not used:find(d.id, 1, true) and gold >= (d.need_gold or 0) and (not d.ok or d.ok(side)) then pool[#pool + 1] = d end
+    if not used:find(d.id, 1, true) and gold >= (d.need_gold or 0) and (not d.ok or d.ok(side)) and not (last and ROAD_LATER[d.id]) then
+      pool[#pool + 1] = d
+    end
   end
   if #pool == 0 then
     wml.variables.bfw_dec_used = ""
@@ -2704,9 +2729,15 @@ local function heal_value(h)
   end
   return best
 end
+-- cured: only a real curer of neighbours (core «curing», the mastery «Противоядие»). Patch 0100: was ability_type=cures,
+-- which matches nothing (curing is [heals] poison=cured), so every [heals] neighbour was credited with the cure.
+local CURERS = "curing,bfw_m_antidote"
+bfw.CURERS = CURERS
 function bfw.heal_owner(a, cured)
   local best, bv, bu
-  for _, h in ipairs(wesnoth.units.find_on_map { side = a.side, ability_type = cured and "cures" or "heals", T.filter_adjacent { id = a.id } }) do
+  local f = { side = a.side, T.filter_adjacent { id = a.id } }
+  if cured then f.ability = CURERS else f.ability_type = "heals" end
+  for _, h in ipairs(wesnoth.units.find_on_map(f)) do
     if h.id ~= a.id then
       local v = cured and 1 or heal_value(h)
       local hc = h.__cfg
@@ -2788,7 +2819,7 @@ NODES = {
   { id = "paths", short = "1-й ход: без зоны контроля врага", branch = "Хитрость", tier = 2, cost = 7, name = "Тайные тропы",
     text = "В первый ход каждого боя ваши бойцы не задерживаются в зоне контроля врагов." },
   { id = "defectors", short = "на 2-м ходу враг перебегает к вам", branch = "Хитрость", tier = 3, cost = 10, name = "Перебежчики",
-    text = "На втором ходу каждого боя один простой вражеский боец 1-го уровня переходит на вашу сторону (после боя уходит своей дорогой)." },
+    text = "В начале вашего второго хода в каждом бою на вашу сторону может перейти один видимый вражеский новобранец 1-го уровня (обычный боец из найма врага, не лидер и не сюжетный герой). Если такого на виду нет, никто не перейдёт. После боя перебежчик уходит своей дорогой." },
   -- Дух
   { id = "laststand", short = "+20% урона, когда ≤30% здоровья", branch = "Дух", tier = 1, cost = 4, name = "Последний рубеж",
     text = "Бойцы, у которых осталось не больше 30% здоровья, наносят на 20% больше урона. Не складывается с «Добить раненого», натиском, отвагой и местью: действует самый сильный бонус." },
@@ -2814,7 +2845,7 @@ function bfw.node_late(id)
   local t = LATE_NODES[id]
   if not t or no_battle() then return nil end
   if wesnoth.current.turn < t then return nil end
-  return bfw.is_last_battle() and "last" or "next"
+  return bfw.no_battle_ahead() and "last" or "next"
 end
 function bfw.node_late_text(id)
   local l = bfw.node_late(id)
@@ -3229,16 +3260,17 @@ local PERS = {
     grief = { "Вороны предупреждали...", "Дурной знак. Очень дурной." },
     levelup = { "Звёзды благоволят мне!" } },
   { id = "cheerful", name = "весельчак", fname = "весельчак",
-    description = "Подбадривает товарищей: соседние союзники восстанавливают 2 здоровья в начале хода, и яд на них не действует, пока он рядом.",
+    description = "Подбадривает товарищей: соседние союзники восстанавливают 2 здоровья в начале хода (лечение от разных лекарей не складывается).",
     effects = { T.effect { apply_to = "new_ability", T.abilities { T.heals { id = "bfw_p_cheer", name = "ободрение",
       female_name = "ободрение", description = "Соседние союзники восстанавливают 2 здоровья в начале хода.",
-      value = 2, max_value = 2, affect_allies = true, affect_self = false, T.affect_adjacent {} } } } },
+      value = 2, affect_allies = true, affect_self = false, T.affect_adjacent {} } } } },
     kill = { "Ха! Даже не вспотел!", "Вот это потеха!" },
     grief = { "Не время шутить... Прощай, друг." },
     levelup = { "Праздник! Я угощаю!" } },
 }
 PERS_BY_ID = {}
 for _, p in ipairs(PERS) do PERS_BY_ID[p.id] = p end
+bfw.PERS_BY_ID = PERS_BY_ID   -- tests (bal2_tests.cfg)
 
 local function say(u, list, force)
   if not list or #list == 0 or not u.x or u.x < 1 then return end
@@ -3415,7 +3447,10 @@ local AWAKE = {
     { T.effect { apply_to = "movement", increase = 2 } } },
   bfw_relic_bone = { "Соседние враги наносят на 15% меньше урона.",
     { T.effect { apply_to = "new_ability", T.abilities { T.damage { id = "bfw_fear", name = "устрашение", female_name = "устрашение",
-        description = "Соседние враги наносят на 15% меньше урона.", multiply = 0.85,
+        description = "Соседние враги наносят на 15% меньше урона.", multiply = 0.9,
+        affect_self = false, affect_allies = false, affect_enemies = true, T.affect_adjacent {} },
+      -- bal2 Д8: the strong part (×0.85 / 0.9 on top of the group's 0.9; see bfw.bal2_fix)
+      T.damage { id = "bfw_fear_x", multiply = 0.85, divide = 0.9,
         affect_self = false, affect_allies = false, affect_enemies = true, T.affect_adjacent {} } } } } },
   bfw_relic_dusk = { "Ночью носитель невидим для врагов и бьёт на 10% сильнее.",
     { T.effect { apply_to = "new_ability", T.abilities { T.hides { id = "bfw_relic_dusk", name = "сумерки", female_name = "сумерки",
@@ -3441,7 +3476,7 @@ local AWAKE = {
         name = "освещение", female_name = "освещение", affect_self = true,
         description = "Боец освещает всё вокруг: соседние бойцы сражаются как при более светлом времени суток." } } },
       T.effect { apply_to = "new_ability", T.abilities { T.heals { id = "bfw_relic_torch_heal", name = "тепло огня", female_name = "тепло огня",
-        description = "Соседние союзники восстанавливают 4 здоровья в начале хода.", value = 4, max_value = 4,
+        description = "Соседние союзники восстанавливают 4 здоровья в начале хода.", value = 4,
         affect_allies = true, affect_self = false, T.affect_adjacent {} } } } } },
 }
 
@@ -3747,7 +3782,8 @@ function bfw.medal(u0)
     for _, x in ipairs(cands) do
       local ut = wesnoth.unit_types[x.type]
       opts[#opts + 1] = { image = x.__cfg.image or "", label = esc(uname(x)),
-        description = esc(bfw.class_name(x)) .. " · ур. " .. x.level .. " · отличия " .. bfw.slots_used(x) .. "/" .. bfw.SLOTS }
+        description = esc(bfw.class_name(x)) .. " · ур. " .. x.level .. " · отличия " .. bfw.slots_used(x) .. "/" .. bfw.SLOTS
+          .. (bfw.last_slot_note and esc(bfw.last_slot_note(x)) or "") }
     end
     opts[#opts + 1] = { label = "Отмена" }
     local i = gui.get_user_choice({ speaker = "narrator", image = bfw.gui and bfw.gui.icon("medal") or "icons/ankh_necklace.png",
@@ -3762,7 +3798,7 @@ function bfw.medal(u0)
   local b = MEDALS[(h // 7 + 1) % #MEDALS + 1]
   if a == b then b = MEDALS[(h % #MEDALS + 1) % #MEDALS + 1] end
   local j = gui.get_user_choice({ speaker = "narrator", image = u.portrait or u.__cfg.image or "icons/ankh_necklace.png",
-    caption = "Орден — " .. bfw_uname(u), message = "Какой орден вручить (5 славы)?" },
+    caption = "Орден — " .. bfw_uname(u), message = "Какой орден вручить (5 славы)?" .. (bfw.last_slot_note and esc(bfw.last_slot_note(u, true)) or "") },
     { { image = medal_icon(a), label = a.name, description = a.text },
       { image = medal_icon(b), label = b.name, description = b.text }, { label = "Отмена" } })
   local m = (j == 1 and a) or (j == 2 and b) or nil
@@ -3911,7 +3947,7 @@ local ENEMY_COUNCIL = {
       affect_self = false, affect_allies = true, T.affect_adjacent {} } } } } },
   { id = "heal", name = "полевой лекарь", text = "соседние союзники восстанавливают 4 здоровья в начале хода",
     effects = { T.effect { apply_to = "new_ability", T.abilities { T.heals { id = "bfw_ec_heal", name = "полевой лекарь",
-      female_name = "полевой лекарь", description = "Соседние союзники восстанавливают 4 здоровья в начале хода.", value = 4, max_value = 4,
+      female_name = "полевой лекарь", description = "Соседние союзники восстанавливают 4 здоровья в начале хода.", value = 4,
       affect_self = false, affect_allies = true, T.affect_adjacent {} } } } } },
   { id = "wall", name = "укреплённый лагерь", text = "союзники рядом с ним в замке или на донжоне: +10% к сопротивлениям (не выше 60%)",
     effects = { T.effect { apply_to = "new_ability", T.abilities { T.resistance { id = "bfw_ec_wall", name = "укреплённый лагерь",
@@ -5825,6 +5861,80 @@ local function refresh_gear(u)
   end
 end
 
+-- patch 0100 (bal2), old saves: objects / traits whose stored abilities changed are re-applied once (their stored cfg as
+-- it is, with only these abilities rewritten; bfw_bal2_v per unit, at the next prestart):
+-- Д1: the engine heals by the strongest [heals] value of the adjacent group but clamps it to the SMALLEST max_value in
+--     that group, so a +2 aura with max_value=2 next to a druid cut her +8 to +2. The +2/+4 auras of the mod lost their
+--     max_value («весельчак» also gets the corrected text).
+-- Д8: one id bfw_fear for every intimidation, and for multiply the engine keeps the LARGEST factor, so a 0.9 aura beat
+--     an awakened 0.85 one. A strong one is now bfw_fear 0.9 + bfw_fear_x (multiply 0.85 and divide 0.9 = ×0.944):
+--     0.9 from any holder, 0.85 as soon as one strong holder is adjacent (two strong ones: still 0.85).
+local HEAL_FIX = { bfw_p_cheer = true, bfw_ls_bandage = true, bfw_medal_mercy = true, bfw_relic_torch_heal = true, bfw_ec_heal = true }
+bfw.HEAL_FIX = HEAL_FIX
+local BAL2_V = 1
+local function bal2_abilities(ab)   -- rewrite one [abilities] in place; true if changed
+  local changed, i = false, 1
+  while i <= #ab do
+    local tag, c = ab[i][1], ab[i][2]
+    if tag == "heals" and HEAL_FIX[c.id] and c.max_value ~= nil then
+      c.max_value = nil
+      changed = true
+    elseif tag == "damage" and c.id == "bfw_fear" and math.abs((tonumber(c.multiply) or 0) - 0.85) < 0.001 then
+      c.multiply = 0.9
+      local x = {}
+      for k, val in pairs(c) do x[k] = val end
+      x.id, x.name, x.female_name, x.description = "bfw_fear_x", nil, nil, nil
+      x.unique_id = c.unique_id and (c.unique_id .. "_x") or nil
+      x.multiply, x.divide = 0.85, 0.9
+      table.insert(ab, i + 1, { "damage", x })
+      i = i + 1
+      changed = true
+    end
+    i = i + 1
+  end
+  return changed
+end
+function bfw.bal2_fix(u)
+  local v = u.variables
+  if (tonumber(v.bfw_bal2_v) or 0) >= BAL2_V then return false end
+  v.bfw_bal2_v = BAL2_V
+  local mods = wml.get_child(u.__cfg, "modifications")
+  if not mods then return false end
+  local redo, order = {}, {}
+  for i = 1, #mods do
+    local kind, m = mods[i][1], mods[i][2]
+    local hit = false
+    for j = 1, #m do
+      local e = m[j]
+      if e[1] == "effect" and e[2].apply_to == "new_ability" then
+        for k = 1, #e[2] do
+          if e[2][k][1] == "abilities" and bal2_abilities(e[2][k][2]) then hit = true end
+        end
+      end
+    end
+    if hit and m.id then
+      if kind == "trait" and m.id == "bfw_pers_cheerful" and PERS_BY_ID.cheerful then m.description = PERS_BY_ID.cheerful.description end
+      local key = kind .. "|" .. m.id
+      if not redo[key] then redo[key] = { kind = kind, id = m.id, list = {} } order[#order + 1] = key end
+      table.insert(redo[key].list, m)
+    end
+  end
+  if #order == 0 then return false end
+  local moves, hp = u.moves, u.hitpoints
+  for _, key in ipairs(order) do
+    local r = redo[key]
+    -- every modification of this id and kind is put back (unchanged ones too: remove_modifications takes them all)
+    local all = {}
+    for i = 1, #mods do if mods[i][1] == r.kind and mods[i][2].id == r.id then all[#all + 1] = mods[i][2] end end
+    wesnoth.units.remove_modifications(u, { id = r.id }, r.kind)
+    for _, m in ipairs(all) do wesnoth.units.add_modification(u, r.kind, m) end
+  end
+  u.moves = math.min(moves, u.max_moves)
+  u.hitpoints = math.max(1, math.min(hp, u.max_hitpoints))
+  rescap(u)
+  return true
+end
+
 local _pm20 = bfw.prestart_marks
 function bfw.prestart_marks()
   _pm20()
@@ -5832,6 +5942,7 @@ function bfw.prestart_marks()
     for _, u in ipairs(side1_units()) do
       refresh_scar(u)
       refresh_gear(u)
+      bfw.bal2_fix(u)
     end
   end
 end

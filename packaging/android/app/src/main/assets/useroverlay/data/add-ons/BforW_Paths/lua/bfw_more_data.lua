@@ -363,8 +363,11 @@ BFW_MORE.trophies = {
         description = "Соседние враги-орки и гоблины наносят на 10% меньше урона. Не складывается с устрашением и другими такими же способностями: действует самая сильная.",
         affect_self = false, affect_allies = false, affect_enemies = true, T.affect_adjacent { T.filter { race = "orc,goblin" } } }) },
     awake = { "Знак узнал своих: соседние враги-орки и гоблины наносят на 15% меньше урона.",
-      { ab("damage", { id = "bfw_fear", unique_id = "bfw_trophy_hordetoken", name = "знак вождя", female_name = "знак вождя", multiply = 0.85,
+      { ab("damage", { id = "bfw_fear", unique_id = "bfw_trophy_hordetoken", name = "знак вождя", female_name = "знак вождя", multiply = 0.9,
           description = "Соседние враги-орки и гоблины наносят на 15% меньше урона. Не складывается с устрашением и другими такими же способностями: действует самая сильная.",
+          affect_self = false, affect_allies = false, affect_enemies = true, T.affect_adjacent { T.filter { race = "orc,goblin" } } }),
+        -- bal2 Д8: the strong part (×0.85 / 0.9 on top of the group's 0.9; see bfw.bal2_fix in bfw.lua)
+        ab("damage", { id = "bfw_fear_x", unique_id = "bfw_trophy_hordetoken_x", multiply = 0.85, divide = 0.9,
           affect_self = false, affect_allies = false, affect_enemies = true, T.affect_adjacent { T.filter { race = "orc,goblin" } } }) } } },
   -- dead
   { id = "bfw_trophy_lichring", fam = "dead", name = "Перстень некроманта", g = "m", icon = "trophy_lichring", image = "items/ring-white.png",
@@ -377,8 +380,11 @@ BFW_MORE.trophies = {
         description = "Соседние враги-нежить наносят на 10% меньше урона. Не складывается с устрашением и другими такими же способностями: действует самая сильная.",
         affect_self = false, affect_allies = false, affect_enemies = true, T.affect_adjacent { T.filter { race = "undead" } } }) },
     awake = { "Оберег узнал своих: соседние враги-нежить наносят на 15% меньше урона.",
-      { ab("damage", { id = "bfw_fear", unique_id = "bfw_trophy_bonecharm", name = "костяной оберег", female_name = "костяной оберег", multiply = 0.85,
+      { ab("damage", { id = "bfw_fear", unique_id = "bfw_trophy_bonecharm", name = "костяной оберег", female_name = "костяной оберег", multiply = 0.9,
           description = "Соседние враги-нежить наносят на 15% меньше урона. Не складывается с устрашением и другими такими же способностями: действует самая сильная.",
+          affect_self = false, affect_allies = false, affect_enemies = true, T.affect_adjacent { T.filter { race = "undead" } } }),
+        -- bal2 Д8: the strong part (×0.85 / 0.9 on top of the group's 0.9; see bfw.bal2_fix in bfw.lua)
+        ab("damage", { id = "bfw_fear_x", unique_id = "bfw_trophy_bonecharm_x", multiply = 0.85, divide = 0.9,
           affect_self = false, affect_allies = false, affect_enemies = true, T.affect_adjacent { T.filter { race = "undead" } } }) } } },
   { id = "bfw_trophy_deathmask", fam = "dead", name = "Погребальная маска", g = "f", icon = "trophy_deathmask", image = "items/bones.png",
     description = "Маска с лица древнего мертвеца: ни яд, ни замедление на носителя не действуют.",
@@ -483,7 +489,7 @@ BFW_MORE.medals = {
       description = "В деревне и в замке боец защищается на 10% лучше (не выше 70%).", T.filter_base_value { less_than = 70 },
       T.filter { T.filter_location { terrain = "C*,K*,*^V*" } } }) } },
   { id = "bfw_medal_mercy", name = "Орден милосердия", text = "Соседние союзники восстанавливают 2 здоровья в начале хода (лечение от разных лекарей не складывается).",
-    effects = { ab("heals", { id = "bfw_medal_mercy", name = "орден милосердия", female_name = "орден милосердия", value = 2, max_value = 2,
+    effects = { ab("heals", { id = "bfw_medal_mercy", name = "орден милосердия", female_name = "орден милосердия", value = 2,
       description = "Соседние союзники восстанавливают 2 здоровья в начале хода.", affect_allies = true, affect_self = false, T.affect_adjacent {} }) } },
   { id = "bfw_medal_night", name = "Орден полуночи", text = "Ночью +10% к урону (не складывается с другими бонусами доблести).",
     effects = { sp("damage", { id = "bfw_honor", unique_id = "bfw_medal_night", name = "полночь",
@@ -510,6 +516,17 @@ local function fighters(side)   -- the army on the map: no leader, no helper, no
     if not u.canrecruit and not u.variables.bfw_temp and not u.status.petrified and #u.attacks > 0 then out[#out + 1] = u end
   end
   table.sort(out, function(a, b) return a.id < b.id end)
+  return out
+end
+-- bal2 Д6 (patch 0100): the road event comes at turn 1 before the player's turn, so the army on the map is only what the
+-- scenario placed (the recalled army comes later). Events that charge gold for (or act only on) the fighters on the
+-- map are offered only when there is one (fighters() is NOT widened to the recall list: rewards and wounds would grow).
+local function has_fighters(side) return #fighters(side) > 0 end
+local function witch_cands(side)   -- a dormant gift and a free «Отличия» slot: someone the spell can really wake
+  local out = {}
+  for _, u in ipairs(fighters(side)) do
+    if u.variables.bfw_gift == "dormant" and (not bfw.slot_free or bfw.slot_free(u)) then out[#out + 1] = u end
+  end
   return out
 end
 local function share(terrain)   -- part of the map (0..1) with this terrain
@@ -564,6 +581,7 @@ BFW_MORE.decisions = {
       RD().narr("Сирота подрос", RD().uname(u) .. " просит дать ему копьё. Он ждёт в резерве.")
     end },
   { id = "well", need_gold = 20, caption = "Отравленный колодец",
+    ok = has_fighters,
     text = "Колодец в деревне пахнет тиной, на воде — радужная плёнка. Другой воды поблизости нет.",
     options = { "Очистить колодец: 20 золотых на уголь и известь", "Пить как есть: может, и обойдётся",
       "Идти дальше без воды: все начнут бой с −10% здоровья" },
@@ -647,6 +665,7 @@ BFW_MORE.decisions = {
       elseif i == 2 then gold(side, 40) RD().glory(-2) end
     end },
   { id = "ruins", caption = "Древние руины",
+    ok = has_fighters,
     text = "Среди холмов — руины старой крепости. Ворота завалены, но в стене есть пролом.",
     options = { "Обыскать руины: может, там что-то есть, а может — кто-то", "Не тратить время" },
     apply = function(side, i)
@@ -669,12 +688,16 @@ BFW_MORE.decisions = {
       end
     end },
   { id = "herbwife", need_gold = 25, caption = "Травница",
+    ok = has_fighters,
     text = "В лесной избушке живёт травница. Мази у неё пахнут мёдом и полынью, а говорит она без умолку.",
     options = { "Купить мази: 25 золотых — все бойцы в строю восстановят 8 здоровья", "Поговорить о травах: лекари армии получат по 6 опыта", "Не надо" },
     apply = function(side, i)
       if i == 1 then
+        local hurt = {}
+        for _, u in ipairs(fighters(side)) do if u.hitpoints < u.max_hitpoints then hurt[#hurt + 1] = u end end
+        if #hurt == 0 then RD().narr("Травница", "Раненых в строю нет. Травница денег не взяла и пожелала удачи.") return end
         gold(side, -25)
-        for _, u in ipairs(fighters(side)) do u.hitpoints = math.min(u.max_hitpoints, u.hitpoints + 8) end
+        for _, u in ipairs(hurt) do u.hitpoints = math.min(u.max_hitpoints, u.hitpoints + 8) end
       elseif i == 2 then
         local hs = {}
         for _, u in ipairs(wesnoth.units.find_on_map { side = side, ability_type = "heals" }) do if not u.canrecruit then hs[#hs + 1] = u end end
@@ -697,7 +720,7 @@ BFW_MORE.decisions = {
       end
     end },
   { id = "feast", need_gold = 20, caption = "Праздник урожая",
-    ok = function() return RD().battle_no() >= 3 end,
+    ok = function(side) return RD().battle_no() >= 3 and has_fighters(side) end,
     text = "Деревня празднует урожай. Старейшина зовёт армию к столу — если армия поставит вино.",
     options = { "Отпраздновать: 20 золотых — все бойцы получат по 2 опыта, кто-то, может, подружится", "Никакого вина до победы" },
     apply = function(side, i)
@@ -715,7 +738,7 @@ BFW_MORE.decisions = {
     end },
   { id = "woundedfoe", need_gold = 10, caption = "Раненый враг",
     text = "У обочины лежит раненый вражеский солдат. Он не просит пощады — просто смотрит.",
-    options = { "Перевязать и отпустить: добро иногда возвращается (через бой)", "Взять в плен: 10 золотых на охрану, зато в следующем бою у врага станет на 10% меньше золота",
+    options = { "Перевязать и отпустить: добро иногда возвращается (через бой)", "Взять в плен: 10 золотых на охрану, зато в следующем бою у врага станет на 10% меньше золота (с «Ложным лагерем» не складывается: тогда деньги вернутся)",
       "Оставить как есть" },
     apply = function(side, i)
       if i == 1 then wml.variables.bfw_pend_foe = (RD().battle_no() + 2) .. ":free"
@@ -726,7 +749,13 @@ BFW_MORE.decisions = {
       local n, how = tostring(s or ""):match("^(%d+):(%a+)$")
       if not n or RD().battle_no() < tonumber(n) then return end
       wml.variables.bfw_pend_foe = nil
-      if how == "jail" then RD().gold_cut(10) RD().narr("Пленный", "Пленный рассказал о вражеских обозах: у врага меньше золота.")
+      if how == "jail" then
+        -- bal2 Д7: the cuts do not stack (the larger one, at most 20%); with «Ложный лагерь» (15%) the prisoner adds
+        -- nothing, so the text says so and the 10 gold for the guard come back (as the scout's «Ничего нового»)
+        if RD().gold_cut(10) == 0 then
+          gold(side, 10)
+          RD().narr("Пленный", "Пленный рассказал о вражеских обозах, но ложный лагерь уже спутал врагу расчёты. Деньги на охрану вернулись в казну (+10 золотых).")
+        else RD().narr("Пленный", "Пленный рассказал о вражеских обозах: у врага меньше золота.") end
       elseif mathx.random(1, 2) == 1 then
         RD().add_xp(wesnoth.units.find_on_recall { side = side }, 4)
         RD().narr("Добро возвращается", "Отпущенный когда-то солдат передал записку о повадках своих командиров. Бойцы в резерве получают по 4 опыта.")
@@ -807,15 +836,15 @@ BFW_MORE.decisions = {
       RD().narr("Благодарность гарнизона", "Командир дозора прислал 15 золотых.")
     end },
   { id = "witch", need_gold = 30, caption = "Болотная ведьма",
-    ok = function() return share("S*^*,*^Vhs") > 0 or share("W*^*") >= 0.12 end,
+    ok = function(side) return (share("S*^*,*^Vhs") > 0 or share("W*^*") >= 0.12) and #witch_cands(side) > 0 end,
     text = "На кочке посреди болота сидит старуха и смотрит прямо на вас. «Кто-то из твоих спит наяву, — говорит она. — Разбудить?»",
     options = { "Попросить заговор: 30 золотых — у кого-то в армии, может быть, проснётся дар", "Прогнать её: она проклянёт — или не проклянёт" },
     apply = function(side, i)
       if i == 1 then
+        local cands = witch_cands(side)
+        if #cands == 0 then RD().narr("Болотная ведьма", "«Спящих у тебя нет», — сказала ведьма и денег не взяла.") return end
         gold(side, -30)
-        local cands = {}
-        for _, u in ipairs(fighters(side)) do if u.variables.bfw_gift == "dormant" then cands[#cands + 1] = u end end
-        local u = cands[1] and cands[mathx.random(1, #cands)]
+        local u = cands[mathx.random(1, #cands)]
         if not (u and RD().gift_awaken(u, "witch")) then
           local f = fighters(side)
           local x = f[1] and f[mathx.random(1, #f)]

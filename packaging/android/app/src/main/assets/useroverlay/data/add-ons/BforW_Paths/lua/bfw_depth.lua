@@ -735,7 +735,7 @@ local LESSONS = {
     can = function(u, ids) return true end,
     effects = { ab("heals", { id = "bfw_ls_bandage", name = "перевязка", female_name = "перевязка",
       description = "Соседние союзники восстанавливают 2 здоровья в начале хода.",
-      value = 2, max_value = 2, affect_allies = true, affect_self = false, T.affect_adjacent {} }) } },
+      value = 2, affect_allies = true, affect_self = false, T.affect_adjacent {} }) } },
   { id = "aim", name = "твёрдая рука",
     desc = "В нападении дальние атаки бойца попадают не реже чем в 50% случаев.",
     teach = function(n, ids) return innate_special(n, "ranged", "marksman") end,
@@ -846,6 +846,25 @@ function bfw.lesson_progress(u)
   return out, LESSON_NEED
 end
 
+-- bal2 (04 §3): giving a fighter his LAST free «Отличие» (medal, relic pass) closes «Выучка»: a lesson he is still
+-- watching can then never be learned (no new lesson without a free slot). Short note for the choice lists ("" = none):
+-- the lesson with the most points, as the «Боец» card sorts them.
+function bfw.last_slot_lesson(u)
+  if not u or not u.valid or u.variables.bfw_skill2 or not bfw.slots_used then return nil end
+  if bfw.slots_used(u) ~= bfw.SLOTS - 1 then return nil end
+  local lp = bfw.lesson_progress(u)
+  return lp[1]
+end
+function bfw.last_slot_note(u, long)
+  local l = bfw.last_slot_lesson(u)
+  if not l then return "" end
+  if long then
+    return "\n\nЭто последнее свободное отличие бойца: приём «" .. l.name .. "» (" .. l.p .. "/" .. l.need
+      .. ") он уже не сможет перенять — для выучки нужно свободное отличие."
+  end
+  return " · последнее отличие: приём «" .. l.name .. "» не поместится"
+end
+
 local function learn(u, l, old)
   local v = u.variables
   if old then
@@ -916,11 +935,18 @@ end
 -- hooks (wrapping bfw.lua's global entry points)
 -- ===================================================================
 local LAST = {}
+-- patch 0100 (bal2 Д3): the engine fires «attack end» BEFORE the slain unit's «die» and removal, so at attack end the
+-- target is still on the map (0 HP) and «killed» was always false: «бывший переписчик» / «боец ям» never opened from a
+-- kill. The fight is recorded at attack end (KILL_PEND: killer, target, the killer's weapon) and the kill is confirmed in
+-- the target's «die» (bfw.on_any_death: same target and killer ids); a target saved in «last breath» never dies, so it
+-- does not count. Cleared at the next attack.
+local KILL_PEND
 
 local _attack = bfw.on_attack
 function bfw.on_attack()
   if _attack then _attack() end
   LAST = {}
+  KILL_PEND = nil
   safe(function()
     local a, d = cur_unit(1), cur_unit(2)
     LAST = {
@@ -954,13 +980,20 @@ function bfw.on_attack_end()
     local d = L.d_id and wesnoth.units.find_on_map { id = L.d_id }[1]
     if a and a.side ~= L.a_side then a = nil end
     if d and d.side ~= L.d_side then d = nil end
+    -- a target still on the map with 0 HP is about to die: confirmed by its «die» (KILL_PEND); one already gone counts
+    local d_down = d and d.hitpoints <= 0
+    local a_down = a and a.hitpoints <= 0
     if a then
-      fight_after(a, { role = "offense", pre = L.a_hp or a.hitpoints, hit = a.hitpoints < (L.a_hp or 0),
-        opp_race = L.d_race, opp_lvl = L.d_lvl, opp_lead = L.d_lead, killed = L.d_id ~= nil and not d, myw = wa, oppw = wd }, L.a_scar)
+      local x = { role = "offense", pre = L.a_hp or a.hitpoints, hit = a.hitpoints < (L.a_hp or 0),
+        opp_race = L.d_race, opp_lvl = L.d_lvl, opp_lead = L.d_lead, killed = L.d_id ~= nil and not d, myw = wa, oppw = wd }
+      fight_after(a, x, L.a_scar)
+      if d_down and not a_down then KILL_PEND = { killer = a.id, target = d.id, x = x } end
     end
     if d then
-      fight_after(d, { role = "defense", pre = L.d_hp or d.hitpoints, hit = d.hitpoints < (L.d_hp or 0),
-        opp_race = L.a_race, opp_lvl = L.a_lvl, opp_lead = L.a_lead, killed = not a, myw = wd, oppw = wa }, L.d_scar)
+      local x = { role = "defense", pre = L.d_hp or d.hitpoints, hit = d.hitpoints < (L.d_hp or 0),
+        opp_race = L.a_race, opp_lvl = L.a_lvl, opp_lead = L.a_lead, killed = L.a_id ~= nil and not a, myw = wd, oppw = wa }
+      fight_after(d, x, L.d_scar)
+      if a_down and not d_down then KILL_PEND = { killer = d.id, target = a.id, x = x } end
     end
   end)
 end
@@ -970,6 +1003,16 @@ function bfw.on_any_death(dead, k)
   if _any_death then _any_death(dead, k) end
   safe(function()
     if not dead or not player_side(1) then return end
+    local p = KILL_PEND
+    if p and dead.id == p.target then
+      KILL_PEND = nil
+      if k and k.valid and k.id == p.killer then
+        local x = {}
+        for key, val in pairs(p.x) do x[key] = val end
+        x.killed = true
+        bg_check(k, "fight", x)
+      end
+    end
     if k and k.valid and k.side == 1 and dead.variables.bfw_champion then gift_awaken(k, "champion") end
     if dead.side == 1 and dead.valid == "map" and not outsider(dead) then
       for _, n in ipairs(wesnoth.units.find_on_map { side = 1, T.filter_adjacent { id = dead.id } }) do
