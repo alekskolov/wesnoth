@@ -245,7 +245,7 @@ function bfw.hb_kill(k, dead)
   if dead.race == "mechanical" or dead.level == 0 or #dead.attacks == 0 or charmed(dead) then return end
   if dead.canrecruit then inc(k, "bfw_hb_leaders") end
   if D.mounted[dead.type] then inc(k, "bfw_hb_mounted") end
-  if dead.level > k.level then inc(k, "bfw_hb_bigkills") end
+  if bfw.base_level(dead) > bfw.base_level(k) then inc(k, "bfw_hb_bigkills") end   -- Д1: type levels (items raise u.level)
   local lb = lawful_bonus(k.x, k.y)
   if lb < 0 then inc(k, "bfw_hb_nightk") elseif lb > 0 then inc(k, "bfw_hb_dayk") end
   if flier(dead) then inc(k, "bfw_hb_fliers") end

@@ -381,10 +381,11 @@ function bfw.hq_preshow(dialog, ctx, D, tabs, res)
     local st = ({ taken = "Доктрина уже принята.", ok = "Можно принять сейчас.", poor = "Пока не хватает славы (есть " .. D.glory .. ").",
       closed = n.branch == "Общая" and "Откроется после двух доктрин 2-го уровня из разных ветвей." or "Откроется после предыдущей доктрины этой ветви." })[n.state]
     settext("c", "<b>" .. esc(n.name) .. "</b>\n" .. G.col("note", esc(n.branch) .. (n.branch ~= "Общая" and (", " .. n.tier .. "-й уровень") or ", вершина")),
-      mk(n.text) .. "\n\n" .. G.col(n.state == "ok" and "up" or "note", st))
+      mk(n.text) .. "\n\n" .. G.col(n.state == "ok" and "up" or "note", st)
+      .. (n.late and ("\n" .. G.col("gold", esc(n.late))) or ""))   -- balance Д11: a start-of-battle doctrine bought too late
     local can = n.state == "ok" and D.council.can_act
     dialog.c_buy.visible = can and "visible" or "hidden"
-    if can then dialog.c_buy.label = "Принять за " .. n.cost .. " славы" end
+    if can then dialog.c_buy.label = "Принять за " .. n.cost .. " славы" end   -- the «со следующего боя» note is the card line above (a longer label could widen the window)
   end
   for _, n in ipairs(D.council.nodes) do G.on(ctx, "node_" .. n.id, function() show_node(n) end) end
   dialog.c_buy.visible = "hidden"

@@ -265,7 +265,7 @@ end
 -- free forms for u: list of form slugs, or nil + reason ("full" = both forms of the path are taken)
 function bfw.asc_forms(u)
   if not u or not player_side(u.side) then return nil, "side" end
-  if u.level ~= 3 or #u.advances_to > 0 then return nil, "level" end
+  if bfw.base_level(u) ~= 3 or #u.advances_to > 0 then return nil, "level" end   -- Д1: type level, not item-raised u.level
   local grp = D.src[u.type]
   if not grp then return nil, "type" end
   if u.canrecruit then return nil, "leader" end
@@ -353,7 +353,7 @@ local function type_option(u, slug)
     description = "Вознесение: " .. form_name(u, slug) .. ", ур. 4. " .. upkeep_text(u) .. "\n" .. stats
       .. "\n" .. (abil and (abil .. ". ") or "") .. "Предание: «" .. f.sig .. "»."
       .. "\nСразу: «" .. BRANCH_NAME[bfw.asc_branch(u)] .. "».",
-    T.filter { level = 3 } }
+    T.filter { type = u.type } }   -- Д1 (was level=3: a level-raising item hid the option)
 end
 
 -- r10: the mantle is lighter than the type change (the hero keeps the whole L3 tree): +8 HP, +10% damage and ONE
@@ -376,7 +376,7 @@ local function mantle_option(u, slug)
     image = (f.image and f.image ~= "") and f.image or "icons/amla-default.png",
     description = "Мантия легенды: " .. form_name(u, slug) .. ". Тип и уровень остаются.\n+8 ЗД, +10% к урону всех атак"
       .. (name and (";\nспособность: " .. name) or "") .. ".",   -- short lines (see type_option)
-    T.filter { level = 3 },
+    T.filter { type = u.type },   -- Д1 (was level=3)
     T.effect { apply_to = "hitpoints", increase_total = 8 },
     T.effect { apply_to = "attack", increase_damage = "10%" } }
   -- the «живая легенда» marker (uniqueness note, glory) comes along; it is no combat ability

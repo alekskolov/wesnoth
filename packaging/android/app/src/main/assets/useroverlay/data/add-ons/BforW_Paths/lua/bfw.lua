@@ -745,6 +745,11 @@ function bfw.on_die()
     local d = wesnoth.units.get(c.x1, c.y1)
     local kk = c.x2 and wesnoth.units.get(c.x2, c.y2)
     if kk and d and kk.id == d.id then kk = nil end
+    -- balance Д5: an enemy fighter's death makes this a fought battle even without an attack event (spells, the
+    -- leader killed by magic on turn 1); walls and other harmless objects do not count
+    if d and wesnoth.sides.is_enemy(1, d.side) and d.race ~= "mechanical" and d.level > 0 and #d.attacks > 0 then
+      wml.variables.bfw_scn_fought = true
+    end
     if d then bfw.on_any_death(d, kk) end
   end
   if not (c.x1 and c.x2) then return end
@@ -2796,6 +2801,23 @@ NODES = {
     text = "Открывается после двух доктрин второго уровня из разных ветвей. Лидер вдохновляет соседей: союзники рядом с ним восстанавливают 4 здоровья в начале хода." },
 }
 
+-- balance Д11: doctrines that act once at the start of a battle (turn 1: Лазутчики, Тайные тропы, Ложный лагерь;
+-- side 1 turn 2: Перебежчики). Bought after that moment they act from the next battle on; in the campaign's last
+-- battle never. nil = acts in this battle (or no battle here), "next" | "last"
+local LATE_NODES = { scouts = 1, paths = 1, falsecamp = 1, defectors = 2 }
+function bfw.node_late(id)
+  local t = LATE_NODES[id]
+  if not t or no_battle() then return nil end
+  if wesnoth.current.turn < t then return nil end
+  return bfw.is_last_battle() and "last" or "next"
+end
+function bfw.node_late_text(id)
+  local l = bfw.node_late(id)
+  if l == "next" then return "Вступит со следующего боя: в этом бою её момент уже прошёл." end
+  if l == "last" then return "Это последний бой похода: доктрина срабатывает в начале боя и в этом походе уже не подействует." end
+  return nil
+end
+
 local function node_open(n)
   if has_node(n.id) then return false end
   if n.needs then
@@ -2967,7 +2989,8 @@ function bfw.council_view()
   for _, n in ipairs(NODES) do
     local st = has_node(n.id) and "taken" or (node_open(n) and (glory >= n.cost and "ok" or "poor") or "closed")
     out.nodes[#out.nodes + 1] = { id = n.id, name = n.name, branch = n.branch, tier = n.tier, cost = n.cost, text = n.text,
-      short = n.short, state = st }
+      short = n.short, state = st, late = st ~= "taken" and bfw.node_late_text(n.id) or nil,
+      late_last = st ~= "taken" and bfw.node_late(n.id) == "last" or nil }
   end
   return out
 end
@@ -2982,7 +3005,7 @@ function bfw.council_buy(id)
       wml.variables.bfw_council = (wml.variables.bfw_council or ",") .. n.id .. ","
       bfw.apply_army_all()
       msfx("council")
-      bfw.chron("Военный совет принимает доктрину «" .. n.name .. "».")
+      bfw.chron("Военный совет принимает доктрину «" .. n.name .. "»." .. (bfw.node_late(n.id) == "next" and " Вступит со следующего боя." or ""))
       if bfw.ord_sync then bfw.ord_sync() end
       return true
     end
@@ -3037,7 +3060,8 @@ function bfw.council()
         local ok = glory >= n.cost
         if node_open(n) and ok == (pass == 1) then
           opts[#opts + 1] = { label = (ok and "" or "✗ ") .. n.branch .. ": " .. n.name .. " · " .. n.cost }
-          acts[#acts + 1] = { kind = "buy", node = n, ok = ok, text = n.text }
+          local late = bfw.node_late_text(n.id)   -- Д11
+          acts[#acts + 1] = { kind = "buy", node = n, ok = ok, text = n.text .. (late and ("\n\n<i>" .. late .. "</i>") or "") }
         end
       end
     end
@@ -3087,7 +3111,7 @@ function bfw.council()
         wml.variables.bfw_council = (wml.variables.bfw_council or ",") .. a.node.id .. ","
         bfw.apply_army_all()
         msfx("council")
-        bfw.chron("Военный совет принимает доктрину «" .. a.node.name .. "».")
+        bfw.chron("Военный совет принимает доктрину «" .. a.node.name .. "»." .. (bfw.node_late(a.node.id) == "next" and " Вступит со следующего боя." or ""))
       end
     else
       local done
@@ -3255,19 +3279,48 @@ function bfw.prestart_marks()
   end
 end
 
+-- balance Д10: the steps of the move in progress, one per hex really entered (the engine's «enter hex», fired for
+-- every step of every move; a tunnel teleport is one step), read and cleared at moveto. «Натиск» counted the
+-- distance between the start and the end of each move command: a 4-hex detour around a lake counted 2. In memory
+-- only (a move is one action; a reload never splits one); a move without counted steps falls back to the distance.
+local WALK = {}
+bfw._walk = WALK
+function bfw.walk_step()
+  local c = wesnoth.current.event_context
+  if not (c and c.x1) then return end
+  local u = wesnoth.units.get(c.x1, c.y1)
+  if u and player_side(u.side) then WALK[u.id] = (WALK[u.id] or 0) + 1 end
+end
+do
+  local okp, prev = pcall(function() return wesnoth.game_events.on_event end)
+  if not okp then prev = nil end
+  if not rawget(_G, "BFW_WALK_HOOK") then
+    BFW_WALK_HOOK = true
+    wesnoth.game_events.on_event = function(name)
+      if prev then prev(name) end
+      if name == "enter hex" or name == "enter_hex" then
+        local ok, e = pcall(bfw.walk_step)
+        if not ok then pcall(wesnoth.log, "error", "BforW walk: " .. tostring(e), true) end
+      end
+    end
+  end
+end
+
 -- walked distance this turn (for the Onslaught doctrine) and the scouts' fog reset
 function bfw.on_moveto()
   local c = wesnoth.current.event_context
   if not (c.x1 and c.x2) then return end
   local u = wesnoth.units.get(c.x1, c.y1)
   if not u or not player_side(u.side) then undoable() return end
+  local steps = WALK[u.id]
+  WALK[u.id] = nil
   local code = ""
   if not u.variables.bfw_moved then
     u.variables.bfw_moved = 1
     code = "u.variables.bfw_moved = nil "
   end
   if has_node("onslaught") then
-    local d = wesnoth.map.distance_between(c.x1, c.y1, c.x2, c.y2)
+    local d = steps or wesnoth.map.distance_between(c.x1, c.y1, c.x2, c.y2)   -- Д10: the path length
     u.variables.bfw_walked = (u.variables.bfw_walked or 0) + d
     code = code .. string.format("u.variables.bfw_walked = math.max(0, (u.variables.bfw_walked or 0) - %d) ", d)
   end
@@ -3721,11 +3774,18 @@ local function threat_glory()
   return math.min(math.floor(tonumber(wml.variables.bfw_glory_total) or 0), (tonumber(wml.variables.bfw_scn_count) or 0) * (per + 1))
 end
 
+-- balance Д1: the level of the unit's TYPE. u.level includes apply_to=level effects (WesMart's «Знак наёмника»,
+-- «Шкура духа», crowns … raise it by 1-2), which must not close the Ascension or count as veterans for the threat.
+function bfw.base_level(u)
+  local t = u and u.type and wesnoth.unit_types[u.type]
+  return (t and t.level) or (u and u.level) or 0
+end
+
 function threat_base()
   local gt = threat_glory()
   local n3 = 0
   for _, u in ipairs(side1_units()) do
-    if u.level >= 3 and not u.canrecruit and not outsider(u) and tostring(u.id):match("%-%d+$") then n3 = n3 + 1 end
+    if bfw.base_level(u) >= 3 and not u.canrecruit and not outsider(u) and tostring(u.id):match("%-%d+$") then n3 = n3 + 1 end
   end
   local dial = tonumber(wml.variables.bfw_threat_dial) or 0
   return math.max(0, math.min(THREAT_MAX, math.min(5, gt // bfw.THREAT_DIV) + math.min(1, n3 // 4) + dial)), gt, n3, dial
@@ -3741,9 +3801,12 @@ local function threat_effects(tier)
   return {
     vet = math.min(40, 6 * tier),                     -- % of enemy recruits that are veterans
     champ = math.min(75, 10 * tier),                  -- champion chance per roll
-    champs = math.min(2, 1 + tier // 4),              -- champions at the turn-2 roll
+    -- balance Д3: the second turn-2 champion and the second quirk come at tier 5 (were tier 4 with the 8/14 waves:
+    -- expected champions 0.3 / 1.6 / 2.0 at tiers 3/4/5, a cliff at the 4th L3 veteran; now 0.3 / 1.2 / 2.0).
+    -- Only the counts changed: the rolls (roll_hash keys) are the same.
+    champs = tier >= 5 and 2 or 1,                    -- champions at the turn-2 roll
     later = tier >= 4 and 1 or 0,                     -- champions at the turn-8/14 rolls (tier 4+)
-    quirks = tier >= 4 and 2 or 1,
+    quirks = tier >= 5 and 2 or 1,
     relic = tier >= 5,                                -- the first champion carries a relic
     council = math.min(2, tier // 3),                 -- war-council auras per enemy leader
     gold = math.min(20, 3 * tier),                    -- % bonus to enemy gold at turn 1
@@ -3761,6 +3824,7 @@ function threat_lines(tier)
   l[#l + 1] = "• казна врага: " .. (e.gold > 0 and ("+" .. e.gold .. "%") or "без прибавки")
   return table.concat(l, "\n")
 end
+bfw.threat_base, bfw.threat_lines = threat_base, threat_lines   -- tests (mock run_bal.lua)
 
 function threat_prestart()
   if tonumber(wml.variables.bfw_threat_glory) == nil and player_side(1) then wml.variables.bfw_threat_glory = threat_glory() end
@@ -3776,11 +3840,14 @@ function threat_prestart()
   end
 end
 
--- survival / hold-out scenarios: the tier is halved (victory part of the objectives only)
-local SURVIVE_WORDS = { "ыжи", "родерж", "конца ход", "urviv", "end of turn" }
-local function survival_like()
-  local ok, txt = pcall(function() return tostring(wesnoth.sides[1].objectives or "") end)
-  if not ok or txt == "" then return false end
+-- survival / hold-out scenarios: the tier is halved.
+-- balance Д4: mainline scenarios by the generated table (gen.py defense_scenarios -> bfw_xlink.lua BFW_DEFENSE /
+-- BFW_SCN_KNOWN); the objectives keyword match (victory part only) stays for scenarios outside it (add-on campaigns),
+-- with hold-out words only: «выжи» / «конца ход» hit «Спасите выживших», «X должен выжить», «золота до конца ходов».
+local SURVIVE_WORDS = { "родерж", "ыдержите", "держитесь", "сопротивляйт", "Survive", "survive until", "survive for", "Hold out", "hold out", "Resist" }
+function bfw.survival_kw(txt)
+  txt = tostring(txt or "")
+  if txt == "" then return false end
   local cut = #txt + 1
   for _, w in ipairs({ "Поражение", "Defeat" }) do
     local i = txt:find(w, 1, true)
@@ -3792,6 +3859,19 @@ local function survival_like()
   end
   return false
 end
+local function survival_like()
+  local id = tostring(wesnoth.scenario.id or "")
+  local d = (BFW_DEFENSE or {})[id]
+  if d == true then return true end
+  if type(d) == "table" then
+    local ok, cid = pcall(function() local c = wesnoth.scenario.campaign return c and c.id end)
+    return ok and cid ~= nil and d[cid] == true
+  end
+  if BFW_SCN_KNOWN and BFW_SCN_KNOWN:find("," .. id .. ",", 1, true) then return false end
+  local ok, txt = pcall(function() return tostring(wesnoth.sides[1].objectives or "") end)
+  return ok and bfw.survival_kw(txt)
+end
+bfw.survival_like = survival_like
 
 -- enemy war council (turn 1): auras for AI leaders
 local ENEMY_COUNCIL = {
