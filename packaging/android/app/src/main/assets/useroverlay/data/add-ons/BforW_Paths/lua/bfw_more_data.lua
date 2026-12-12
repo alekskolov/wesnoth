@@ -13,6 +13,8 @@
 -- «попадает на 10% чаще (только пока шанс попасть ниже 80%)», «враги не видят его, пока не подойдут вплотную»).
 local T = wml.tag
 local AIMN = "Не складывается с другой меткостью."
+-- Match the unit WML filters. Bare C* and K* exclude even decorative overlays.
+local FORT_OR_VILLAGE = "C*,K*,C*^Kov,C*^Cov,C*^Edt,C*^Edb,C*^Es,C*^Esa,C*^Eb,C*^Ebn,C*^Ecf,C*^Efm,C*^Em,C*^Emf,K*^Kov,K*^Cov,K*^Edt,K*^Edb,K*^Es,K*^Esa,K*^Eb,K*^Ebn,K*^Ecf,K*^Efm,K*^Em,K*^Emf,*^V*"
 local FOREST = "*^F*,*^Qhhf,*^Qhuf"
 local WATER_SWAMP = "Ww*^*,Wo*^*,Wwr*^*,S*^*"
 local SAND = "D*^*,Hd*^*"
@@ -487,7 +489,7 @@ BFW_MORE.medals = {
   { id = "bfw_medal_shield", name = "Орден щита", text = "В деревне и в замке боец защищается на 10% лучше (не выше 70%).",
     effects = { ab("defense", { id = "bfw_medal_shield", name = "орден щита", female_name = "орден щита", add = 10, max_value = 70, affect_self = true,
       description = "В деревне и в замке боец защищается на 10% лучше (не выше 70%).", T.filter_base_value { less_than = 70 },
-      T.filter { T.filter_location { terrain = "C*,K*,*^V*" } } }) } },
+      T.filter { T.filter_location { terrain = FORT_OR_VILLAGE } } }) } },
   { id = "bfw_medal_mercy", name = "Орден милосердия", text = "Соседние союзники восстанавливают 2 здоровья в начале хода (лечение от разных лекарей не складывается).",
     effects = { ab("heals", { id = "bfw_medal_mercy", name = "орден милосердия", female_name = "орден милосердия", value = 2,
       description = "Соседние союзники восстанавливают 2 здоровья в начале хода.", affect_allies = true, affect_self = false, T.affect_adjacent {} }) } },
@@ -969,12 +971,12 @@ BFW_MORE.bg = {
   -- humans
   watchman = { name = "городской стражник", fname = "городская стражница", story = "десять лет стоял в городской страже",
     desc = "Десять лет стоял в городской страже: в замке и в деревне при защите +10% к сопротивлению режущему, колющему и крушащему урону (не выше 50%).",
-    on = "fight", test = function(u, x) return x.role == "defense" and on(u, "C*,K*,*^V*") end,
+    on = "fight", test = function(u, x) return x.role == "defense" and on(u, FORT_OR_VILLAGE) end,
     lines = { "Стой! Кто идёт?", "На стене было и похуже." },
     effects = { ab("resistance", { id = "bfw_bg_watchman", name = "служба на стене", female_name = "служба на стене",
       description = "В замке и в деревне при защите +10% к сопротивлению режущему, колющему и крушащему урону (не выше 50%).",
       add = 10, max_value = 50, apply_to = "blade,pierce,impact", affect_self = true, active_on = "defense",
-      T.filter_base_value { less_than = 50 }, T.filter { T.filter_location { terrain = "C*,K*,*^V*" } } }) } },
+      T.filter_base_value { less_than = 50 }, T.filter { T.filter_location { terrain = FORT_OR_VILLAGE } } }) } },
   ferryman = { name = "паромщик", fname = "паромщица", story = "держал паром на большой реке",
     desc = "Держал паром на большой реке: на мелководье и бродах защищается на 10% лучше (не выше 70%).",
     on = "fight", test = function(u, x) return on(u, "Ww*^*,Wwf*^*") end,

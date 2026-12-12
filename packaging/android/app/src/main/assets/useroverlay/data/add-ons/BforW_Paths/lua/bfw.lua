@@ -3958,7 +3958,7 @@ local ENEMY_COUNCIL = {
     effects = { T.effect { apply_to = "new_ability", T.abilities { T.resistance { id = "bfw_ec_wall", name = "укреплённый лагерь",
       female_name = "укреплённый лагерь", description = "Соседние союзники, стоящие в замке или на донжоне, получают +10% к сопротивлениям (не выше 60%).",
       add = 10, max_value = 60, affect_self = false, affect_allies = true, T.filter_base_value { less_than = 60 },
-      T.affect_adjacent { T.filter { T.filter_location { terrain = "C*,K*" } } } } } } } },
+      T.affect_adjacent { T.filter { T.filter_location { terrain = "C*,K*,C*^Kov,C*^Cov,C*^Edt,C*^Edb,C*^Es,C*^Esa,C*^Eb,C*^Ebn,C*^Ecf,C*^Efm,C*^Em,C*^Emf,K*^Kov,K*^Cov,K*^Edt,K*^Edb,K*^Es,K*^Esa,K*^Eb,K*^Ebn,K*^Ecf,K*^Efm,K*^Em,K*^Emf" } } } } } } } },
 }
 
 local function enemy_turn1()

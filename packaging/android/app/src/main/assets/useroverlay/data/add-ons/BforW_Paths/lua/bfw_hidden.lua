@@ -14,6 +14,8 @@
 -- Hidden types are classes, not «отличия»: they take no slot (bfw.slots_used never counts them).
 local T = wml.tag
 if not bfw or not BFW_HIDDEN or not BFW_HB then return end
+-- Match the unit WML filters. Bare C* and K* exclude even decorative overlays.
+local FORT_OR_VILLAGE = "C*,K*,C*^Kov,C*^Cov,C*^Edt,C*^Edb,C*^Es,C*^Esa,C*^Eb,C*^Ebn,C*^Ecf,C*^Efm,C*^Em,C*^Emf,K*^Kov,K*^Cov,K*^Edt,K*^Edb,K*^Es,K*^Esa,K*^Eb,K*^Ebn,K*^Ecf,K*^Efm,K*^Em,K*^Emf,*^V*"
 local P, D = BFW_HIDDEN, BFW_HB
 
 -- ===================================================================
@@ -239,6 +241,12 @@ local function beast(u) return BEASTS[u.race] or D.mounted[u.type] or false end
 local CTX   -- attack -> attack end of one fight
 local LASTATT = {}   -- content C1: the last attack's attacker and moves spent (die can come after attack end)
 
+-- Include surface decorations without granting progress on bridges or in villages.
+local DROWN_TERRAIN = "W*,S*,W*^Ewl,W*^Ewf,W*^Ewsh,W*^Es,W*^Em,W*^Emf,W*^Edt,W*^Edb,W*^Efm,W*^Esa,S*^Ewl,S*^Ewf,S*^Ewsh,S*^Es,S*^Em,S*^Emf,S*^Edt,S*^Edb,S*^Efm,S*^Esa"
+local function drowned(dead)
+  return dead.race ~= "merman" and dead.race ~= "naga" and dead:matches { T.filter_location { terrain = DROWN_TERRAIN } }
+end
+
 function bfw.hb_kill(k, dead)
   if not countable(k) then return end
   if not wesnoth.sides.is_enemy(k.side, dead.side) then return end
@@ -255,10 +263,10 @@ function bfw.hb_kill(k, dead)
       and (LASTATT.spent or 0) >= 5 then inc(k, "bfw_hb_charge") end
   if has_special(dead, "magical") then inc(k, "bfw_hb_mages") end
   if has_attack_type(dead, "fire") then inc(k, "bfw_hb_burners") end
-  if dead.race ~= "merman" and dead.race ~= "naga" and dead:matches { T.filter_location { terrain = "W*,S*" } } then
+  if drowned(dead) then
     inc(k, "bfw_hb_drown")
   end
-  if dead:matches { T.filter_location { terrain = "C*,K*,*^V*" } } then inc(k, "bfw_hb_siegek") end
+  if dead:matches { T.filter_location { terrain = FORT_OR_VILLAGE } } then inc(k, "bfw_hb_siegek") end
 end
 
 -- ===================================================================
@@ -296,7 +304,7 @@ local function assist_keys(dead)
   if beast(dead) then out[#out + 1] = "bfw_hb_beasts" end
   if has_special(dead, "magical") then out[#out + 1] = "bfw_hb_mages" end
   if D.mounted[dead.type] then out[#out + 1] = "bfw_hb_mounted" end
-  if dead.race ~= "merman" and dead.race ~= "naga" and dead:matches { T.filter_location { terrain = "W*,S*" } } then
+  if drowned(dead) then
     out[#out + 1] = "bfw_hb_drown"
   end
   return out
@@ -435,7 +443,7 @@ function bfw.hb_fight(c, ctx)
     end
     -- hold: defended a village or a castle and is still standing; at most once per enemy side turn (r10: a swarm of
     -- weak attacks in one turn is one held assault)
-    if d:matches { T.filter_location { terrain = "C*,K*,*^V*" } } then
+    if d:matches { T.filter_location { terrain = FORT_OR_VILLAGE } } then
       local stamp = bfw.hb_stamp(ctx.as)
       if d.variables.bfw_hb_hold_at ~= stamp then
         d.variables.bfw_hb_hold_at = stamp
