@@ -3350,7 +3350,7 @@ bfw._walk = WALK
 function bfw.walk_step()
   local c = wesnoth.current.event_context
   if not (c and c.x1) then return end
-  local u = wesnoth.units.get(c.x1, c.y1)
+  local u = wesnoth.units.get(c.unit_x or c.x1, c.unit_y or c.y1)
   if u and player_side(u.side) then WALK[u.id] = (WALK[u.id] or 0) + 1 end
 end
 do
