@@ -238,13 +238,17 @@ end
 -- ===================================================================
 -- 3. veteran look
 -- ===================================================================
-local function picks(u)
+local function modifications(u)
+  return wml.get_child(u.__cfg, "modifications") or {}
+end
+
+local function picks(u, mods)
   if bfw.asc_picks then
-    local ok, n = pcall(bfw.asc_picks, u)
+    local ok, n = pcall(bfw.asc_picks, u, mods)
     if ok then return n end
   end
-  local n, mods = 0, wml.get_child(u.__cfg, "modifications")
-  for _ in wml.child_range(mods or {}, "advancement") do n = n + 1 end
+  local n = 0
+  for _ in wml.child_range(mods or modifications(u), "advancement") do n = n + 1 end
   return n
 end
 
@@ -333,9 +337,8 @@ function bfw.look_type_cfg(u)
   return cfg
 end
 
-local function has_relic(u)
-  local mods = wml.get_child(u.__cfg, "modifications")
-  for o in wml.child_range(mods or {}, "object") do
+local function has_relic(u, mods)
+  for o in wml.child_range(mods or modifications(u), "object") do
     if tostring(o.id or ""):sub(1, 10) == "bfw_relic_" then return true end
   end
   return false
@@ -380,9 +383,8 @@ local function ring_sig(u)
   return table.concat({ u.type, u.gender, tostring(u.variation or ""), dy, size }, "|")
 end
 
-local function has_ring(u)
-  local mods = wml.get_child(u.__cfg, "modifications")
-  for o in wml.child_range(mods or {}, "object") do
+local function has_ring(mods)
+  for o in wml.child_range(mods, "object") do
     if o.id == RING_ID then return true end
   end
   return false
@@ -392,9 +394,9 @@ local busy = false
 local _add_mod = wesnoth.units.add_modification
 local _rm_mods = wesnoth.units.remove_modifications
 
-local function ring_sync(u)
-  local want = has_relic(u)
-  local have = has_ring(u)
+local function ring_sync(u, mods)
+  local want = has_relic(u, mods)
+  local have = has_ring(mods)
   if want and have and u.variables.bfw_ring_sig == ring_sig(u) then return false end
   if not want and not have then return false end
   if have then _rm_mods(u, { id = RING_ID }, "object") end
@@ -442,8 +444,13 @@ function bfw.look_sync(u, show)
       u = wesnoth.units.get(id) or wesnoth.units.find_on_recall { id = id }[1]
     end
     if u then
-      if ring_sync(u) then changed = true end
-      local n = picks(u)
+      -- Read after transforming. A changed ring can rebuild the unit and invalidate mods.
+      local mods = modifications(u)
+      if ring_sync(u, mods) then
+        mods = nil
+        changed = true
+      end
+      local n = picks(u, mods)
       if u.variables.bfw_look_picks ~= n then
         u.variables.bfw_look_picks = n
         changed = true

@@ -100,9 +100,9 @@ local function is_pick(id, u)
   return false
 end
 -- taken mod-tree picks (repeatable ones once per time taken): { {id=, name=}, ... }
-local function pick_mods(u)
+local function pick_mods(u, mods)
   local out = {}
-  local mods = wml.get_child(u.__cfg, "modifications")
+  mods = mods or wml.get_child(u.__cfg, "modifications")
   if not mods then return out end
   for a in wml.child_range(mods, "advancement") do
     if is_pick(a.id, u) then
@@ -115,7 +115,7 @@ local function pick_mods(u)
   end
   return out
 end
-function bfw.asc_picks(u) return #pick_mods(u) end
+function bfw.asc_picks(u, mods) return #pick_mods(u, mods) end
 
 -- r10: which mastery branch the veteran walked: "flesh" (Путь стойкости / a group tree's B side) or "glory" (Путь
 -- силы / A side; also on a tie or with plain AMLAs only). Each pick follows its require_amla chain to the tier-1 root.

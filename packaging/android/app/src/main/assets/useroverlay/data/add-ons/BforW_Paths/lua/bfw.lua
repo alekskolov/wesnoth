@@ -977,9 +977,13 @@ local function polearm_damage(u)
   return best, name
 end
 
-function bfw._icpt_any(mover, x, y)
+local function interceptors(x, y)
+  return wesnoth.units.find_on_map { ability = "bfw_intercept", T.filter_adjacent { x = x, y = y } }
+end
+
+function bfw._icpt_any(mover, x, y, candidates)
   local key = wesnoth.current.turn .. ":" .. wesnoth.current.side
-  for _, i in ipairs(wesnoth.units.find_on_map { ability = "bfw_intercept", T.filter_adjacent { x = x, y = y } }) do
+  for _, i in ipairs(candidates or interceptors(x, y)) do
     if player_side(i.side) and wesnoth.sides.is_enemy(i.side, mover.side) and i.variables.bfw_icpt ~= key
         and not i.status.petrified and mover.hitpoints > 1 and polearm_damage(i) > 0 then return true end
   end
@@ -992,9 +996,11 @@ function bfw.on_enter_hex()
   if not c.unit_x or c.unit_x ~= c.x1 or c.unit_y ~= c.y1 then undoable() return end
   local mover = wesnoth.units.get(c.unit_x, c.unit_y)
   if not mover or mover.canrecruit or (mover.role and mover.role ~= "") then undoable() return end
-  if not bfw._icpt_any(mover, c.x1, c.y1) then undoable() return end
+  -- Keep engine order for synced rolls. Only the candidate list is shared within this step.
+  local candidates = interceptors(c.x1, c.y1)
+  if not bfw._icpt_any(mover, c.x1, c.y1, candidates) then undoable() return end
   local key = wesnoth.current.turn .. ":" .. wesnoth.current.side
-  for _, i in ipairs(wesnoth.units.find_on_map { ability = "bfw_intercept", T.filter_adjacent { x = c.x1, y = c.y1 } }) do
+  for _, i in ipairs(candidates) do
     if player_side(i.side) and wesnoth.sides.is_enemy(i.side, mover.side) and i.variables.bfw_icpt ~= key
         and not i.status.petrified and mover.hitpoints > 1 then
       local base, wname = polearm_damage(i)
@@ -1376,19 +1382,48 @@ function bfw.pursuit(k, c)
   end
 end
 
+-- WML splits lists, trims spaces and expands variables before comparing IDs.
+local function plain_id(s)
+  return not (s:find("[,$]") or s:find("^%s") or s:find("%s$"))
+end
+
+local function has_mentor(u, side, map, id_count)
+  local id, race = u.id, u.race
+  -- [filter_adjacent] tests IDs, even for clones. Keep WML semantics for ambiguous filters.
+  if id_count[id] ~= 1 or id == "" or not plain_id(id) or not plain_id(race) or not (map and wesnoth.map and wesnoth.map.iter_adjacent) then
+    for _, m in ipairs(wesnoth.units.find_on_map { side = side, race = race, level = "3-99",
+        T.filter_adjacent { id = id } }) do
+      if not m.status.petrified then return true end
+    end
+    return false
+  end
+  -- Only existence matters. A blank race attribute imposes no restriction.
+  for x, y in wesnoth.map.iter_adjacent(map, u.x, u.y) do
+    local m = wesnoth.units.get(x, y)
+    if m and m.side == side then
+      local level = m.level
+      if level >= 3 and level <= 99 and (race == "" or m.race == race) and not m.status.petrified then return true end
+    end
+  end
+  return false
+end
+
 function bfw.mentors()
   local side = wesnoth.current.side
   if not player_side(side) then return end
-  for _, u in ipairs(wesnoth.units.find_on_map { side = side, level = "0-1" }) do
-    -- statues (petrified) neither teach nor learn
-    local mentor
-    if not u.status.petrified then
-      for _, m in ipairs(wesnoth.units.find_on_map { side = side, race = u.race, level = "3-99",
-          T.filter_adjacent { id = u.id } }) do
-        if not m.status.petrified then mentor = m break end
-      end
+  -- One pass over all sides detects duplicate IDs without another search per student.
+  local students, id_count = {}, {}
+  for _, u in ipairs(wesnoth.units.find_on_map {}) do
+    local id = u.id
+    id_count[id] = (id_count[id] or 0) + 1
+    if u.side == side then
+      local level = u.level
+      if level == 0 or level == 1 then students[#students + 1] = u end
     end
-    if mentor and u.experience < u.max_experience - 1 then
+  end
+  local map = wesnoth.current.map
+  for _, u in ipairs(students) do
+    if not u.status.petrified and u.experience < u.max_experience - 1 and has_mentor(u, side, map, id_count) then
       u.experience = u.experience + 1
       hint_once("bfw_hint_mentor", u)
     end
