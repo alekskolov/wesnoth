@@ -2390,7 +2390,7 @@ local ORDERS = {
   { ability = "bfw_sk_roots", cap = 1, name = "Хватка корней",
     text = "Корни опутывают всех соседних врагов: они замедлены (урон и передвижение вдвое меньше) до конца своего следующего хода. Боец теряет атаку в этот ход.",
     none = "рядом нет врагов",
-    views = { quake = { name = "Гул земли", sound = "rumble.ogg", mark = "сбит с ног", color = "#e0b070",
+    views = { quake = { name = "Гул земли", sound = "bfw/quake.ogg", mark = "сбит с ног", color = "#e0b070",
       text = "Земля уходит из-под ног у всех соседних врагов: они замедлены (урон и передвижение вдвое меньше) до конца своего следующего хода. Боец теряет атаку в этот ход." } },
     targets_any = function(u)
       return #wesnoth.units.find_on_map { T.filter_side { T.enemy_of { side = u.side } }, T.filter_adjacent { id = u.id } } > 0

@@ -62,6 +62,7 @@
 #include "video.hpp"
 #include "whiteboard/manager.hpp"
 
+#include <algorithm>
 #include <functional>
 
 static lg::log_domain log_aitesting("ai/testing");
@@ -126,6 +127,7 @@ static void clear_resources()
 	resources::undo_stack = nullptr;
 	resources::recorder = nullptr;
 	resources::whiteboard.reset();
+	sound::set_persistent_shuffle(false);
 	resources::classification = nullptr;
 }
 
@@ -179,6 +181,8 @@ play_controller::play_controller(const config& level, saved_game& state_of_game)
 	game_config::add_color_info(game_config_view::wrap(level));
 
 	try {
+		const auto& mods = saved_game_.classification().active_mods;
+		sound::set_persistent_shuffle(std::find(mods.begin(), mods.end(), "BforW_Paths") != mods.end());
 		init(level);
 	} catch(...) {
 		DBG_NG << "Caught exception initializing level: " << utils::get_unknown_exception_type();

@@ -175,6 +175,14 @@ auto fade_out_time = 5000ms;
 bool no_fading = false;
 
 std::vector<std::string> played_before;
+bool persistent_shuffle = false;
+
+void playlist_changed()
+{
+	if(persistent_shuffle) {
+		played_before.clear();
+	}
+}
 
 //
 // FIXME: the first music_track may be initialized before main()
@@ -241,10 +249,19 @@ std::shared_ptr<music_track> get_track(unsigned int i)
 	return nullptr;
 }
 
+void set_persistent_shuffle(bool enabled)
+{
+	if(persistent_shuffle != enabled) {
+		persistent_shuffle = enabled;
+		played_before.clear();
+	}
+}
+
 void set_track(unsigned int i, const std::shared_ptr<music_track>& to)
 {
 	if(i < playlist.size() && find_track(*to) != playlist.end()) {
 		playlist[i] = std::make_shared<music_track>(*to);
+		playlist_changed();
 	}
 }
 
@@ -260,6 +277,7 @@ void remove_track(unsigned int i)
 	}
 
 	playlist.erase(playlist.begin() + i);
+	playlist_changed();
 }
 
 namespace
@@ -272,8 +290,7 @@ bool track_ok(const std::string& id)
 		return true;
 	}
 
-	// If they committed changes to list, we forget previous plays, but
-	// still *never* repeat same track twice if we have an option.
+	// Never repeat the current track when there is a choice.
 	if(id == current_track->file_path()) {
 		return false;
 	}
@@ -303,6 +320,17 @@ bool track_ok(const std::string& id)
 		} else {
 			played.insert(*i);
 		}
+	}
+
+	if(persistent_shuffle) {
+		// History ends with the track BEFORE current_track. Count both for the gap.
+		if(!played_before.empty() && played_before.back() == id) {
+			return false;
+		}
+		if(num_played == 2 && get_current_track_index()) {
+			played.insert(current_track->file_path());
+		}
+		return num_played < 2 || played.size() == playlist.size() - 1;
 	}
 
 	// If we've played this twice, must have played every other track.
@@ -342,6 +370,15 @@ utils::optional<std::size_t> random_next_track_index()
 		}
 	}
 
+	// If the twice-played rule exhausts the candidates, relax only that rule.
+	if(persistent_shuffle && current_track) {
+		for(const auto i : indices) {
+			const auto& path = playlist[i]->file_path();
+			if(path != current_track->file_path() && (played_before.empty() || path != played_before.back())) {
+				return i;
+			}
+		}
+	}
 	return utils::nullopt;
 }
 
@@ -368,7 +405,13 @@ std::shared_ptr<sound::music_track> choose_track()
 
 	std::shared_ptr next_track = playlist[next_index];
 	DBG_AUDIO << "Next track will be " << next_track->file_path();
-	played_before.push_back(current_track->file_path());
+	// Don't count an incidental cue or the last track of a replaced playlist.
+	if(current_track && (!persistent_shuffle || current_index)) {
+		played_before.push_back(current_track->file_path());
+		if(persistent_shuffle && played_before.size() > 2 * playlist.size()) {
+			played_before.erase(played_before.begin());
+		}
+	}
 	return next_track;
 }
 
@@ -605,6 +648,7 @@ void play_music_once(const std::string& file)
 void empty_playlist()
 {
 	playlist.clear();
+	playlist_changed();
 }
 
 void play_music()
@@ -705,7 +749,7 @@ void play_music_config(const config& music_node, bool allow_interrupt_current_tr
 
 	// Clear play list unless they specify append.
 	if(!track->append()) {
-		playlist.clear();
+		empty_playlist();
 	}
 
 	// Avoid 2 tracks with the same name, since that can cause an infinite loop
@@ -718,6 +762,7 @@ void play_music_config(const config& music_node, bool allow_interrupt_current_tr
 
 		// Copy the track pointer so our local variable remains non-null.
 		playlist.insert(insert_at, track);
+		playlist_changed();
 	} else {
 		ERR_AUDIO << "tried to add duplicate track '" << track->file_path() << "'";
 	}
@@ -791,7 +836,10 @@ void music_muter::handle_window_event(const SDL_Event& event)
 
 void commit_music_changes()
 {
-	played_before.clear();
+	// WML calls commit after every event, including moveto.
+	if(!persistent_shuffle) {
+		played_before.clear();
+	}
 
 	// Play-once is OK if still playing.
 	if(current_track) {

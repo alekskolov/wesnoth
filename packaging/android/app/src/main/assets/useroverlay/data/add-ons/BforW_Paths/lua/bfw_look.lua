@@ -172,16 +172,16 @@ end
 
 -- moment sounds (gap analysis #8): ONE table, the sound of every moment. Codex bforw-sfx-moments-01 (levels set by
 -- the coordinator: peaks ≈ −10.5 dBFS, road / chronicle ≈ −14 as they are frequent) in sounds/bforw/moments/: two
--- variants as a comma list (the engine picks one). council / banner / reserves / legend: the mod's own or core sounds
+-- variants as a comma list (the engine picks one). council / banner / reserves / legend: the mod's own sounds
 -- (no stock fanfare-short any more). A sound of this add-on that is missing: silence.
 local MS = "bforw/moments/moment-"
 local function pair(n) return MS .. n .. "-1.ogg," .. MS .. n .. "-2.ogg" end
 bfw.MOMENT_SFX = {
   veteran = pair("veteran"), mastery = pair("mastery"), luck = pair("luck"), trophy = pair("trophy"),
   title = pair("title"), relic = pair("relic"), relic_awake = pair("relic-awake"), awaken = pair("hidden"),
-  road = pair("road"), chronicle = pair("chronicle"),
-  legend = "bfw/legend.ogg", council = "horn-signals/horn-4.ogg", banner = "horn-signals/horn-6.ogg",
-  reserves = "horn-signals/horn-7.ogg",
+  road = pair("road"), chronicle = pair("chronicle"), saga = "bfw/saga.ogg",
+  legend = "bfw/legend.ogg", council = "bfw/council.ogg", banner = "bfw/banner.ogg",
+  reserves = "bfw/reserves.ogg",
 }
 local SFX_HAVE = {}
 local function mod_sound(p)

@@ -344,7 +344,8 @@ function bfw.hq_wml(D, tabs)
       G.column(T.stacked_widget(pages), { h = true, v = true, grow = 1 }) } }, { h = true, v = true, border = "left,right,bottom", b = 8 }) } })
 end
 
-function bfw.hq_preshow(dialog, ctx, D, tabs, res)
+function bfw.hq_preshow(dialog, ctx, D, tabs, res, cues)
+  cues = cues or {}
   local tabkeys = {}
   for _, t in ipairs(tabs) do tabkeys[t.key] = true end
   local function sel(group, id)
@@ -360,6 +361,11 @@ function bfw.hq_preshow(dialog, ctx, D, tabs, res)
   for _, t in ipairs(tabs) do tab_ids[#tab_ids + 1] = "tab_" .. t.key end
   local on_help_open   -- set by the «Справка» page: marks the shown topic read only once the page is really open
   local function open(key)
+    -- First explicit switch per HQ visit. Initial display and restored tabs stay silent.
+    if key == "chronicle" and res.tab and res.tab ~= key and not cues.chronicle and bfw.moment_sfx then
+      cues.chronicle = true
+      bfw.moment_sfx("chronicle")
+    end
     res.tab = key
     LAST_TAB = key
     if key == "help" and on_help_open then on_help_open() end
@@ -416,7 +422,15 @@ function bfw.hq_preshow(dialog, ctx, D, tabs, res)
   if tabkeys.chronicle then
     local rows = { "ch_saga" }
     for i = 1, #D.chron do rows[#rows + 1] = "ch_" .. i end
-    G.on(ctx, "ch_saga", function() sel(rows, "ch_saga") settext("ch", "<b>Сага отряда</b>", D.saga) end)
+    G.on(ctx, "ch_saga", function()
+      -- With no chapters the saga is already selected when the tab opens.
+      if #D.chron > 0 and not cues.saga and bfw.moment_sfx then
+        cues.saga = true
+        bfw.moment_sfx("saga")
+      end
+      sel(rows, "ch_saga")
+      settext("ch", "<b>Сага отряда</b>", D.saga)
+    end)
     for i, p in ipairs(D.chron) do
       G.on(ctx, "ch_" .. i, function() sel(rows, "ch_" .. i) settext("ch", "<b>" .. tostring(p.title) .. "</b>", tostring(p.text)) end)
     end
@@ -570,6 +584,7 @@ function bfw.hq()
   if G.MSG_ONLY then bfw.hq_fallback() return end
   local changed = false
   local start
+  local cues = {} -- local only, survive reopening after a purchase, never returned via sync
   for _ = 1, 20 do
     -- the window: read synced, shown locally, one result back (replay / undo safe)
     local D = bfw.hq_data()
@@ -597,7 +612,7 @@ function bfw.hq()
     end
     local res = wesnoth.sync.evaluate_single(function()
       local r = { start_tab = start }
-      local ok, err = G.show(bfw.hq_wml(D, tabs), function(dialog, ctx) bfw.hq_preshow(dialog, ctx, D, tabs, r) end)
+      local ok, err = G.show(bfw.hq_wml(D, tabs), function(dialog, ctx) bfw.hq_preshow(dialog, ctx, D, tabs, r, cues) end)
       if not ok then
         G.failed("Штаб", err)
         return { act = "fallback" }

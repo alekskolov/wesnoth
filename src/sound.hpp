@@ -56,6 +56,8 @@ void restart_UI_sound();
 
 // Read config entry, alter track list accordingly.
 void play_music_config(const config &music_node, bool allow_interrupt_current_track = false, int i = -1);
+// Keep bounded shuffle history across unrelated scenario events until the playlist changes.
+void set_persistent_shuffle(bool enabled);
 // Act on any track list changes from above.
 void commit_music_changes();
 

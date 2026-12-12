@@ -4,3 +4,9 @@ Most unit sprites are recoloured mainline Battle for Wesnoth art (GPLv2+).
 
 "Буревестник" (BFW Stormcrow) uses the "Elvish Stormfeather" sprites by schilffarth,
 from the RPS Units add-on (https://github.com/schilffarth/rps-units), GPLv3.
+
+Sounds adapted from The Battle for Wesnoth (GPLv2+), shortened, faded and
+level-adjusted for BforW in sounds/bfw/:
+  quake.ogg — Scott Klempner, data/core/sounds/rumble.ogg
+  council.ogg, banner.ogg, reserves.ogg — Lari Nieminen (zookeeper),
+  data/core/sounds/horn-signals/horn-4.ogg, horn-6.ogg and horn-7.ogg respectively.

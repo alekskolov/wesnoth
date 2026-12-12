@@ -186,9 +186,10 @@ do
       return (race == "drake" or race == "gryphon" or race == "monster") and "wing-big" or "wing"
     end
     if mt:find("float", 1, true) or mt:find("spirit", 1, true) then return "ghost" end
+    if mt == "ship" then return "swim" end
     if mt == "swimmer" or mt == "naga" or mt == "deepsea" then return "swim", (mt ~= "deepsea") and "slither" or nil end
     if race == "undead" and mt == "undeadfoot" then return low:find("rider", 1, true) and "hoof" or "bone" end
-    if mt == "mounted" or mt == "dunehorse" or race == "horse" then return "hoof" end
+    if mt == "mounted" or mt == "dunehorse" or mt == "dunearmoredhorse" or race == "horse" then return "hoof" end
     if race == "wolf" or mt == "beastfoot" then return "paw" end
     if race == "troll" or race == "ogre" or race == "wose" or race == "drake" or mt == "largefoot" or mt == "treefolk"
         or low:find("golem", 1, true) then return "heavy" end
