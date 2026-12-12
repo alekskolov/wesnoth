@@ -253,8 +253,9 @@ do
 
   local function shown(u, a, b)
     if wesnoth.interface.is_skipping_messages() then return false end
-    local cs = wesnoth.sides[wesnoth.current.side]
-    if cs and cs.controller == "ai" and wesnoth.preferences.skip_ai_moves == true then return false end
+    -- The game Lua kernel has no wesnoth.preferences table. Follow the engine animation policy.
+    local skipping = wesnoth.interface.is_skipping_actions
+    if skipping and skipping() then return false end
     local vs = wesnoth.interface.get_viewing_side()
     if vs and vs > 0 and vs <= #wesnoth.sides then
       if wesnoth.sides.is_fogged(vs, a) and wesnoth.sides.is_fogged(vs, b) then return false end
@@ -278,7 +279,8 @@ do
     if not (ec and ec.x1 and ec.x2) then return end
     local a, b = { ec.x1, ec.y1 }, { ec.x2, ec.y2 }
     if wesnoth.map.distance_between(a, b) ~= 1 then return end     -- teleport: no step
-    local u = wesnoth.units.get(a[1], a[2])
+    -- The path can cross an ally. Keep the actual mover for gait and the path hex for terrain.
+    local u = wesnoth.units.get(ec.unit_x or a[1], ec.unit_y or a[2])
     if not u then return end
     local snd = bfw.step_sound_for(u, a)
     if snd and shown(u, a, b) then wesnoth.audio.play(snd) end

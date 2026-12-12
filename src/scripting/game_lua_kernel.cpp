@@ -260,6 +260,13 @@ static int intf_get_viewing_side(lua_State *L)
 	}
 }
 
+// Local presentation state only. Use the same skip policy as unit movement.
+static int intf_is_skipping_actions(lua_State *L)
+{
+	lua_pushboolean(L, resources::controller && resources::controller->is_skipping_actions());
+	return 1;
+}
+
 static int intf_handle_user_interact(lua_State *)
 {
 	ai::manager::get_singleton().raise_user_interact();
@@ -5547,6 +5554,7 @@ game_lua_kernel::game_lua_kernel(game_state & gs, play_controller & pc, reports 
 		{"scroll_to_hex", &dispatch<&game_lua_kernel::intf_scroll_to_tile>},
 		{"skip_messages", &dispatch<&game_lua_kernel::intf_skip_messages>},
 		{"is_skipping_messages", &dispatch<&game_lua_kernel::intf_is_skipping_messages>},
+		{"is_skipping_actions", &intf_is_skipping_actions},
 		{"zoom", &dispatch<&game_lua_kernel::intf_zoom>},
 		{"clear_menu_item", &dispatch<&game_lua_kernel::intf_clear_menu_item>},
 		{"set_menu_item", &dispatch<&game_lua_kernel::intf_set_menu_item>},
