@@ -48,6 +48,7 @@
 
 #include <functional>
 #include <string>
+#include <tuple>
 
 static lg::log_domain log_display("display");
 #define LOG_DP LOG_STREAM(info, log_display)
@@ -60,6 +61,10 @@ namespace
 // Index 2 is by-level
 std::pair sort_default{ std::string{"unit_name"}, sort_order::type::ascending };
 utils::optional<decltype(sort_default)> sort_last;
+
+constexpr auto xp_sort_key = [](const unit_const_ptr& u) {
+	return std::tuple(u->experience_to_advance(), u->max_experience());
+};
 
 std::string star(bool starred)
 {
@@ -243,17 +248,25 @@ void units_dialog::rename_unit(std::vector<unit_const_ptr>& unit_list)
 
 	unit& selected_unit = const_cast<unit&>(*unit_list[selected_index_]);
 
+	if(selected_unit.unrenamable()) {
+		return;
+	}
+
 	std::string name = selected_unit.name();
 
 	if(gui2::dialogs::edit_text::execute(_("Rename Unit"), _("Name:"), name)) {
 		selected_unit.rename(name);
 
-		list.get_row_grid(selected_index_)->find_widget<label>("unit_name").set_label(name);
+		const int row = selected_index_;
+		list.get_row_grid(row)->find_widget<label>("unit_name")
+			.set_label(column_generators_.at("unit_name")(row));
+		filter_options_[row] = filter_gen_(row);
 
-		filter_options_.erase(filter_options_.begin() + selected_index_);
-		filter_options_.insert(filter_options_.begin() + selected_index_, filter_gen_(selected_index_));
-
-		list_item_clicked();
+		// A different selection triggers list_item_clicked via NOTIFY_MODIFIED.
+		filter_text_changed(find_widget<text_box>("filter_box").text());
+		if(list.get_selected_row() == row) {
+			list_item_clicked();
+		}
 		invalidate_layout();
 	}
 }
@@ -275,7 +288,7 @@ void units_dialog::dismiss_unit(std::vector<unit_const_ptr>& unit_list, const te
 		return;
 	}
 
-	// If the unit is of level > 1, or is close to advancing, we warn the player about it
+	// Show at most one confirmation, keeping the existing warnings for veterans.
 	std::stringstream message;
 	if(u.loyal()) {
 		message << _("This unit requires no upkeep.") << " " << (u.gender() == unit_race::MALE
@@ -291,6 +304,11 @@ void units_dialog::dismiss_unit(std::vector<unit_const_ptr>& unit_list, const te
 		message << _("This unit is close to advancing a level.") << " " << (u.gender() == unit_race::MALE
 		         ? _("Do you really want to dismiss him?")
 		         : _("Do you really want to dismiss her?"));
+	} else if(u.favorite()) {
+		message << star(true) << " " << (u.name().empty() ? u.type_name().str() : u.name().str()) << '\n'
+			<< (u.gender() == unit_race::MALE
+				? _("Do you really want to dismiss him?")
+				: _("Do you really want to dismiss her?"));
 	}
 
 	if(!message.str().empty()) {
@@ -359,11 +377,16 @@ void units_dialog::show_help() const
 void units_dialog::list_item_clicked()
 {
 	selected_index_ = find_widget<listbox>("main_list").get_selected_row();
+	find_widget<button>("dismiss").set_active(is_selected());
+	find_widget<button>("mark_favorite").set_active(is_selected());
+	find_widget<button>("ok").set_active(is_selected());
 
-	if (selected_index_ == -1) {
+	if(!is_selected()) {
+		find_widget<button>("rename").set_active(false);
 		return;
 	}
 
+	// The selected unit determines whether renaming is allowed.
 	fire(event::NOTIFY_MODIFIED, *this, nullptr);
 }
 
@@ -381,15 +404,10 @@ void units_dialog::post_show()
 
 void units_dialog::filter_text_changed(const std::string& text)
 {
-	const std::size_t shown = find_widget<listbox>("main_list")
+	find_widget<listbox>("main_list")
 		.filter_rows_by([this, match = translation::make_ci_matcher(text)](std::size_t row) {
 			return match(filter_options_[row]);
 		});
-
-	// Disable rename, dismiss, and OK buttons if no units are shown
-	find_widget<button>("rename").set_active(shown > 0);
-	find_widget<button>("dismiss").set_active(shown > 0);
-	find_widget<button>("ok").set_active(shown > 0);
 }
 
 void units_dialog::update_gender(const unit_race::GENDER val)
@@ -549,6 +567,13 @@ std::unique_ptr<units_dialog> units_dialog::build_recruit_dialog(
 		.set_help_topic("recruit_and_recall")
 		.set_row_num(recruit_list.size());
 
+	// Keep price markup and icon paths out of the search index.
+	dlg->find_widget<text_box>("filter_box").set_tooltip(_("Filter:") + " " + _("Type") + ", " + _("Lvl"));
+	dlg->set_filter_generator([&recruit_list](std::size_t index) {
+		const auto* type = recruit_list[index];
+		return std::vector<std::string>{type->type_name().str(), std::to_string(type->level())};
+	});
+
 	dlg->set_tooltip_generator([&](std::size_t index) {
 		// Show the error message in case of disabled units, if any.
 		return err_msgs_map[recruit_list[index]];
@@ -571,14 +596,14 @@ std::unique_ptr<units_dialog> units_dialog::build_unit_list_dialog(std::vector<u
 
 	// Rename functionality
 	button& rename = dlg->find_widget<button>("rename");
-	connect_signal_mouse_left_click(rename, [&](auto&&...) {
-		dlg->rename_unit(unit_list);
+	connect_signal_mouse_left_click(rename, [dialog = dlg.get(), &unit_list](auto&&...) {
+		dialog->rename_unit(unit_list);
 	});
 
 	// Mark favorite functionality
 	button& favorite = dlg->find_widget<button>("mark_favorite");
-	connect_signal_mouse_left_click(favorite, [&](auto&&...) {
-		dlg->toggle_favorite(unit_list);
+	connect_signal_mouse_left_click(favorite, [dialog = dlg.get(), &unit_list](auto&&...) {
+		dialog->toggle_favorite(unit_list);
 	});
 
 	auto set_column = dlg->make_column_builder(unit_list);
@@ -631,11 +656,7 @@ std::unique_ptr<units_dialog> units_dialog::build_unit_list_dialog(std::vector<u
 			}
 			return markup::span_color(unit->xp_color(), exp_str.str());
 		},
-		[](const auto& unit) {
-			// this allows 0/35, 0/100 etc to be sorted
-			// also sorts 23/35 before 0/35, after which 0/100 comes
-			return unit->experience() + unit->max_experience();
-		});
+		xp_sort_key);
 
 	set_column("unit_status", [](const auto& unit) {
 		// Status
@@ -716,20 +737,20 @@ std::unique_ptr<units_dialog> units_dialog::build_recall_dialog(
 
 	// Rename functionality
 	button& rename = dlg->find_widget<button>("rename");
-	connect_signal_mouse_left_click(rename, [&](auto&&...) {
-		dlg->rename_unit(recall_list);
+	connect_signal_mouse_left_click(rename, [dialog = dlg.get(), &recall_list](auto&&...) {
+		dialog->rename_unit(recall_list);
 	});
 
 	// Dismiss functionality
 	button& dismiss = dlg->find_widget<button>("dismiss");
-	connect_signal_mouse_left_click(dismiss, [&](auto&&...) {
-		dlg->dismiss_unit(recall_list, team);
+	connect_signal_mouse_left_click(dismiss, [dialog = dlg.get(), &recall_list, &team](auto&&...) {
+		dialog->dismiss_unit(recall_list, team);
 	});
 
 	// Mark favorite functionality
 	button& favorite = dlg->find_widget<button>("mark_favorite");
-	connect_signal_mouse_left_click(favorite, [&](auto&&...) {
-		dlg->toggle_favorite(recall_list);
+	connect_signal_mouse_left_click(favorite, [dialog = dlg.get(), &recall_list](auto&&...) {
+		dialog->toggle_favorite(recall_list);
 	});
 
 	auto set_column = dlg->make_column_builder(recall_list);
@@ -809,9 +830,7 @@ std::unique_ptr<units_dialog> units_dialog::build_recall_dialog(
 				return markup::span_color(col, font::unicode_en_dash);
 			}
 		},
-		[](const auto& unit) {
-			return std::tuple(static_cast<int>(unit->experience_to_advance()), unit->max_experience());
-		});
+		xp_sort_key);
 
 	set_column("unit_traits",
 		[recallable](const auto& unit) {
