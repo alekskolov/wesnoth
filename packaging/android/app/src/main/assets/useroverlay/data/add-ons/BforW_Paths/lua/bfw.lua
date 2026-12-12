@@ -1992,6 +1992,11 @@ function bfw.on_any_death(dead, k)
     while #names > 30 do table.remove(names, 1) end
     wml.variables.bfw_fallen_names = table.concat(names, ", ")
     bfw.chron_v("fallen", dead, { x = esc(bfw.class_name(dead)), n = dead.level })
+    -- balance Д9: «Память павших» reaches its next step (3rd / 7th fallen veteran)
+    local f = wml.variables.bfw_fallen
+    if tostring(wml.variables.bfw_council or ""):find(",memory,", 1, true) and bfw.memory_bonus(f) > bfw.memory_bonus(f - 1) then
+      bfw.chron("Память павших крепнет: со следующего боя все атаки армии наносят на " .. bfw.memory_bonus(f) .. " урона больше.")
+    end
   end
   -- a fallen battle brother leaves his partner grieving (and seeking revenge)
   if player_side(dead.side) and dead.variables.bfw_bond then
@@ -2787,8 +2792,8 @@ NODES = {
   -- Дух
   { id = "laststand", short = "+20% урона, когда ≤30% здоровья", branch = "Дух", tier = 1, cost = 4, name = "Последний рубеж",
     text = "Бойцы, у которых осталось не больше 30% здоровья, наносят на 20% больше урона. Не складывается с «Добить раненого», натиском, отвагой и местью: действует самый сильный бонус." },
-  { id = "memory", short = "+1% урона за павшего ветерана (до 10%)", branch = "Дух", tier = 2, cost = 7, name = "Память павших",
-    text = "Каждый павший ветеран (2-го уровня и выше) навсегда добавляет армии +1% к урону (не больше +10%; учитывается со следующего боя)." },
+  { id = "memory", short = "+1 к урону после 3 павших ветеранов, +2 после 7", branch = "Дух", tier = 2, cost = 7, name = "Память павших",
+    text = "Павшие ветераны (2-го уровня и выше) не забыты: после трёх павших все атаки армии наносят на 1 урона больше, после семи — на 2 больше (учитывается со следующего боя)." },
   { id = "miracle", short = "приказ: всем +8 здоровья, яд снят", branch = "Дух", tier = 3, cost = 10, name = "Молитва",
     text = "Раз за бой лидер может вознести молитву: все ваши бойцы восстанавливают 8 здоровья и излечиваются от яда. Лидер теряет атаку в этот ход." },
   { id = "retribution", short = "сразил врага — ещё атака (раз за бой)", branch = "Сталь", tier = 4, cost = 14, name = "Удар возмездия",
@@ -2859,14 +2864,32 @@ local function army_objects()
         description = "Союзники рядом с лидером восстанавливают 4 здоровья в начале хода.", T.affect_adjacent {} } } } }
   end
   if has_node("memory") then
-    local v = math.min(10, wml.variables.bfw_fallen or 0)
+    -- balance Д9: flat +1 after 3 fallen veterans, +2 after 7 (was +1% per fallen up to 10%, which the engine rounded
+    -- away on most attacks). v2 ids; the prefix replaces the old bfw_doc_memory_<n> objects of existing saves
+    local v = bfw.memory_bonus()
     if v > 0 then
-      list[#list + 1] = { id = "bfw_doc_memory_" .. v, prefix = "bfw_doc_memory_",
-        name = "Память павших", description = "Павшие ветераны не забыты: +" .. v .. "% к урону.",
-        T.effect { apply_to = "attack", increase_damage = v .. "%" } }
+      list[#list + 1] = { id = "bfw_doc_memory_v2_" .. v, prefix = "bfw_doc_memory_",
+        name = "Память павших", description = "Павшие ветераны не забыты: +" .. v .. " к урону всех атак.",
+        T.effect { apply_to = "attack", increase_damage = v } }
     end
   end
   return list
+end
+
+-- «Память павших»: the flat damage bonus for the stored count of fallen veterans (0 / 1 / 2)
+local MEMORY_STEPS = { 3, 7 }
+function bfw.memory_bonus(fallen)
+  fallen = fallen or wml.variables.bfw_fallen or 0
+  local v = 0
+  for i, n in ipairs(MEMORY_STEPS) do if fallen >= n then v = i end end
+  return v
+end
+function bfw.memory_state_text()
+  local f = wml.variables.bfw_fallen or 0
+  local v = bfw.memory_bonus(f)
+  local nxt = MEMORY_STEPS[v + 1]
+  return "Павших ветеранов: " .. f .. (v > 0 and (" — сейчас +" .. v .. " к урону") or " — бонуса пока нет")
+    .. (nxt and (", +" .. (v + 1) .. " с " .. nxt .. "-го павшего") or "") .. "."
 end
 
 function apply_army(u)
@@ -2874,6 +2897,12 @@ function apply_army(u)
   local have = {}
   local mods0 = wml.get_child(u.__cfg, "modifications")
   if mods0 then for ob in wml.child_range(mods0, "object") do if ob.id then have[ob.id] = true end end end
+  if has_node("memory") and bfw.memory_bonus() == 0 then
+    -- balance Д9: an old +1%/+2% object (fewer than 3 fallen) carries no bonus now
+    for id in pairs(have) do
+      if id:sub(1, 15) == "bfw_doc_memory_" then wesnoth.units.remove_modifications(u, { id = id }) end
+    end
+  end
   for _, o in ipairs(army_objects()) do
     if not have[o.id] and not (o.leader_only and not u.canrecruit) then
       if o.prefix then
@@ -2988,7 +3017,8 @@ function bfw.council_view()
     can_act = player_side(1) and wesnoth.current.side == 1 }
   for _, n in ipairs(NODES) do
     local st = has_node(n.id) and "taken" or (node_open(n) and (glory >= n.cost and "ok" or "poor") or "closed")
-    out.nodes[#out.nodes + 1] = { id = n.id, name = n.name, branch = n.branch, tier = n.tier, cost = n.cost, text = n.text,
+    out.nodes[#out.nodes + 1] = { id = n.id, name = n.name, branch = n.branch, tier = n.tier, cost = n.cost,
+      text = n.id == "memory" and (n.text .. " " .. bfw.memory_state_text()) or n.text,
       short = n.short, state = st, late = st ~= "taken" and bfw.node_late_text(n.id) or nil,
       late_last = st ~= "taken" and bfw.node_late(n.id) == "last" or nil }
   end
