@@ -414,9 +414,12 @@ end
 -- 5. sync
 -- ===================================================================
 -- show: play the veteran moment + line when the look switches on now
+-- Return false only for a completed check that changed nothing. Skipped or
+-- failed checks return nil so that recall remains conservative about undo.
 function bfw.look_sync(u, show)
   if busy or not u or not u.valid then return end
   busy = true
+  local changed = false
   local ok, e = pcall(function()
     local want = bfw.vet_wanted(u)
     local has = (u.variation or "") == VET_ID
@@ -424,6 +427,7 @@ function bfw.look_sync(u, show)
       -- the engine (unit::advance_to) applies a variation passed to transform from the base type, so a woman would
       -- get the base [variation] (the man's veteran art and portrait). A second transform to the type itself
       -- re-resolves gender, then the variation the unit now carries: her [female] [variation].
+      changed = true
       wesnoth.units.transform(u, u.type, VET_ID)
       wesnoth.units.transform(u, u.type)
       if show then
@@ -433,16 +437,22 @@ function bfw.look_sync(u, show)
     elseif has and not want and wesnoth.unit_types[u.type] and wesnoth.unit_types[u.type].variations then
       -- qualifies no more (only reachable by a type change into a type that has the look, which needs the rule)
       local id = u.id
+      changed = true
       drop_variation(u)
       u = wesnoth.units.get(id) or wesnoth.units.find_on_recall { id = id }[1]
     end
     if u then
-      ring_sync(u)
-      u.variables.bfw_look_picks = picks(u)
+      if ring_sync(u) then changed = true end
+      local n = picks(u)
+      if u.variables.bfw_look_picks ~= n then
+        u.variables.bfw_look_picks = n
+        changed = true
+      end
     end
   end)
   busy = false
-  if not ok and bfw.report then pcall(bfw.report, "look_sync: " .. tostring(e)) end
+  if ok then return changed end
+  if bfw.report then pcall(bfw.report, "look_sync: " .. tostring(e)) end
 end
 
 function bfw.look_sync_all()
@@ -541,7 +551,8 @@ function bfw.look_prestart() bfw.look_sync_all() end
 function bfw.look_recall()
   local c = wesnoth.current.event_context
   local u = c.x1 and wesnoth.units.get(c.x1, c.y1)
-  if u then bfw.look_sync(u) end
+  -- This is a separate recall handler. Other handlers and fog still veto undo.
+  if u and bfw.look_sync(u) == false then bfw.undoable() end
 end
 function bfw.look_turn()
   for _, u in ipairs(wesnoth.units.find_on_map { side = wesnoth.current.side }) do bfw.look_sync(u) end

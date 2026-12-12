@@ -251,13 +251,18 @@ void undo_list::write(config & cfg) const
 void undo_list::init_action()
 {
 	current_ = std::make_unique<undo_action_container>();
-	redos_.clear();
 }
 
 
 void undo_list::finish_action(bool can_undo)
 {
 	if(current_) {
+		// An undoable command without steps (e.g. viewing a menu) is
+		// discarded by cleanup_action(). Keep the previous redo branch
+		// until a real action replaces it. Blocked actions clear both stacks.
+		if(!current_->empty()) {
+			redos_.clear();
+		}
 		current_->combine_moves();
 		current_->set_unit_id_diff(synced_context::get_unit_id_diff());
 		undos_.emplace_back(std::move(current_));
@@ -269,8 +274,7 @@ void undo_list::finish_action(bool can_undo)
 
 void undo_list::cleanup_action()
 {
-	// This in particular makes sure no commands that do nothing stay on the undo stack but also on the recorder
-	// in particular so that menu items that did nothing because the user aborted in a custom menu dont persist on the replay.
+	// Discard empty commands (e.g. closing a menu) from history and replay.
 	if(!undos_.empty() && undos_.back()->empty()) {
 		undo();
 	}
@@ -285,8 +289,7 @@ void undo_list::undo()
 
 	const events::command_disabler disable_commands;
 
-	// Get the action to undo. (This will be placed on the redo stack, but
-	// only if the undo is successful.)
+	// Only non-empty actions can be redone after a successful undo.
 	auto action = std::move(undos_.back());
 	if(!action->undo(side_)) {
 		return;
@@ -294,8 +297,13 @@ void undo_list::undo()
 
 	// Bookkeeping.
 	undos_.pop_back();
-	redos_.emplace_back(new config());
-	resources::recorder->undo_cut(*redos_.back());
+	if(action->empty()) {
+		// Drop the no-op and its recorded choices, without offering it as Redo.
+		resources::recorder->undo();
+	} else {
+		redos_.emplace_back(new config());
+		resources::recorder->undo_cut(*redos_.back());
+	}
 
 	resources::whiteboard->on_gamestate_change();
 

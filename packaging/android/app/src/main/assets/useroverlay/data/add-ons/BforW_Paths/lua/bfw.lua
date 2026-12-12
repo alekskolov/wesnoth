@@ -1582,6 +1582,11 @@ function bfw.on_prestart()
   end
   wml.variables.bfw_scout_spots = nil
   for _, u in ipairs(all) do
+    -- Side-turn resets only visit the map. A survivor waiting on the recall list
+    -- must not bring last scenario's movement into its first counterattack.
+    u.variables.bfw_moved = nil
+    u.variables.bfw_walked = nil
+    u.variables.bfw_hold = nil
     u.variables.bfw_icpt = nil
     local vars = wml.get_child(u.__cfg, "variables")
     if vars then for k in pairs(vars) do if type(k) == "string" and k:sub(1, 8) == "bfw_pal_" then u.variables[k] = nil end end end
