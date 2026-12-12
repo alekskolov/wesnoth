@@ -610,10 +610,12 @@ end
 -- ===================================================================
 -- «Боец»: a sign (page «Снаряжение», slot «Знаки») and a line (page «Характеристики», «Основное»)
 -- ===================================================================
+-- sub: the «Знаки» card's second line on the «Снаряжение» page (the line itself is the card's detail title; the doll
+-- shows ONE card per stage: the «Характеристики» line card with the same title is dropped there, see bfw.doll_wml)
 local TXT = {
-  { line = "В бойце что-то пробуждается…",
+  { line = "В бойце что-то пробуждается…", sub = "Что-то пробуждается — сражайтесь в том же духе",
     text = "Этот боец сражается по-особенному. Если продолжит в том же духе, при повышении уровня ему может открыться иной путь." },
-  { line = "Путь пробудился!",
+  { line = "Путь пробудился!", sub = "Путь пробудился — откроется при повышении",
     text = "При следующем повышении уровня этому бойцу откроется особый путь. Выбирать его или нет — решать вам." },
 }
 local ICON = "misc/bfw/icons/hidden.png"
@@ -627,5 +629,5 @@ function bfw.hb_doll_item(u)
   local st = stage(u)
   if st == 0 then return nil end
   local x = TXT[st]
-  return { id = "bfw_hb_sign", icon = ICON, name = x.line, text = x.text, count = 1 }
+  return { id = "bfw_hb_sign", icon = ICON, name = x.line, sub = x.sub, text = x.text, count = 1 }
 end

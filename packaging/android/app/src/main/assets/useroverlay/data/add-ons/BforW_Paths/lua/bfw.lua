@@ -4422,12 +4422,25 @@ function bfw.doll_wml(u, slots, stats, nav, compact)
     end
     return { w = T2.grid(rows), o = { align = "left" } }
   end
+  -- «Путь пробудился!» == «Путь пробудился»: markup, case and the closing !/…/. do not make two texts different
+  local function plain(x)
+    local t = tostring(x or ""):gsub("<[^>]*>", ""):gsub("&[%a#%d]+;", ""):gsub("^%s+", "")
+    repeat
+      local n = #t
+      t = t:gsub("[%s!.:]+$", ""):gsub("…$", "")
+    until #t == n
+    return t
+  end
   local function slot_card(k, mark)
     local s = SLOT_BY[k]
     local items = slots[k]
     local title = (mark and (G.col("gold", "◆") .. " ") or "") .. s.cap
-    return G.card("slot_" .. k, G.hd(items[1].icon) or G.icon(k), title, slot_value(items),
-      (k == "relic" or k == "trophy") and "bfw_card_gold" or "bfw_card")
+    -- an item with its own card line (sub: the hidden-path sign) gets it on two lines; never a line equal to the title
+    local single = #items == 1 and items[1].count == 1 and items[1].sub
+    local sub = single and G.esc(G.cut(items[1].sub, 56)) or slot_value(items)
+    if sub and plain(sub) == plain(s.cap) then sub = nil end
+    return G.card("slot_" .. k, G.hd(items[1].icon) or G.icon(k), title, sub,
+      (k == "relic" or k == "trophy") and "bfw_card_gold" or "bfw_card", single and { wrap = true, cpl = 30 } or nil)
   end
 
   -- page 1: Снаряжение
@@ -4448,13 +4461,24 @@ function bfw.doll_wml(u, slots, stats, nav, compact)
   p1[#p1 + 1] = h2("ПУТЬ БОЙЦА")
   local cards = {}
   for _, k in ipairs(m.path) do cards[#cards + 1] = slot_card(k, false) end
+  -- names already on a slot card of this page (the hidden-path sign «Путь пробудился!» in «Знаки»): a line card with
+  -- the same title would only repeat it (phone report 12.2026: «Знаки / Путь пробудился!» + «Путь пробудился! / Путь
+  -- пробудился!»)
+  local shown = {}
+  for _, grp in ipairs({ m.dist, m.path }) do
+    for _, k in ipairs(grp) do for _, it in ipairs(slots[k]) do shown[plain(it.name)] = true end end
+  end
   for _, en in ipairs(m.paths) do
     -- the line repeats the title («Задатки: A / B»): drop it, and give the rest two lines (no hover on a phone)
     local t = G.cut(en.title or "", 24)
-    local line = G.cut(en.line or "", 200)
-    if line:sub(1, #t + 1) == t .. ":" then line = line:sub(#t + 2):gsub("^%s+", "") end
-    cards[#cards + 1] = G.card("st_" .. en.i, G.icon(en.title == "Задатки" and "talents" or "mark"), G.esc(t),
-      G.esc(G.cut(line, 56)), "bfw_card_cobalt", { wrap = true, cpl = 30 })
+    if not shown[plain(en.title)] then
+      local line = G.cut(en.line or "", 200)
+      if line:sub(1, #t + 1) == t .. ":" then line = line:sub(#t + 2):gsub("^%s+", "") end
+      local sub = G.esc(G.cut(line, 56))
+      if plain(line) == plain(en.title) or plain(line) == "" then sub = nil end   -- never title == subtitle
+      cards[#cards + 1] = G.card("st_" .. en.i, G.icon(en.title == "Задатки" and "talents" or "mark"), G.esc(t),
+        sub, "bfw_card_cobalt", { wrap = true, cpl = 30 })
+    end
   end
   if #cards > 0 then p1[#p1 + 1] = card_grid(cards) end
   if #m.path_free > 0 then

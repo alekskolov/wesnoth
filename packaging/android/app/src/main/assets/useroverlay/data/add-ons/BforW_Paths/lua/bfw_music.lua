@@ -153,3 +153,147 @@ function bfw.help_note()
     .. ", мелодий в них: " .. track_total(books) .. ". В каждом бою к музыке кампании добавляется до " .. TRACKS
     .. " из них; особая музыка сюжета их сменяет.</span>"
 end
+
+-- ---- step sounds for every unit on the map (patch 0087) -------------------------------------------------------------
+-- One step sound per real step for EVERY unit on the map: mainline, campaign and the mod's own types. Until 0087 gen
+-- step_sound put a sound layer only into the mod types' [movement_anim]s, so a campaign army (Spearman, Elvish Fighter,
+-- Horseman ...) never made a sound, and the anim layer doubled in real moves (the anim runs on while the engine fires
+-- the hex events between steps: 9 sounds for 5 hexes). Now gen adds no layer (STEP_SND_ANIM = False) and the engine's
+-- «exit hex» event (fired for every step of a real move, right before the step is animated) plays one variant of
+-- bforw/move/move-<gait>[-<surface>]-1..3.ogg. Gait: gen step_gait; surface: the step dust's terrain branches, of the
+-- hex being left (grass/mud, snow, sand, shallow water, else stone). A type whose movement anim has a frame sound of
+-- its own is left to it. It runs as the global game_events.on_event callback, not as an event handler: no handler
+-- fires, nothing is written (undo stays possible, no WML variable, no synced random: the engine's pick_one draws the
+-- variant from its unsynced generator), so replays and MP stay in sync. Silent when the move is not shown: skipped
+-- replays, «skip AI moves», both hexes fogged for the viewing side, an enemy the viewer cannot see, teleports.
+-- Scripted [move_unit] (move_unit_fake) fires no hex events: cutscene walks are silent, as in mainline.
+do
+  local DIR = "bforw/move/"
+  local SURF = {
+    { "grass", "G*,G*^*,Hh,Hh^*,Re,Re^*,Rb,Rb^*,Rd,Rd^*,Tb,Tb^*,Sm,Sm^*" },
+    { "snow", "A*,A*^*,Ha*,Ha*^*,Ms*,Ms*^*" },
+    { "sand", "D*,D*^*,Hd*,Hd*^*" },
+    { "water", "Ww,Ww^*,Wwt,Wwt^*,Wwg,Wwg^*,Wwr,Wwr^*,Wwf,Wwf^*,Ss,Ss^*" },
+  }
+  local WATER = "W*,W*^*,S*,S*^*"
+  local tinfo, surf_cache, swim_cache = {}, {}, {}
+
+  -- (gait, land gait for swimmers or nil): gen.py step_gait
+  local function gait_of(tid, race, mt)
+    local low = tid:lower()
+    if mt:find("fly", 1, true) or mt:find("glide", 1, true) or race == "bats" or race == "raven" or race == "gryphon" then
+      return (race == "drake" or race == "gryphon" or race == "monster") and "wing-big" or "wing"
+    end
+    if mt:find("float", 1, true) or mt:find("spirit", 1, true) then return "ghost" end
+    if mt == "swimmer" or mt == "naga" or mt == "deepsea" then return "swim", (mt ~= "deepsea") and "slither" or nil end
+    if race == "undead" and mt == "undeadfoot" then return low:find("rider", 1, true) and "hoof" or "bone" end
+    if mt == "mounted" or mt == "dunehorse" or race == "horse" then return "hoof" end
+    if race == "wolf" or mt == "beastfoot" then return "paw" end
+    if race == "troll" or race == "ogre" or race == "wose" or race == "drake" or mt == "largefoot" or mt == "treefolk"
+        or low:find("golem", 1, true) then return "heavy" end
+    if race == "dwarf" or mt:find("armored", 1, true) then return "armor" end
+    if race == "lizard" or race == "naga" then return "slither" end
+    return "foot"
+  end
+
+  -- a frame sound anywhere in an anim (the mod's bfw_snd layer, a core flapping sound ...)
+  local function anim_sound(cfg)
+    for k, v in pairs(cfg) do
+      if type(k) == "string" then
+        if k:sub(-5) == "sound" and tostring(v) ~= "" then return true end
+      elseif type(v) == "table" and type(v[2]) == "table" and anim_sound(v[2]) then
+        return true
+      end
+    end
+    return false
+  end
+
+  -- per type: false (has its own movement sounds / unknown) or { gait, land }
+  local function type_info(tid)
+    local i = tinfo[tid]
+    if i ~= nil then return i end
+    i = false
+    local ut = wesnoth.unit_types[tid]
+    if ut then
+      local c = ut.__cfg
+      local own = false
+      for _, a in ipairs(wml.child_array(c, "movement_anim")) do own = own or anim_sound(a) end
+      for _, a in ipairs(wml.child_array(c, "animation")) do
+        if tostring(a.apply_to or ""):find("movement", 1, true) then own = own or anim_sound(a) end
+      end
+      if not own then
+        local g, land = gait_of(tostring(tid), tostring(c.race or ""), tostring(c.movement_type or ""))
+        i = { gait = g, land = land }
+      end
+    end
+    tinfo[tid] = i
+    return i
+  end
+
+  local function surface(loc)
+    local code = wesnoth.current.map[loc]
+    local s = surf_cache[code]
+    if s == nil then
+      s = "stone"
+      for _, p in ipairs(SURF) do
+        if wesnoth.map.matches(loc, { terrain = p[2] }) then s = p[1] break end
+      end
+      surf_cache[code] = s
+    end
+    return s
+  end
+
+  local function is_water(loc)
+    local code = wesnoth.current.map[loc]
+    local w = swim_cache[code]
+    if w == nil then w = wesnoth.map.matches(loc, { terrain = WATER }) swim_cache[code] = w end
+    return w
+  end
+
+  local function shown(u, a, b)
+    if wesnoth.interface.is_skipping_messages() then return false end
+    local cs = wesnoth.sides[wesnoth.current.side]
+    if cs and cs.controller == "ai" and wesnoth.preferences.skip_ai_moves == true then return false end
+    local vs = wesnoth.interface.get_viewing_side()
+    if vs and vs > 0 and vs <= #wesnoth.sides then
+      if wesnoth.sides.is_fogged(vs, a) and wesnoth.sides.is_fogged(vs, b) then return false end
+      if wesnoth.sides.is_enemy(u.side, vs) and not u:matches { wml.tag.filter_vision { side = vs } } then return false end
+    end
+    return true
+  end
+
+  function bfw.step_sound_for(u, a)
+    local i = type_info(u.type)
+    if not i then return nil end
+    local g = i.gait
+    if g == "swim" and i.land and not is_water(a) then g = i.land end
+    local n = (g == "swim" or g == "wing" or g == "wing-big" or g == "ghost") and ("move-" .. g)
+      or ("move-" .. g .. "-" .. surface(a))
+    return DIR .. n .. "-1.ogg," .. DIR .. n .. "-2.ogg," .. DIR .. n .. "-3.ogg"
+  end
+
+  local function on_exit_hex()
+    local ec = wesnoth.current.event_context
+    if not (ec and ec.x1 and ec.x2) then return end
+    local a, b = { ec.x1, ec.y1 }, { ec.x2, ec.y2 }
+    if wesnoth.map.distance_between(a, b) ~= 1 then return end     -- teleport: no step
+    local u = wesnoth.units.get(a[1], a[2])
+    if not u then return end
+    local snd = bfw.step_sound_for(u, a)
+    if snd and shown(u, a, b) then wesnoth.audio.play(snd) end
+  end
+
+  -- the engine's game_events table answers a missing callback with a no-op (the mock engine errors): read it guarded
+  local okp, prev = pcall(function() return wesnoth.game_events.on_event end)
+  if not okp then prev = nil end
+  if not rawget(_G, "BFW_STEP_SND_HOOK") then
+    BFW_STEP_SND_HOOK = true
+    wesnoth.game_events.on_event = function(name)
+      if prev then prev(name) end
+      if name == "exit hex" or name == "exit_hex" then
+        local ok, e = pcall(on_exit_hex)
+        if not ok then log_err("step sound: " .. tostring(e)) end
+      end
+    end
+  end
+end
