@@ -80,9 +80,20 @@ end
 -- eligibility
 -- ===================================================================
 local PICK_PREFIX = { "bfw_perk_", "bfw_mast_", "bfw_gm_" }
-local function is_pick(id)
+-- SotBE replaces amla_default with repeatable health and weapon picks.
+-- Only its own L3 paths can turn them into a legend's first branch.
+local function is_sotbe()
+  local campaign = wesnoth.scenario and wesnoth.scenario.campaign
+  return campaign and campaign.id == "Son_of_the_Black-Eye"
+end
+local function sotbe_branch(id)
+  if id == "wol_amla_hitpoints" then return "flesh" end
+  if tostring(id):match("^sotbe_amla_damage%d+_") then return "glory" end
+end
+local function is_pick(id, u)
   id = tostring(id or "")
   if id == "amla_default" then return true end
+  if sotbe_branch(id) then return D.src[u.type] and is_sotbe() end
   for _, p in ipairs(PICK_PREFIX) do
     if id:sub(1, #p) == p then return true end
   end
@@ -94,7 +105,7 @@ local function pick_mods(u)
   local mods = wml.get_child(u.__cfg, "modifications")
   if not mods then return out end
   for a in wml.child_range(mods, "advancement") do
-    if is_pick(a.id) then
+    if is_pick(a.id, u) then
       local d = tostring(a.description or "")
       -- bugfix: first line only; a lucky pick (bfw_random.lua) reads «★ Удача! «Name»\n…» and has no "Name:" (its
       -- whole three-line text went into «Мастерство, вошедшее в легенду»)
@@ -109,6 +120,8 @@ function bfw.asc_picks(u) return #pick_mods(u) end
 -- r10: which mastery branch the veteran walked: "flesh" (Путь стойкости / a group tree's B side) or "glory" (Путь
 -- силы / A side; also on a tie or with plain AMLAs only). Each pick follows its require_amla chain to the tier-1 root.
 local function root_branch(id)
+  local native = sotbe_branch(id)
+  if native then return native end
   if id == "bfw_perk_might" or id:match("^bfw_gm_.+_a$") then return "glory" end
   if id == "bfw_perk_endure" or id:match("^bfw_gm_.+_b$") then return "flesh" end
   return nil
@@ -118,7 +131,7 @@ function bfw.asc_branch(u)
   if not mods then return "glory" end
   local req, list = {}, {}
   for a in wml.child_range(mods, "advancement") do
-    if is_pick(a.id) then
+    if is_pick(a.id, u) then
       local id = tostring(a.id)
       req[id] = tostring(a.require_amla or ""):match("^([^,]+)")
       list[#list + 1] = id
@@ -236,7 +249,12 @@ end
 function bfw.pace_xp_sync(u)
   if not u or not u.valid then return end
   local pct = 0
-  if player_side(u.side) and #u.advances_to == 0 and not (bfw.outsider and bfw.outsider(u)) then pct = bfw.pace_xp_pct() end
+  -- TDG caps spell mana at max_experience - 1. Match its difficulty
+  -- compensation by type, including the mirrors but not polymorph forms.
+  local mana = u.type and u.type:match("^Delfador L[1-4]$") and bfw.is_tdg and bfw.is_tdg()
+  if not mana and player_side(u.side) and #u.advances_to == 0 and not (bfw.outsider and bfw.outsider(u)) then
+    pct = bfw.pace_xp_pct()
+  end
   local o = pace_xp_obj(u)
   if (o and tonumber(o.bfw_pct) or 0) == pct then return end
   if o then wesnoth.units.remove_modifications(u, { id = PACE_XP_ID }, "object") end
@@ -254,6 +272,16 @@ function bfw.pace_xp_all()
   end
 end
 do
+  -- A mid-scenario save from before the fix may still have the discount.
+  -- Repair only these units on a synced turn, never mutate saves in preload.
+  local _turn = bfw.side_turn_reset
+  function bfw.side_turn_reset()
+    if _turn then _turn() end
+    if wesnoth.current.side == 1 and bfw.is_tdg and bfw.is_tdg() then
+      local filter = { type = "Delfador L1,Delfador L2,Delfador L3,Delfador L4" }
+      for _, u in ipairs(wesnoth.units.find(filter)) do bfw.pace_xp_sync(u) end
+    end
+  end
   local _pre = bfw.on_prestart
   function bfw.on_prestart()
     if _pre then _pre() end
@@ -348,11 +376,20 @@ local function type_option(u, slug)
   local tid = target_type(u, slug)
   local f = D.forms[slug]
   local stats, abil = type_line(tid)
+  local notice = ""
+  if is_sotbe() then
+    for _, p in ipairs(pick_mods(u)) do
+      if sotbe_branch(p.id) then
+        notice = "\nУлучшения кампании заменятся бонусом легенды."
+        break
+      end
+    end
+  end
   return { id = "bfw_asc_" .. slug, strict_amla = false, max_times = 1, always_display = true,
     image = (f.image and f.image ~= "") and f.image or "icons/amla-default.png",
     description = "Вознесение: " .. form_name(u, slug) .. ", ур. 4. " .. upkeep_text(u) .. "\n" .. stats
       .. "\n" .. (abil and (abil .. ". ") or "") .. "Предание: «" .. f.sig .. "»."
-      .. "\nСразу: «" .. BRANCH_NAME[bfw.asc_branch(u)] .. "».",
+      .. "\nСразу: «" .. BRANCH_NAME[bfw.asc_branch(u)] .. "»." .. notice,
     T.filter { type = u.type } }   -- Д1 (was level=3: a level-raising item hid the option)
 end
 
@@ -395,6 +432,30 @@ local function mantle_option(u, slug)
   return opt
 end
 
+-- With BforW type promotions available, strict_amla hides all the campaign's
+-- L2 upgrades. Offer a copy of each for this choice only. Picking one commits
+-- to the original specialist path: its permanent effect closes type upgrades,
+-- then the regular strict AMLAs take over. Preserve ids for max_times.
+local function offer_specialization(u)
+  if u.type ~= "Goblin Pillager" and u.type ~= "Troll Rocklobber" then return end
+  if not player_side(u.side) or not is_sotbe() or (bfw.outsider and bfw.outsider(u)) then return end
+  bfw.offer_clear(u, "bfw_asc_offer")
+  local types = table.concat(u.advances_to, ",")
+  if types == "" then return end
+  local opts = {}
+  for _, a in ipairs(u.advancements) do
+    if yes(a.strict_amla) and sotbe_branch(a.id) then
+      local opt = {}
+      for k, v in pairs(a) do opt[k] = v end
+      opt.strict_amla = false
+      opt.description = (a.description or a.id) .. "\nОстаться на II уровне навсегда."
+      opt[#opt + 1] = T.effect { apply_to = "remove_advancement", types = types, T.filter { type = u.type } }
+      opts[#opts + 1] = opt
+    end
+  end
+  if #opts > 0 then bfw.offer_once(u, "bfw_asc_offer", opts) end
+end
+
 function bfw.asc_pre_advance()
   local c = wesnoth.current.event_context
   local u = c.x1 and wesnoth.units.get(c.x1, c.y1)
@@ -407,6 +468,7 @@ function bfw.asc_pre_advance()
     bfw.offer_clear(u)
     return
   end
+  offer_specialization(u)
   local forms, why = bfw.asc_forms(u)
   if not forms then
     if why == "full" then hint_once("bfw_hint_asc_full", u) end
@@ -482,8 +544,8 @@ function bfw.asc_post(u)
     v.bfw_legend_mantle = true
     v.bfw_legend_from = u.type
   else
-    -- 1. drop the mod-tree picks (and the scenario group-tree object that re-offers them): their effects and the
-    --    +20% XP raises would be re-applied to the new type; the legend's numbers already include a veteran's edge
+    -- 1. drop counted picks, including SotBE, and the scenario group-tree object: their effects and the
+    --    XP raises would be re-applied to the new type; the legend already includes a veteran's edge
     local picks = pick_mods(u)
     local branch = bfw.asc_branch(u)   -- before the picks go
     local names, seen = {}, {}
@@ -509,7 +571,7 @@ function bfw.asc_post(u)
     v.bfw_legend_from = from
     v.bfw_legend_picks = table.concat(names, ", ")
     -- 3. r10: the legend tree's tier-1 pick of the veteran's branch comes for free (glory +10% damage / flesh +8 HP
-    --    and +5% resistances), so the numbers never drop below the veteran's; without the XP raise of an AMLA
+    --    and +5% resistances), without the XP raise of an AMLA. Repeatable SotBE bonuses can exceed this.
     local lg_id = branch == "flesh" and "bfw_lg_flesh" or "bfw_lg_glory"
     local tcfg = wesnoth.unit_types[u.type] and wesnoth.unit_types[u.type].__cfg
     for a in wml.child_range(tcfg or {}, "advancement") do
