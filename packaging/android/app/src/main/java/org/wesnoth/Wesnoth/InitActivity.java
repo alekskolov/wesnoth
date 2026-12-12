@@ -333,7 +333,11 @@ public class InitActivity extends Activity {
 
 			applyBundledOverlay();
 
-			applyBundledAddons();
+			if (!applyBundledAddons()) {
+				// the copy failed half way (the stamp is not written, so the next start tries again): tell the player
+				runOnUiThread(() -> Toast.makeText(this,
+					"Не удалось обновить дополнения. Перезапустите игру.", Toast.LENGTH_LONG).show());
+			}
 
 			storeStatus(status);
 
@@ -420,10 +424,10 @@ public class InitActivity extends Activity {
 	 * once per installed APK version, so fixes arrive with an app update and no
 	 * manual copying is needed. Other add-ons and saves are left untouched.
 	 */
-	private void applyBundledAddons() {
+	private boolean applyBundledAddons() {
 		File userDir = getExternalFilesDir(null);
 		if (userDir == null) {
-			return;
+			return true;
 		}
 		try {
 			long stamp = getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime;
@@ -436,9 +440,10 @@ public class InitActivity extends Activity {
 					n = in.read(buf);
 				}
 				if (n > 0 && stampStr.equals(new String(buf, 0, n).trim())) {
-					return;
+					return true;
 				}
 			}
+			runOnUiThread(() -> updateProgress("Обновляем дополнения…", -1));
 			File addonsDir = new File(userDir, "data/add-ons");
 			addonsDir.mkdirs();
 			for (String obsolete : OBSOLETE_ADDONS) {
@@ -456,8 +461,10 @@ public class InitActivity extends Activity {
 				out.write(stampStr.getBytes());
 			}
 			Log.d("InitActivity", "Installed bundled add-ons");
+			return true;
 		} catch (Exception e) {
 			Log.e("InitActivity", "Failed to install bundled add-ons", e);
+			return false;
 		}
 	}
 
