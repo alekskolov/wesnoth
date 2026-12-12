@@ -108,14 +108,14 @@ end
 -- ===================================================================
 -- the record of one unit
 -- ===================================================================
-local function uname_raw(u)
-  if u.name and tostring(u.name) ~= "" then return tostring(u.name) end
+local function type_name(u)
+  if bfw.class_name then return bfw.class_name(u) end
   local t = wesnoth.unit_types[u.type]
   return tostring(t and t.name or u.type)
 end
-local function type_name(u)
-  local t = wesnoth.unit_types[u.type]
-  return tostring(t and t.name or u.type)
+local function uname_raw(u)
+  if u.name and tostring(u.name) ~= "" then return tostring(u.name) end
+  return type_name(u)
 end
 local function race_name(r)
   local ok, n = pcall(function() return wesnoth.races[r].name end)
@@ -141,6 +141,37 @@ local function titles(u)
   while #out > 6 do table.remove(out) end
   return out
 end
+-- vq2 Ч5: the hero's name as a whole word of a chronicle line («Мир» is not «Мирон» / «Миру»): the bytes around
+-- the match are not a letter, digit, «_» or a UTF-8 byte (Cyrillic letters are multi-byte; «—», ««», «»» are
+-- punctuation but multi-byte too: those are allowed explicitly)
+local PUNCT_MB = { ["«"] = true, ["»"] = true, ["—"] = true, ["–"] = true, ["…"] = true, ["„"] = true, ["“"] = true,
+  ["”"] = true, ["\u{A0}"] = true, ["’"] = true }
+local function edge_ok(l, i, before)
+  if before then
+    if i < 1 then return true end
+    local c = l:sub(i, i)
+    if c:byte() < 128 then return not c:match("[%w_]") end
+    local j = i   -- start of the multi-byte character ending at i
+    while j > 1 and l:byte(j) >= 128 and l:byte(j) < 192 do j = j - 1 end
+    return PUNCT_MB[l:sub(j, i)] or false
+  end
+  if i > #l then return true end
+  local c = l:sub(i, i)
+  if c:byte() < 128 then return not c:match("[%w_]") end
+  local b = c:byte()
+  local n = b >= 240 and 4 or (b >= 224 and 3 or 2)
+  return PUNCT_MB[l:sub(i, i + n - 1)] or false
+end
+function bfw.hall_names_in(line, needle)
+  if not needle or needle == "" then return false end
+  local from = 1
+  while true do
+    local a, b = line:find(needle, from, true)
+    if not a then return false end
+    if edge_ok(line, a - 1, true) and edge_ok(line, b + 1, false) then return true end
+    from = a + 1
+  end
+end
 -- chronicle lines that name the hero (only for a real name: a type name would match strangers), newest last
 local function deeds(u)
   if not (u.name and tostring(u.name) ~= "") then return {} end
@@ -148,7 +179,7 @@ local function deeds(u)
   local lines = {}
   local function scan(text)
     for l in tostring(text or ""):gmatch("[^\n]+") do
-      if l:find(needle, 1, true) then lines[#lines + 1] = short((l:gsub("^%s*•%s*", "")), 140) end
+      if bfw.hall_names_in(l, needle) then lines[#lines + 1] = short((l:gsub("^%s*•%s*", "")), 140) end
     end
   end
   local ok, arr = pcall(wml.array_access.get, "bfw_chron_list")
@@ -161,7 +192,9 @@ end
 function bfw.hall_record(u)
   local tl = titles(u)
   local dl = deeds(u)
+  local vet = tostring(u.variation or "") == (BFW_VET_ID or "bfw_vetlook") or nil
   return {
+    look = vet and "vet" or nil,
     name = uname_raw(u), id = tostring(u.id), type = tostring(u.type), type_name = type_name(u),
     race = tostring(u.race or ""), race_name = race_name(u.race), level = u.level, gender = u.gender or "male",
     legend = u.variables.bfw_legend, legend_name = legend_name(u),
@@ -501,7 +534,7 @@ function bfw.hall_offer(opts)
   if not opts.pick then
     sfx("bfw/saga.ogg")
     wesnoth.wml_actions.message { speaker = "narrator", image = "items/altar.png", caption = "Чертог героев",
-      message = "В Чертог героев " .. (#heroes == 1 and "вписан" or "вписаны") .. ": " .. table.concat(names, ", ")
+      message = "Теперь в Чертоге героев: " .. table.concat(names, ", ")
         .. ".\nИх можно увидеть в любой кампании: долгое нажатие на лидера → «Штаб» → «Чертог»." }
   end
   return #heroes
@@ -541,19 +574,29 @@ local function hero_img(h)
   return "units/unknown-unit.png~SCALE_INTO(48,48)"
 end
 local function g(h, m, f) return h.gender == "female" and f or m end
+-- the class name of a record: a woman's old record (before patch 0092) holds the base (male) name: her own one then
+function bfw.hall_tname(h)
+  local tn = tostring(h.type_name or "")
+  if h.gender == "female" and h.type and bfw.class_name then
+    local t = wesnoth.unit_types[tostring(h.type)]
+    if t and (tn == "" or tn == tostring(t.name)) then return bfw.class_name(tostring(h.type), "female") end
+  end
+  return tn
+end
 
 local function hero_text(h, run)
   local lines = {}
   local name = esc(h.name or "?")
   lines[#lines + 1] = "<b>" .. name .. "</b>"
-  if tostring(h.type_name or "") ~= "" and tostring(h.type_name) ~= tostring(h.name) then
-    lines[#lines + 1] = esc(h.type_name) .. ", уровень " .. tostring(h.level or "?")
+  local tn = bfw.hall_tname(h)
+  if tn ~= "" and tn ~= tostring(h.name) then
+    lines[#lines + 1] = esc(tn) .. ", уровень " .. tostring(h.level or "?")
   else
     lines[#lines + 1] = "Уровень " .. tostring(h.level or "?")
   end
   if tostring(h.race_name or "") ~= "" then lines[#lines + 1] = "Народ: " .. esc(h.race_name) end
   if h.legend_name and tostring(h.legend_name) ~= "" then lines[#lines + 1] = "★ Легенда армии: " .. esc(h.legend_name) end
-  if h.leader then lines[#lines + 1] = "Вёл армию в бой." end
+  if h.leader then lines[#lines + 1] = g(h, "Вёл", "Вела") .. " армию в бой." end
   if tostring(h.titles or "") ~= "" then lines[#lines + 1] = "Отличия: " .. esc(h.titles) end
   if (tonumber(h.kills) or 0) > 0 then lines[#lines + 1] = "Побед: " .. tostring(h.kills) end
   if tostring(h.deeds or "") ~= "" then
@@ -579,13 +622,19 @@ function bfw.hall_page()
       message = "Чертог пока пуст.\nПосле победы в последнем бою кампании сюда можно вписать до трёх героев армии. Они останутся здесь навсегда, во всех кампаниях." }
     return
   end
+  local PER, page = 30, 1   -- vq2 Ч2: pages instead of the old cap of 90 heroes
+  local npages = math.max(1, math.ceil(#list / PER))
   for _ = 1, 200 do   -- a runaway auto-answer (tests) must not loop forever
-    local opts = {}
-    for i = 1, math.min(#list, 90) do
+    local opts, idx = {}, {}
+    local first = (page - 1) * PER + 1
+    for i = first, math.min(#list, page * PER) do
       local x = list[i]
       opts[#opts + 1] = { image = hero_img(x.h), label = esc(short(x.h.name, 24))
         .. (x.h.legend_name and " ★" or "") .. " · ур. " .. tostring(x.h.level or "?") .. " · №" .. x.r.order }
+      idx[#opts] = i
     end
+    if page > 1 then opts[#opts + 1] = { label = "◀ Новее" } idx[#opts] = "newer" end
+    if page < npages then opts[#opts + 1] = { label = "Раньше ▶ (стр. " .. (page + 1) .. " из " .. npages .. ")" } idx[#opts] = "older" end
     opts[#opts + 1] = { label = "Назад" }
     local msg = "Героев: " .. #list .. ", походов: " .. #runs .. ". Нажмите на героя, чтобы прочитать о нём.\n"
     for i = 1, math.min(#runs, 6) do
@@ -594,10 +643,15 @@ function bfw.hall_page()
     end
     if #runs > 6 then msg = msg .. "\n…" end
     local i = gui.get_user_choice({ speaker = "narrator", image = "items/altar.png", caption = cap, message = msg }, opts)
-    local x = i and list[i]
-    if not x or i > 90 then return end
+    local pick = i and idx[i]
+    if pick == "newer" then page = page - 1
+    elseif pick == "older" then page = page + 1
+    elseif not pick then return
+    else
+    local x = list[pick]
     wesnoth.wml_actions.message { speaker = "narrator", image = hero_img(x.h):gsub("~SCALE_INTO%(48,48%)", ""),
       caption = cap, message = hero_text(x.h, x.r) }
+    end
   end
 end
 
@@ -605,6 +659,13 @@ end
 -- for the Штаб window (lua/bfw_hq.lua): hero card data, and «new in the Hall» (the «Штаб ●» marker)
 -- ===================================================================
 local function hero_portrait(h)
+  -- vq2 П1: a hero enrolled in the veteran look keeps it (only the veteran portrait of the record's gender)
+  local v = h.look == "vet" and BFW_VET and BFW_VET[tostring(h.type or "")]
+  if v then
+    local vp
+    if h.gender == "female" then vp = v.f and v.fp else vp = v.m and v.mp end
+    if vp and vp ~= "" then return vp end
+  end
   local t = h.type and wesnoth.unit_types[tostring(h.type)]
   local c = t and t.__cfg
   local p = c and c.profile and tostring(c.profile) or ""

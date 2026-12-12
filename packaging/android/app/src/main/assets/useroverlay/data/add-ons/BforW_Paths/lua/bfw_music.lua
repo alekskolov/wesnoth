@@ -170,12 +170,13 @@ end
 do
   local DIR = "bforw/move/"
   local SURF = {
+    { "stone", "*^B*" },   -- vq2 Д2: a bridge is a dry road step (no splash, no plash), whatever runs under it
     { "grass", "G*,G*^*,Hh,Hh^*,Re,Re^*,Rb,Rb^*,Rd,Rd^*,Tb,Tb^*,Sm,Sm^*" },
     { "snow", "A*,A*^*,Ha*,Ha*^*,Ms*,Ms*^*" },
     { "sand", "D*,D*^*,Hd*,Hd*^*" },
     { "water", "Ww,Ww^*,Wwt,Wwt^*,Wwg,Wwg^*,Wwr,Wwr^*,Wwf,Wwf^*,Ss,Ss^*" },
   }
-  local WATER = "W*,W*^*,S*,S*^*"
+  local WATER = "!,*^B*,!,W*,W*^*,S*,S*^*"   -- swimmers on a bridge take their land gait
   local tinfo, surf_cache, swim_cache = {}, {}, {}
 
   -- (gait, land gait for swimmers or nil): gen.py step_gait

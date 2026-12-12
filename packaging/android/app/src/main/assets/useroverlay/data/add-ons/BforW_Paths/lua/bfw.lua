@@ -236,7 +236,7 @@ function bfw.hint_note(var, u, title)
   local first = not wml.variables.bfw_hint_told
   wml.variables.bfw_hint_told = true
   local text = first and ("● Новое в справке: " .. title .. "  ·  Штаб → Справка") or ("● В справке: " .. title)
-  if not (bfw.hint_line and bfw.hint_line(text)) then
+  if not (bfw.hint_line and bfw.hint_line(text, { title = title, first = first })) then
     wesnoth.interface.float_label(at.x, at.y, "<span color='#a0d0ff'>" .. text .. "</span>")
   end
 end
@@ -275,10 +275,23 @@ local function esc(x) return (tostring(x):gsub("&", "&amp;"):gsub("<", "&lt;"):g
 local function g(u, m, f) return (u and u.gender == "female") and f or m end
 bfw.g = g
 
+-- vq2 П2: the class name in the unit's grammatical gender (94 classes have a [female] name=; the engine's
+-- unit_types[t].name is always the base, male one).  bfw.class_name(u) or bfw.class_name(type_id, gender)
+function bfw.class_name(u, gender)
+  local ty, gen = u, gender
+  if type(u) ~= "string" then ty, gen = u and u.type, u and u.gender end
+  local t = ty and wesnoth.unit_types[ty]
+  if not t then return tostring(ty or "") end
+  if gen == "female" then
+    local ok, n = pcall(function() local v = t.variations.female return v and v.name end)
+    if ok and n and tostring(n) ~= "" then return tostring(n) end
+  end
+  return tostring(t.name or ty)
+end
+
 function bfw_uname(u)
   if u.name and tostring(u.name) ~= "" then return esc(u.name) end
-  local t = wesnoth.unit_types[u.type]
-  return esc(t and t.name or u.type)
+  return esc(bfw.class_name(u))
 end
 
 local function sfx(name) pcall(wesnoth.audio.play, name) end
@@ -1295,7 +1308,7 @@ function bfw.relic_pass(u0)
       if ok and h2 then np = " · пробуждение " .. h2 .. "/" .. need end
     end
     opts[#opts + 1] = { image = n.__cfg.image or "", label = esc(tostring(n.name) ~= "" and tostring(n.name) or n.type),
-      description = esc(ut and tostring(ut.name) or n.type) .. " · ур. " .. n.level .. " · отличия " .. bfw.slots_used(n) .. "/" .. bfw.SLOTS .. np }
+      description = esc(bfw.class_name(n)) .. " · ур. " .. n.level .. " · отличия " .. bfw.slots_used(n) .. "/" .. bfw.SLOTS .. np }
   end
   opts[#opts + 1] = { label = "Отмена", description = "реликвия остаётся у бойца по имени " .. bfw_uname(u) }
   local i = gui.get_user_choice({ speaker = "narrator", image = r.image, caption = "Реликвия — " .. r.name,
@@ -1408,11 +1421,13 @@ local function add_xp(units, n)
 end
 
 -- an outcome without a choice: a floating note over the leader and a line in the chronicle (no window)
+-- vq3 В10: the event line at the top; the label over the leader only where that line cannot be drawn
+-- (bfw_more_data.lua reaches it through bfw._road)
 function narr(caption, text)
+  bfw.chron(caption .. ": " .. text)
+  if bfw.say and bfw.say(caption .. ": " .. text, "#e0d0a0") then return end
   local at = wesnoth.units.find_on_map { side = 1, canrecruit = true }[1] or wesnoth.units.find_on_map { side = 1 }[1]
   if at then label(at, caption .. "\n<small>" .. text .. "</small>", "#e0d0a0") end
-  bfw.chron(caption .. ": " .. text)
-  if bfw.say then bfw.say(caption .. ": " .. text, "#e0d0a0") end
 end
 
 -- AI enemy sides of side 1 (the ones the army fights)
@@ -1971,7 +1986,7 @@ function bfw.on_any_death(dead, k)
     names[#names + 1] = uname(dead):gsub(",", " ") .. " (ур. " .. dead.level .. ")"
     while #names > 30 do table.remove(names, 1) end
     wml.variables.bfw_fallen_names = table.concat(names, ", ")
-    bfw.chron_v("fallen", dead, { x = esc(tostring(wesnoth.unit_types[dead.type] and wesnoth.unit_types[dead.type].name or dead.type)), n = dead.level })
+    bfw.chron_v("fallen", dead, { x = esc(bfw.class_name(dead)), n = dead.level })
   end
   -- a fallen battle brother leaves his partner grieving (and seeking revenge)
   if player_side(dead.side) and dead.variables.bfw_bond then
@@ -3649,7 +3664,7 @@ function bfw.medal(u0)
     for _, x in ipairs(cands) do
       local ut = wesnoth.unit_types[x.type]
       opts[#opts + 1] = { image = x.__cfg.image or "", label = esc(uname(x)),
-        description = esc(ut and tostring(ut.name) or x.type) .. " · ур. " .. x.level .. " · отличия " .. bfw.slots_used(x) .. "/" .. bfw.SLOTS }
+        description = esc(bfw.class_name(x)) .. " · ур. " .. x.level .. " · отличия " .. bfw.slots_used(x) .. "/" .. bfw.SLOTS }
     end
     opts[#opts + 1] = { label = "Отмена" }
     local i = gui.get_user_choice({ speaker = "narrator", image = bfw.gui and bfw.gui.icon("medal") or "icons/ankh_necklace.png",
@@ -4190,6 +4205,43 @@ local function diff_span(d, unit, better_low)
   return " <span color='" .. (good and C_UP or C_DOWN) .. "'>(" .. signed(d) .. (unit or "") .. ")</span>"
 end
 
+-- vq2 Ч1: pair a unit's attacks with its type's by name + range (+ damage type when still ambiguous), each base
+-- attack at most once.  result[i] = base attack, false = no unambiguous partner (no diff, not «новая»),
+-- nil = no base attack of that name at all (an item's / reward's attack)
+function bfw.match_attacks(uattacks, battacks)
+  local used, res, list = {}, {}, {}
+  for _, ba in ipairs(battacks or {}) do list[#list + 1] = ba end
+  local function cands(a, by_type)
+    local c = {}
+    for j, ba in ipairs(list) do
+      if not used[j] and ba.name == a.name and ba.range == a.range and (not by_type or ba.type == a.type) then c[#c + 1] = j end
+    end
+    return c
+  end
+  local ua = {}
+  for i, a in ipairs(uattacks or {}) do ua[i] = a end
+  for i, a in ipairs(ua) do
+    local c = cands(a, false)
+    if #c > 1 then c = cands(a, true) end
+    if #c == 1 then used[c[1]] = true; res[i] = list[c[1]]
+    else
+      res[i] = nil
+      for _, ba in ipairs(list) do if ba.name == a.name then res[i] = false break end end
+    end
+  end
+  return res
+end
+
+-- «Боец» attack tile: each part of the difference in its own colour (a minus is never green)
+function bfw.atk_diff_markup(a, col)
+  local t = {}
+  if a.ddmg then t[#t + 1] = col(a.ddmg > 0 and "up" or "down", signed(a.ddmg) .. " урон") end
+  if a.dnum then t[#t + 1] = col(a.dnum > 0 and "up" or "down", signed(a.dnum) .. " удар") end
+  if a.new then t[#t + 1] = col("up", "новая") end
+  if #t == 0 and a.diff and a.diff ~= "" and not a.ddmg and not a.dnum and not a.new then t[1] = a.diff end
+  return #t > 0 and ("  " .. table.concat(t, " ")) or ""
+end
+
 local function slot_of(kind, id)
   if kind == "advancement" then return "mastery" end
   if kind == "trait" then
@@ -4265,6 +4317,19 @@ local function doll_items(u)
         end
       end
     end
+  end
+  -- vq3 В5: WesMart tavern services (css_* / cs_s_*) stay in the «Артефакты» slot (no new doll cell) but after the
+  -- items, so an item is the card's cover; the details list them under «Услуги»
+  if slots.artifact and #slots.artifact > 1 then
+    local items_, serv = {}, {}
+    for _, it in ipairs(slots.artifact) do
+      if has_prefix(it.id, "css_") or has_prefix(it.id, "cs_s_") then serv[#serv + 1] = it else items_[#items_ + 1] = it end
+    end
+    for _, it in ipairs(serv) do items_[#items_ + 1] = it end
+    for i, it in ipairs(items_) do slots.artifact[i] = it end
+  end
+  for _, it in ipairs(slots.artifact or {}) do
+    if has_prefix(it.id, "css_") or has_prefix(it.id, "cs_s_") then it.service = true end
   end
   local v = u.variables
   if v.bfw_bond then
@@ -4395,7 +4460,7 @@ end
 local function doll_stats(u)
   local b = base_unit(u)
   local ut = wesnoth.unit_types[u.type]
-  local tname = ut and tostring(ut.name) or u.type
+  local tname = bfw.class_name(u)
   local e = {}
   local function head(s) e[#e + 1] = { head = s } end
   local function add(line, title, text, extra)
@@ -4454,17 +4519,16 @@ local function doll_stats(u)
   end
 
   head("Атаки")
-  local battacks = {}
-  if b then for _, a in ipairs(b.attacks) do battacks[a.name] = a end end
+  local amatch = b and bfw.match_attacks(u.attacks, b.attacks) or {}
   local na = 0
   for _, a in ipairs(u.attacks) do
     na = na + 1
-    local ba = battacks[a.name]
+    local ba = amatch[na] or nil
     local d = ""
     if ba then
       if a.damage ~= ba.damage then d = d .. diff_span(a.damage - ba.damage, " урон") end
       if a.number ~= ba.number then d = d .. diff_span(a.number - ba.number, " удар") end
-    elseif b then
+    elseif b and amatch[na] == nil then
       d = " <span color='" .. C_UP .. "'>(новая)</span>"
     end
     local sps = specials_of(a)
@@ -4477,12 +4541,12 @@ local function doll_stats(u)
     local txt = a.damage .. "×" .. a.number .. ", " .. (DT_RU[a.type] or a.type) .. ", " .. (RANGE_RU[a.range] or a.range) .. " бой.\n"
     local why
     if bfw.ui_why then
-      local ok, w = pcall(bfw.ui_why, "attack", u, b, a, ba)
+      local ok, w = pcall(bfw.ui_why, "attack", u, b, a, amatch[na])
       if ok and w and w ~= "" then why = w end
     end
     if why then txt = why .. "\n"
     elseif ba then txt = txt .. "У типа: " .. ba.damage .. "×" .. ba.number .. ".\n"
-    elseif b then txt = txt .. "Этой атаки у типа нет — её дала вещь или награда.\n" end
+    elseif b and amatch[na] == nil then txt = txt .. "Этой атаки у типа нет — её дала вещь или награда.\n" end
     local acc, par = num(function() return a.accuracy end), num(function() return a.parry end)
     if acc and acc ~= 0 then txt = txt .. "Точность: " .. signed(acc) .. "%.\n" end
     if par and par ~= 0 then txt = txt .. "Парирование: " .. signed(par) .. "%.\n" end
@@ -4500,13 +4564,14 @@ local function doll_stats(u)
         txt = txt .. "\n<b>Осталось в этом бою: " .. math.max(0, cap - (tonumber(u.variables[var]) or 0)) .. " из " .. cap .. ".</b>\n"
       end
     end
-    local dplain = ""
+    local dplain, ddmg, dnum, anew = "", nil, nil, nil
     if ba then
-      if a.damage ~= ba.damage then dplain = dplain .. signed(a.damage - ba.damage) .. " урон " end
-      if a.number ~= ba.number then dplain = dplain .. signed(a.number - ba.number) .. " удар" end
-    elseif b then dplain = "новая" end
+      if a.damage ~= ba.damage then ddmg = a.damage - ba.damage; dplain = dplain .. signed(ddmg) .. " урон " end
+      if a.number ~= ba.number then dnum = a.number - ba.number; dplain = dplain .. signed(dnum) .. " удар" end
+    elseif b and amatch[na] == nil then dplain = "новая"; anew = true end
     add(line, adesc, txt, { atk = { name = adesc, dmg = a.damage, num = a.number, type = DT_RU[a.type] or a.type,
-      range = RANGE_RU[a.range] or a.range, specials = names, diff = dplain, icon = tostring(a.icon or "") } })
+      range = RANGE_RU[a.range] or a.range, specials = names, diff = dplain, ddmg = ddmg, dnum = dnum, new = anew,
+      icon = tostring(a.icon or "") } })
   end
   if na == 0 then add("<span color='" .. C_DIM .. "'>нет атак</span>", "Атаки", "У бойца нет атак.") end
 
@@ -4637,7 +4702,12 @@ function slot_details_base(s, items, u)
       .. ((SLOT_COUNTS[s.key] and bfw.slot_rule(s.key)) and "\n\nЗанимает отличие (◆)." or "")
   end
   local parts = {}
+  local serv_head = false
   for _, it in ipairs(items) do
+    if it.service and not serv_head then
+      serv_head = true
+      parts[#parts + 1] = "<span color='" .. C_DIM .. "'>Услуги</span>"
+    end
     local p = "<b>" .. mk(it.name) .. "</b>" .. (it.count > 1 and (" ×" .. it.count) or "")
     if it.temp then p = p .. " <span color='" .. C_DIM .. "'>(" .. (it.temp == "scenario" and "до конца сражения" or "до конца хода") .. ")</span>" end
     if it.text ~= "" then p = p .. "\n" .. mk(it.text) end
@@ -4665,8 +4735,18 @@ local SLOT_BY = {}
 for _, s in ipairs(DOLL_SLOTS) do SLOT_BY[s.key] = s end
 local MAIN_TERRAIN = { ["Равнина"] = 1, ["Лес"] = 2, ["Холмы"] = 3, ["Деревня"] = 4 }
 
-local function slot_value(items)
-  local it = items[1]
+-- vq3 В13: the «Мастерство» card shows the latest named mastery (own icon in misc/bfw/ui/mastery/), not the first
+local function cover_item(k, items)
+  if k == "mastery" then
+    for i = #items, 1, -1 do
+      if tostring(items[i].icon or ""):find("misc/bfw/ui/mastery/", 1, true) then return items[i] end
+    end
+  end
+  return items[1]
+end
+bfw.doll_cover = cover_item
+local function slot_value(items, k)
+  local it = cover_item(k, items)
   if not it then return nil end
   local n = 0
   for _, x in ipairs(items) do n = n + x.count end
@@ -4759,9 +4839,10 @@ function bfw.doll_wml(u, slots, stats, nav, compact)
     local title = (mark and (G.col("gold", "◆") .. " ") or "") .. s.cap
     -- an item with its own card line (sub: the hidden-path sign) gets it on two lines; never a line equal to the title
     local single = #items == 1 and items[1].count == 1 and items[1].sub
-    local sub = single and G.esc(G.cut(items[1].sub, 56)) or slot_value(items)
+    local sub = single and G.esc(G.cut(items[1].sub, 56)) or slot_value(items, k)
     if sub and plain(sub) == plain(s.cap) then sub = nil end
-    return G.card("slot_" .. k, G.hd(items[1].icon) or G.icon(k), title, sub,
+    local cov = cover_item(k, items)
+    return G.card("slot_" .. k, G.hd(cov and cov.icon) or G.icon(k), title, sub,
       (k == "relic" or k == "trophy") and "bfw_card_gold" or "bfw_card", single and { wrap = true, cpl = 30 } or nil)
   end
 
@@ -4798,7 +4879,7 @@ function bfw.doll_wml(u, slots, stats, nav, compact)
       if line:sub(1, #t + 1) == t .. ":" then line = line:sub(#t + 2):gsub("^%s+", "") end
       local sub = G.esc(G.cut(line, 56))
       if plain(line) == plain(en.title) or plain(line) == "" then sub = nil end   -- never title == subtitle
-      cards[#cards + 1] = G.card("st_" .. en.i, G.icon(en.title == "Задатки" and "talents" or "mark"), G.esc(t),
+      cards[#cards + 1] = G.card("st_" .. en.i, G.icon(en.title == "Задатки" and "talents" or (en.title == "Легенда армии" and "legend" or "mark")), G.esc(t),
         sub, "bfw_card_cobalt", { wrap = true, cpl = 30 })
     end
   end
@@ -4841,7 +4922,7 @@ function bfw.doll_wml(u, slots, stats, nav, compact)
   for _, en in ipairs(m.atk) do
     local a = en.atk
     local title = "<b>" .. G.mk(a.name) .. "</b>  " .. a.dmg .. "×" .. a.num .. " " .. a.type .. ", " .. a.range
-      .. (a.diff ~= "" and ("  " .. G.col("up", a.diff)) or "")
+      .. bfw.atk_diff_markup(a, function(k, t) return G.col(k, t) end)
     local sub = #a.specials > 0 and G.col("teal", G.mk(table.concat(a.specials, " · "))) or nil
     p2[#p2 + 1] = { w = G.card("st_" .. en.i, a.icon ~= "" and a.icon or nil, title, sub, "bfw_card"), o = { h = true, b = 3 } }
   end
@@ -4902,7 +4983,7 @@ function bfw.doll_wml(u, slots, stats, nav, compact)
 
   -- header
   local ut = wesnoth.unit_types[u.type]
-  local tname = ut and tostring(ut.name) or u.type
+  local tname = bfw.class_name(u)
   local kills = tonumber(u.variables.bfw_kills) or 0
   local sub = G.mk(tname) .. " · ур. " .. u.level .. (kills > 0 and (" · побед " .. kills) or "") .. (u.valid == "recall" and " · в запасе" or "")
   local head = { }
@@ -4963,11 +5044,17 @@ function bfw.doll_preshow(dialog, u, slots, stats, result, ctx)
     result.shown = { title = title, text = text, action = action and true or false, medal = medal and true or false }
   end
   local can_medal = bfw.medal_ok and u.valid == "map" and bfw.medal_ok(u)
+  -- vq2 Ч3: the detail picked on each tab comes back when the player returns to that tab
+  local handlers, last = {}, {}
+  local function on_tile(id, page, f)
+    handlers[id] = f
+    G.on(ctx, id, function() last[page] = id f() end)
+  end
   for _, s in ipairs(DOLL_SLOTS) do
     local id = "slot_" .. s.key
     if ctx.kind[id] then
       panels[#panels + 1] = id
-      G.on(ctx, id, function()
+      on_tile(id, 1, function()
         select_only(id)
         local title, text = slot_details(s, slots[s.key], u)
         local can_pass = s.key == "relic" and u.variables.bfw_has_relic and u.valid == "map" and not outsider(u)
@@ -4980,7 +5067,7 @@ function bfw.doll_preshow(dialog, u, slots, stats, result, ctx)
     local id = "st_" .. i
     if not en.head and ctx.kind[id] then
       panels[#panels + 1] = id
-      G.on(ctx, id, function()
+      on_tile(id, 2, function()
         select_only(id)
         show(en.title or "", en.text or "", false)
       end)
@@ -4989,7 +5076,7 @@ function bfw.doll_preshow(dialog, u, slots, stats, result, ctx)
   local main
   for _, en in ipairs(stats) do if en.main then main = en end end
   panels[#panels + 1] = "doll_slots"
-  G.on(ctx, "doll_slots", function()
+  on_tile("doll_slots", 1, function()
     select_only("doll_slots")
     show(main and main.title or "Отличия", main and main.text or "", false, can_medal)
   end)
@@ -5009,10 +5096,13 @@ function bfw.doll_preshow(dialog, u, slots, stats, result, ctx)
     end)
   end
   local function tab(i)
+    local same = result.tab == i
     result.tab = i
     dialog.doll_pages.selected_index = i
     dialog.tab_gear.selected = i == 1
     dialog.tab_stats.selected = i == 2
+    if same and last[i] then return end   -- a tap on the open tab keeps its detail
+    if last[i] and handlers[last[i]] then handlers[last[i]]() return end
     for _, q in ipairs(panels) do pcall(function() dialog[q].selected = false end) end
     show(i == 1 and "Снаряжение" or "Характеристики",
       i == 1 and "Нажмите на карточку или на название ячейки, чтобы увидеть, что она даёт и как её получить. ◆ — занимает отличие."

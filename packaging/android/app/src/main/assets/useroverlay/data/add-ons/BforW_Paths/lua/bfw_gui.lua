@@ -168,6 +168,18 @@ local function image_def(n)
       T.state_enabled { T.draw { T.image { x = 0, y = 0, w = "(width)", h = "(height)", name = "(text)", resize_mode = "scale" } } } } }
 end
 
+-- vq2 П3: portraits keep their proportions (8 core portraits are not square: Saurian Skirmisher 400×496, Dragonguard
+-- 467×400 …): fitted into the square, centred, standing on the bottom edge (like the 0082 portrait frames)
+local function portrait_def(n)
+  local W = "(if(image_original_width * height > image_original_height * width, width, image_original_width * height / image_original_height))"
+  local H = "(if(image_original_width * height > image_original_height * width, image_original_height * width / image_original_width, height))"
+  return { id = "x", description = "BforW portrait " .. n,
+    T.resolution { min_width = n, min_height = n, default_width = n, default_height = n, max_width = n, max_height = n,
+      T.state_enabled { T.draw { T.image { x = "((width - image_width) / 2)", y = "(height - image_height)", w = W, h = H,
+        name = "(text)", resize_mode = "scale" } } } } }
+end
+G.portrait_def = portrait_def
+
 local DEFS
 local function defs()
   if DEFS then return DEFS end
@@ -199,9 +211,9 @@ local function defs()
     { "image", "bfw_icon64", image_def(S.icon) },
     { "image", "bfw_icon48", image_def(S.icon_rail) },
     { "image", "bfw_icon40", image_def(S.icon_small) },
-    { "image", "bfw_portrait", image_def(S.portrait) },
-    { "image", "bfw_hero", image_def(S.hero) },
-    { "image", "bfw_hero_big", image_def(S.hero_big) },
+    { "image", "bfw_portrait", portrait_def(S.portrait) },
+    { "image", "bfw_hero", portrait_def(S.hero) },
+    { "image", "bfw_hero_big", portrait_def(S.hero_big) },
   }
   return DEFS
 end

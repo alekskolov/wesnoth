@@ -337,8 +337,7 @@ end
 local function luck_message(u, t)
   if bfw.quiet and bfw.quiet() then return false end
   if u.valid ~= "map" then return false end
-  local ut = wesnoth.unit_types[t]
-  local tn = esc(ut and tostring(ut.name) or t)
+  local tn = esc(bfw.class_name and bfw.class_name(t, u.gender) or t)
   wesnoth.wml_actions.message { speaker = "narrator", image = u.portrait or u.__cfg.image or "wesnoth-icon.png",
     caption = "Удача! — " .. uname(u), message = uname(u) .. " " .. g(u, "многому научился", "многому научилась")
       .. " у товарищей. Среди путей — необычный: «" .. tn .. "».\nВыбирать или нет — решать вам: в другой раз его может не быть." }
@@ -434,10 +433,10 @@ function bfw.ra_post(u, pend)
     if u.type == t then
       v.bfw_ra_cross = t
       local ut = wesnoth.unit_types[t]
-      bfw.chron(uname(u) .. ": удача — " .. g(u, "выбрал", "выбрала") .. " необычный путь «" .. esc(ut and tostring(ut.name) or t) .. "».")
+      bfw.chron(uname(u) .. ": удача — " .. g(u, "выбрал", "выбрала") .. " необычный путь «" .. esc(bfw.class_name(t, u.gender)) .. "».")
       if bfw.moment then bfw.moment(u, "luck") end
       -- the event line says it; a floating label over the unit only where that line cannot be drawn
-      if not (bfw.say and bfw.say(uname(u) .. ": удача — необычный путь «" .. esc(ut and tostring(ut.name) or t) .. "»!", "#e0c060")) then
+      if not (bfw.say and bfw.say(uname(u) .. ": удача — необычный путь «" .. esc(bfw.class_name(t, u.gender)) .. "»!", "#e0c060")) then
         label(u, "удача: новый путь!", "#e0c060")
       end
       hint_once("bfw_hint_ra_luck", u)
@@ -536,8 +535,7 @@ function bfw.ra_doll(u)
     local pp, k = pools_of_type(t)
     if pp and not hidden[t] then
       local m, e = roll_tree(u.id, k, pp)
-      local ut = wesnoth.unit_types[t]
-      rows[#rows + 1] = esc(ut and tostring(ut.name) or t) .. " — сила: " .. mname(m) .. " · стойкость: " .. mname(e)
+      rows[#rows + 1] = esc(bfw.class_name(t, u.gender)) .. " — сила: " .. mname(m) .. " · стойкость: " .. mname(e)
     end
   end
   if #rows == 0 then return nil end

@@ -447,7 +447,7 @@ local function why_attack(u, b, a, ba)
   L[#L + 1] = "<b>" .. esc(plain(a.description or a.name, 20)) .. " — " .. a.damage .. "×" .. a.number .. "</b>"
   if ba then
     L[#L + 1] = "у типа " .. ba.damage .. "×" .. ba.number
-  elseif b then
+  elseif b and ba == nil then
     L[#L + 1] = "у типа этой атаки нет"
   end
   local any = false

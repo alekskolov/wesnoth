@@ -24,6 +24,18 @@ local NODE_DEF = { taken = "bfw_card_gold", ok = "bfw_card_green", poor = "bfw_c
 local NODE_MARK = { taken = "✓ ", ok = "→ ", poor = "", closed = "· " }
 local ORDER_ICON = { banner = "order_banner", miracle = "order_miracle", reserves = "order_reserves" }
 local LAST_TAB   -- the tab the player looked at last (this Lua kernel)
+local HALL_PAGE = 1   -- vq2 Ч2: the Чертог page shown (set from the synced window result)
+local HALL_PER = 24
+local function unesc(s)
+  return (tostring(s or ""):gsub("&lt;", "<"):gsub("&gt;", ">"):gsub("&quot;", '"'):gsub("&apos;", "'"):gsub("&amp;", "&"))
+end
+-- the Hall entries of one page: first, last index and the number of pages
+local function hall_span(D)
+  local n = D.hall and #D.hall or 0
+  local pages = math.max(1, math.ceil(n / HALL_PER))
+  local p = math.max(1, math.min(D.hall_page or 1, pages))
+  return (p - 1) * HALL_PER + 1, math.min(n, p * HALL_PER), pages, p
+end
 
 local function plural(n, one, few, many)
   local a, b = n % 10, n % 100
@@ -72,6 +84,7 @@ function bfw.hq_data()
     end
     local okn, n = pcall(bfw.hall_n)
     D.hall_n = okn and n or 0
+    D.hall_page = HALL_PAGE
   end
   -- the help: sections, their visible pages, unread
   D.help = {}
@@ -126,9 +139,9 @@ local function page_council(D)
     if not n then return G.spacer() end
     local name = NODE_MARK[n.state] .. n.name
     local sub = n.state == "taken" and "взято" or (n.cost .. " славы")
-    local tc = n.state == "ok" and C.up or (n.state == "taken" and C.gold or (n.state == "closed" and C.dim or C.note))
+    local tc = n.state == "ok" and C.up or (n.state == "taken" and C.gold or C.note)   -- vq2 С1: closed text in note #9c927e (dim was 2.5:1)
     return T.toggle_panel { id = "node_" .. n.id, definition = NODE_DEF[n.state], G.vbox {
-      { w = G.label("node_" .. n.id .. "_t", n.state == "closed" and G.col("dim", "<b>" .. name .. "</b>") or "<b>" .. name .. "</b>", "bfw_body"), o = { border = "left,right,top", b = 8 } },
+      { w = G.label("node_" .. n.id .. "_t", n.state == "closed" and G.col("note", "<b>" .. name .. "</b>") or "<b>" .. name .. "</b>", "bfw_body"), o = { border = "left,right,top", b = 8 } },
       { w = G.label(nil, "<span color='" .. tc .. "'>" .. sub .. "</span>", "bfw_note"), o = { border = "left,right,bottom", b = 8 } } } }
   end
   local rows = { T.row((function()
@@ -182,12 +195,12 @@ local function page_chronicle(D)
   for i = #D.chron, 1, -1 do
     local p = D.chron[i]
     local _, n = tostring(p.text):gsub("\n", "")
-    rows[#rows + 1] = { w = row_panel("ch_" .. i, esc(G.cut(p.title, 26)), tostring(n + 1)), o = { h = true, b = 1 } }
+    rows[#rows + 1] = { w = row_panel("ch_" .. i, esc(G.cut(unesc(p.title), 26)), tostring(n + 1)), o = { h = true, b = 1 } }
   end
   if #D.chron == 0 then rows[#rows + 1] = { w = G.label(nil, "Пока летописцу нечего записать.", "bfw_note"), o = { b = 8 } }
   else rows[#rows + 1] = { w = G.label(nil, "свежие — сверху; число — записей", "bfw_note"), o = { b = 8 } } end
   if D.chron_old > 0 then
-    rows[#rows + 1] = { w = G.label(nil, "Самые ранние бои (" .. D.chron_old .. ") — в «Саге отряда».", "bfw_note", { wrap = true, cpl = 26 }), o = { h = true, b = 8 } }
+    rows[#rows + 1] = { w = G.label(nil, "Ранние главы (" .. D.chron_old .. ") не хранятся, итоги похода — в «Саге отряда».", "bfw_note", { wrap = true, cpl = 26 }), o = { h = true, b = 8 } }
   end
   rows[#rows + 1] = { w = G.spacer(S.list_w, 1) }
   return G.hbox { { w = G.scroll("ch_list", G.vbox(rows)), o = { v = true } },
@@ -207,7 +220,8 @@ local function page_hall(D)
       { w = G.spacer(1, 1), rgrow = 1 } }
   end
   local tiles = {}
-  for i = 1, math.min(#D.hall, 48) do
+  local first, last, npages, page = hall_span(D)
+  for i = first, last do
     local x = D.hall[i]
     local h = x.h
     local legend = h.legend_name and tostring(h.legend_name) ~= ""
@@ -223,11 +237,18 @@ local function page_hall(D)
     rows[#rows + 1] = T.row(r)
   end
   local test = bfw.hall_view.ns_test and bfw.hall_view.ns_test()
+  local left = { { w = G.label(nil, "Героев всех походов: " .. #D.hall .. ". Нажмите на героя." .. (test and " (тест)" or ""), "bfw_note"), o = { b = 4 } },
+    { w = G.scroll("hall_scroll", T.grid(rows)), o = { h = true, v = true }, rgrow = 1 } }
+  if npages > 1 then
+    left[#left + 1] = { w = G.hbox {
+      { w = G.btn("hall_newer", "◀ Новее", "bfw_big"), o = { b = 4 } },
+      { w = G.label(nil, "стр. " .. page .. " из " .. npages, "bfw_note"), o = { grow = 1, border = "left,right", b = 10 } },
+      { w = G.btn("hall_older", "Раньше ▶", "bfw_big"), o = { b = 4 } } }, o = { h = true, b = 2 } }
+  end
   return G.hbox {
-    { w = G.vbox { { w = G.label(nil, "Героев всех походов: " .. #D.hall .. ". Нажмите на героя." .. (test and " (тест)" or ""), "bfw_note"), o = { b = 4 } },
-      { w = G.scroll("hall_scroll", T.grid(rows)), o = { h = true, v = true }, rgrow = 1 } }, o = { h = true, v = true, grow = 1 } },
+    { w = G.vbox(left), o = { h = true, v = true, grow = 1 } },
     { w = G.panel("bfw_frame_vet", G.vbox {
-      { w = G.image("hero_img", bfw.hall_view.portrait(D.hall[1].h), "bfw_hero_big"), o = { align = "center", b = 8 } },
+      { w = G.image("hero_img", bfw.hall_view.portrait(D.hall[first].h), "bfw_hero_big"), o = { align = "center", b = 8 } },
       { w = T.scroll_label { id = "hero_text", definition = "default", use_markup = true, wrap = true,
           vertical_scrollbar_mode = "auto", horizontal_scrollbar_mode = "never", label = " " }, o = { h = true, v = true, b = 8 }, rgrow = 1 },
       { w = G.spacer(S.details_w - 16, 1) } }), o = { v = true, border = "left", b = 8 } } }
@@ -396,12 +417,12 @@ function bfw.hq_preshow(dialog, ctx, D, tabs, res)
     for i = 1, #D.chron do rows[#rows + 1] = "ch_" .. i end
     G.on(ctx, "ch_saga", function() sel(rows, "ch_saga") settext("ch", "<b>Сага отряда</b>", D.saga) end)
     for i, p in ipairs(D.chron) do
-      G.on(ctx, "ch_" .. i, function() sel(rows, "ch_" .. i) settext("ch", "<b>" .. esc(p.title) .. "</b>", tostring(p.text)) end)
+      G.on(ctx, "ch_" .. i, function() sel(rows, "ch_" .. i) settext("ch", "<b>" .. tostring(p.title) .. "</b>", tostring(p.text)) end)
     end
     if #D.chron > 0 then
       local p = D.chron[#D.chron]
       sel(rows, "ch_" .. #D.chron)
-      settext("ch", "<b>" .. esc(p.title) .. "</b>", tostring(p.text))
+      settext("ch", "<b>" .. tostring(p.title) .. "</b>", tostring(p.text))
     else
       sel(rows, "ch_saga")
       settext("ch", "<b>Сага отряда</b>", D.saga)
@@ -411,7 +432,8 @@ function bfw.hq_preshow(dialog, ctx, D, tabs, res)
   -- Чертог
   if tabkeys.hall and D.hall and #D.hall > 0 then
     local tiles = {}
-    for i = 1, math.min(#D.hall, 48) do tiles[#tiles + 1] = "hero_" .. i end
+    local first, last, npages, page = hall_span(D)
+    for i = first, last do tiles[#tiles + 1] = "hero_" .. i end
     local function hero(i)
       local x = D.hall[i]
       sel(tiles, "hero_" .. i)
@@ -421,8 +443,15 @@ function bfw.hq_preshow(dialog, ctx, D, tabs, res)
       end
       dialog.hero_text.marked_up_text = bfw.hall_view.text(x.h, x.r)
     end
-    for i = 1, #tiles do G.on(ctx, "hero_" .. i, function() hero(i) end) end
-    hero(1)
+    for i = first, last do G.on(ctx, "hero_" .. i, function() hero(i) end) end
+    res.hero = first
+    hero(first)
+    if npages > 1 then
+      dialog.hall_newer.enabled = page > 1
+      dialog.hall_older.enabled = page < npages
+      G.on(ctx, "hall_newer", function() res.act, res.hall_page = "hall_page", page - 1 G.close(ctx) end)
+      G.on(ctx, "hall_older", function() res.act, res.hall_page = "hall_page", page + 1 G.close(ctx) end)
+    end
   end
 
   -- Справка
@@ -573,7 +602,7 @@ function bfw.hq()
         return { act = "fallback" }
       end
       return { act = r.act or "none", node = r.node, kind = r.kind, read = r.read, seen_chron = r.seen_chron, seen_hall = r.seen_hall,
-        err_seen = r.err_seen, err_clear = r.err_clear, dial = r.dial, tab = r.tab }
+        err_seen = r.err_seen, err_clear = r.err_clear, dial = r.dial, tab = r.tab, hall_page = r.hall_page }
     end)
     res = res or { act = "none" }
     if res.act == "fallback" then bfw.hq_fallback() return end
@@ -582,6 +611,9 @@ function bfw.hq()
     if res.act == "buy" then
       if bfw.council_buy and bfw.council_buy(res.node) then changed = true end
       -- back to the Совет: the tree shows the new doctrine
+    elseif res.act == "hall_page" then
+      HALL_PAGE = tonumber(res.hall_page) or 1
+      start = "hall"
     elseif res.act == "order" then
       if changed then bfw.no_undo() end
       bfw.council_order(res.kind, true)

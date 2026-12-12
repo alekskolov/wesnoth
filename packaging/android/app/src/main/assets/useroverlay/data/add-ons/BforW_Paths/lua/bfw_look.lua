@@ -66,27 +66,53 @@ function bfw.say(text, color, add)
       text = say_last .. "\n" .. tostring(text)
       color = say_color
     end
-    if say_handle then pcall(function() say_handle:remove() end) say_handle = nil end
-    say_last, say_at, say_color = tostring(text), t, color or "#ffd700"
-    drawn = true
+    -- remove(0): the old line goes at once (remove() faded it for 800 ms under the new one)
+    if say_handle then pcall(function() say_handle:remove(0) end) say_handle = nil end
     say_handle = wesnoth.interface.add_overlay_text(tostring(text), {
       duration = 4000, fade_time = 800, size = 20, color = color or "#ffd700",
       halign = "center", valign = "top", location = { 0, 56 },
       bgcolor = "#000000", bgalpha = 150, border = 6, max_width = "80%" })
+    say_last, say_at, say_color = tostring(text), t, color or "#ffd700"
+    drawn = true   -- vq3 В10: only after the line was really added (a failing call keeps the caller's fallback)
   end)
   return drawn
 end
 
 -- the help note (bfw.hint_note): its own line under the event line, so a moment's line and the note never replace
 -- each other and nothing is drawn over the unit. Returns true when it was drawn (no display: the caller's fallback)
-local hint_handle
-function bfw.hint_line(text)
+-- vq3 В9: a second hint within 5 s joins the one on screen («● Новое в справке: A, B · Штаб → Справка»; the way to
+-- the help stays if any of them had it) instead of covering it; the old line is removed at once (remove(0))
+local hint_handle, hint_at, hint_titles, hint_first
+local function plural_topics(n)
+  local m10, m100 = n % 10, n % 100
+  if m10 >= 2 and m10 <= 4 and (m100 < 12 or m100 > 14) then return n .. " новые темы" end
+  return n .. " новых тем"
+end
+function bfw.hint_text(titles, first)
+  local what = #titles >= 3 and plural_topics(#titles) or table.concat(titles, ", ")
+  if first then return "● Новое в справке: " .. what .. "  ·  Штаб → Справка" end
+  return "● В справке: " .. what
+end
+function bfw.hint_line(text, opts)
   if not text or text == "" then return false end
   local okd, disp = pcall(has_display)   -- strict globals: BFW_NO_DISPLAY may be undeclared (pcall, as bfw.say)
   if not (okd and disp) then return false end
   if skipping() then return true end
+  local t = now_ms()
+  if opts and opts.title then
+    if hint_handle and hint_titles and t and hint_at and t - hint_at < 5000 then
+      hint_titles[#hint_titles + 1] = tostring(opts.title)
+      hint_first = hint_first or opts.first or false
+    else
+      hint_titles, hint_first = { tostring(opts.title) }, opts.first or false
+    end
+    text = bfw.hint_text(hint_titles, hint_first)
+  else
+    hint_titles, hint_first = nil, nil
+  end
   local ok = pcall(function()
-    if hint_handle then pcall(function() hint_handle:remove() end) hint_handle = nil end
+    if hint_handle then pcall(function() hint_handle:remove(0) end) hint_handle = nil end
+    hint_at = t
     hint_handle = wesnoth.interface.add_overlay_text(tostring(text), {
       duration = 5000, fade_time = 800, size = 20, color = "#a0d0ff",
       halign = "center", valign = "top", location = { 0, 104 },

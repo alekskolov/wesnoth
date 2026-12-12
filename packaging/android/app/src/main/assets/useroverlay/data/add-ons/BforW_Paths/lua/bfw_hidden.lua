@@ -648,5 +648,6 @@ function bfw.hb_doll_item(u)
   local st = stage(u)
   if st == 0 then return nil end
   local x = TXT[st]
-  return { id = "bfw_hb_sign", icon = ICON, name = x.line, sub = x.sub, text = x.text, count = 1 }
+  -- vq3 В14: the 128 px «Знаки» icon in the card (the 40 px ICON stays for the [message])
+  return { id = "bfw_hb_sign", icon = "misc/bfw/ui/icons/slot_hidden.png", name = x.line, sub = x.sub, text = x.text, count = 1 }
 end
