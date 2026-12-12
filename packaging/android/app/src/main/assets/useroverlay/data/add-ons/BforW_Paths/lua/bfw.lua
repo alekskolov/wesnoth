@@ -1142,7 +1142,9 @@ function bfw.relic_pick(pool, h, x, y, theme)
   local camp = M.CAMPAIGN_THEME and ok and type(c) == "table" and c.id and M.CAMPAIGN_THEME[tostring(c.id)]
   local last = bfw.meta_last and bfw.meta_last("relic") or ""
   local sub = pool
-  if theme and theme ~= "road" and (h % 100) < (M.THEME_SHARE or 60) then
+  -- the theme roll has its own hash: a village find already needs h % 100 < 5, so the same remainder against 60 made
+  -- every special-village find (until patch 0088) a local-theme relic while any was left
+  if theme and theme ~= "road" and roll_hash(tostring(h) .. ":theme") % 100 < (M.THEME_SHARE or 60) then
     local tl = {}
     for _, r in ipairs(pool) do if r.theme == theme then tl[#tl + 1] = r end end
     if #tl > 0 then sub = tl end
